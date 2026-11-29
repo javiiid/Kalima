@@ -1292,6 +1292,43 @@ a.dash-tile:focus-visible::after {
   color: var(--color-text-muted);
 }
 
+/* --------------------------------------------------------------------------
+   Collapsed rail: the avatar alone
+
+   The rail is 4.5rem wide until the pointer or the keyboard reaches it (the
+   widths live in tokens.css). A full-width row of avatar + name + chevron
+   cannot fit in 72px: the text wraps, the row grows taller than the footer
+   slot, and the control ends up hanging past the bottom of the rail. So while
+   the rail is closed, only the avatar is painted -- centred on the same line
+   as every other icon in the closed rail -- and the trigger keeps its
+   `aria-label`, so it is still named for a screen reader.
+
+   These rules live here rather than next to the rail's widths in tokens.css
+   because that file's rail block sits inside `@layer components`, and an
+   unlayered rule (`.rail-account-text` below) beats every layered one
+   regardless of specificity. Same file, later in source order, is what wins.
+   -------------------------------------------------------------------------- */
+
+@media (min-width: 64rem) {
+  .app-rail:not(:hover):not(:has(:focus-visible)) .rail-account-trigger {
+    justify-content: center;
+    padding-inline: 0;
+  }
+
+  .app-rail:not(:hover):not(:has(:focus-visible)) .rail-account-text,
+  .app-rail:not(:hover):not(:has(:focus-visible)) .rail-account-chevron {
+    display: none;
+  }
+
+  /* The footer must stay on screen whatever the viewport height is: the
+     destinations scroll inside the rail instead of pushing the account
+     control past the bottom edge. */
+  .app-rail > nav {
+    min-height: 0;
+    overflow-y: auto;
+  }
+}
+
 /* The menu is wider than the rail: the rail is 15rem and the identity block
    needs room for an address. `min-width` overrides the primitive's 12rem. */
 .rail-account-menu {

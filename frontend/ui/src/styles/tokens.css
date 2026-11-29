@@ -1704,21 +1704,6 @@
     display: none;
   }
 
-  /* The account trigger is the rail's only footer control. Open, it is a
-     full-width row with the avatar, the name and a chevron. Collapsed, the
-     text and the chevron would overflow a 72px rail, so only the avatar
-     remains -- centred on the same line as every other icon in the closed
-     rail. The trigger keeps its `aria-label`, so the control is still named
-     for a screen reader when its text is not painted. */
-  .app-rail:not(:hover):not(:has(:focus-visible)) .rail-account-trigger {
-    justify-content: center;
-    padding-inline: 0;
-  }
-  .app-rail:not(:hover):not(:has(:focus-visible)) .rail-account-text,
-  .app-rail:not(:hover):not(:has(:focus-visible)) .rail-account-chevron {
-    display: none;
-  }
-
   /* The content column tracks the rail's width, with the same duration and
      easing, so the page does not jump a frame behind the rail. */
   .app-content {

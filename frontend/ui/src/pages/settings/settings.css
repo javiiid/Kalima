@@ -563,3 +563,59 @@
   font-variant-numeric: tabular-nums;
   font-weight: 700;
 }
+
+/* ==========================================================================
+   Craft surface pass: preferences as a workspace
+
+   The tab rail becomes a panel; the cards get the panel radius and a hairline
+   that responds on hover. Nothing moves without a state change, so the page
+   stays a form rather than a dashboard.
+   ========================================================================== */
+
+.settings-nav {
+  padding: var(--spacing-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+}
+
+.settings-panel {
+  container-type: inline-size;
+}
+
+.settings-card {
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-card);
+  transition: border-color var(--duration-fast) var(--ease-out);
+}
+
+.settings-card:hover {
+  border-color: color-mix(in oklab, var(--color-border) 62%, var(--color-text-muted));
+}
+
+.settings-card-title {
+  letter-spacing: -0.01em;
+}
+
+.settings-field-block {
+  transition: background var(--duration-fast) var(--ease-out);
+}
+
+.settings-panel > .alert {
+  margin-top: var(--spacing-1);
+}
+
+@media (min-width: 64rem) {
+  .settings-nav {
+    top: var(--spacing-5);
+    box-shadow: var(--shadow-raised);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .settings-card,
+  .settings-field-block {
+    transition: none;
+  }
+}

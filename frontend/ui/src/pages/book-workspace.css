@@ -1,0 +1,477 @@
+/* The book workspace: one book, every translation of it.
+   Layout follows DESIGN_SYSTEM.md §9.1 — header band, context rail, working
+   pane. Colours come from tokens.css only; nothing here names a hex value. */
+
+.book-page {
+  display: grid;
+  gap: var(--spacing-5);
+}
+
+/* ---- header band ---------------------------------------------------- */
+
+.book-header {
+  display: grid;
+  gap: var(--spacing-4);
+  padding: var(--spacing-5);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+}
+
+.book-header-main {
+  display: flex;
+  gap: var(--spacing-4);
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.book-header-cover {
+  flex: 0 0 auto;
+  width: 72px;
+  height: 96px;
+  border-radius: var(--radius-control);
+  overflow: hidden;
+  background: var(--color-surface-elevated);
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+  font-size: var(--text-h3);
+  color: var(--color-text-muted);
+}
+
+.book-header-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.book-header-text {
+  min-width: 0;
+  display: grid;
+  gap: var(--spacing-2);
+}
+
+.book-header-title {
+  margin: 0;
+  font-size: var(--text-h2);
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  /* A 150-character title must wrap, not widen the page. */
+  overflow-wrap: anywhere;
+}
+
+.book-header-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-2) var(--spacing-3);
+  align-items: center;
+  font-size: var(--text-label);
+  color: var(--color-text-muted);
+}
+
+.book-header-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-2);
+}
+
+/* ---- two-zone body -------------------------------------------------- */
+
+.book-body {
+  display: grid;
+  gap: var(--spacing-5);
+  align-items: start;
+}
+
+@media (min-width: 64rem) {
+  .book-body {
+    /* The rail is bounded and the pane takes the rest. `minmax(0, 1fr)` is
+       load-bearing: without it a long chunk count widens the page. */
+    grid-template-columns: 20rem minmax(0, 1fr);
+  }
+}
+
+/* ---- the translation rail ------------------------------------------- */
+
+.book-rail {
+  display: grid;
+  gap: var(--spacing-2);
+  padding: var(--spacing-3);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+}
+
+.book-rail-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--spacing-2);
+  padding: 0 var(--spacing-2) var(--spacing-1);
+}
+
+.book-rail-list {
+  display: grid;
+  gap: var(--spacing-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.book-run {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  padding: var(--spacing-3);
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition: background var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out);
+}
+
+.book-run:hover {
+  background: var(--color-surface-elevated);
+}
+
+.book-run[aria-current='true'] {
+  background: var(--color-primary-subtle);
+  border-color: var(--color-border-strong);
+}
+
+.book-run:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.book-run-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-2);
+  min-width: 0;
+}
+
+.book-run-name {
+  font-weight: 700;
+  font-size: var(--text-label);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.book-run-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-2);
+  font-size: var(--text-caption);
+  color: var(--color-text-muted);
+}
+
+.book-run-bar {
+  display: block;
+  margin-top: 2px;
+}
+
+/* `.progress-track` sets a height, and a height on an inline box does nothing.
+   The rail's bar lives inside a `<button>`, which may not hold a `<div>`, so
+   the span is promoted to a block here rather than changing the markup. */
+.book-run-bar .progress-track {
+  display: block;
+}
+
+.book-run-bar .progress-fill {
+  display: block;
+}
+
+/* ---- the working pane ----------------------------------------------- */
+
+.book-pane {
+  display: grid;
+  gap: var(--spacing-4);
+  min-width: 0;
+}
+
+.book-section {
+  display: grid;
+  gap: var(--spacing-3);
+  padding: var(--spacing-5);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  min-width: 0;
+}
+
+.book-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--spacing-2);
+}
+
+.book-section-title {
+  margin: 0;
+  font-size: var(--text-h3);
+  font-weight: 700;
+}
+
+.book-section-note {
+  margin: 0;
+  font-size: var(--text-label);
+  color: var(--color-text-muted);
+  line-height: 1.7;
+}
+
+/* ---- the fact grid -------------------------------------------------- */
+
+.book-facts {
+  display: grid;
+  gap: var(--spacing-3) var(--spacing-5);
+  margin: 0;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+}
+
+.book-fact {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.book-fact dt {
+  font-size: var(--text-caption);
+  color: var(--color-text-muted);
+}
+
+.book-fact dd {
+  margin: 0;
+  font-size: var(--text-body);
+  font-weight: 600;
+  /* A model id or a long error string must not widen the grid. */
+  overflow-wrap: anywhere;
+}
+
+/* ---- actions -------------------------------------------------------- */
+
+.book-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-2);
+}
+
+/* ---- outputs -------------------------------------------------------- */
+
+.book-outputs {
+  display: grid;
+  gap: var(--spacing-2);
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+}
+
+.book-output {
+  display: grid;
+  gap: 2px;
+  padding: var(--spacing-3);
+  border-radius: var(--radius-control);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-elevated);
+  text-decoration: none;
+  color: inherit;
+  min-width: 0;
+  transition: border-color var(--duration-fast) var(--ease-out);
+}
+
+.book-output:hover {
+  border-color: var(--color-border-strong);
+}
+
+.book-output:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.book-output-name {
+  font-weight: 700;
+  font-size: var(--text-label);
+  overflow-wrap: anywhere;
+}
+
+.book-output-meta {
+  font-size: var(--text-caption);
+  color: var(--color-text-muted);
+}
+
+/* ---- glossary ------------------------------------------------------- */
+
+.book-glossary-terms {
+  display: grid;
+  gap: var(--spacing-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 22rem;
+  overflow: auto;
+}
+
+.book-term {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--spacing-3);
+  padding: var(--spacing-2) var(--spacing-3);
+  border-radius: var(--radius-control);
+  background: var(--color-surface-elevated);
+  font-size: var(--text-label);
+}
+
+.book-term span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.book-term-source {
+  color: var(--color-text-secondary);
+}
+
+.book-term-target {
+  font-weight: 600;
+}
+
+.book-term-note {
+  grid-column: 1 / -1;
+  font-size: var(--text-caption);
+  color: var(--color-text-muted);
+}
+
+.book-term-editor {
+  display: grid;
+  gap: var(--spacing-2);
+}
+
+.book-term-row {
+  display: grid;
+  gap: var(--spacing-2);
+  padding: var(--spacing-3);
+  border-radius: var(--radius-control);
+  border: 1px solid var(--color-border);
+}
+
+@media (min-width: 48rem) {
+  .book-term-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) auto;
+    align-items: end;
+  }
+}
+
+.book-term-row label {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.book-term-row input {
+  min-width: 0;
+  width: 100%;
+}
+
+/* ---- files ---------------------------------------------------------- */
+
+.book-files {
+  display: grid;
+  gap: var(--spacing-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.book-file {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-2);
+  padding: var(--spacing-2) var(--spacing-3);
+  border-radius: var(--radius-control);
+  background: var(--color-surface-elevated);
+  font-size: var(--text-label);
+  min-width: 0;
+}
+
+.book-file-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---- states --------------------------------------------------------- */
+
+.book-notice {
+  margin: 0;
+  padding: var(--spacing-3) var(--spacing-4);
+  border-radius: var(--radius-control);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-elevated);
+  font-size: var(--text-label);
+  line-height: 1.7;
+  color: var(--color-text-secondary);
+}
+
+.book-empty {
+  display: grid;
+  gap: var(--spacing-3);
+  justify-items: start;
+  padding: var(--spacing-6);
+  border-radius: var(--radius-card);
+  border: 1px dashed var(--color-border-strong);
+  background: var(--color-surface);
+}
+
+.book-empty h2 {
+  margin: 0;
+  font-size: var(--text-h3);
+}
+
+.book-empty p {
+  margin: 0;
+  font-size: var(--text-label);
+  color: var(--color-text-muted);
+  line-height: 1.7;
+  max-width: 46ch;
+}
+
+/* Reduced motion: the rail's hover transition is the only motion here. */
+@media (prefers-reduced-motion: reduce) {
+  .book-run,
+  .book-output {
+    transition: none;
+  }
+}
+
+/* ---- header band extras --------------------------------------------- */
+
+.book-back {
+  color: var(--color-text-brand);
+  font-size: var(--text-small);
+  text-decoration: none;
+  justify-self: start;
+}
+
+.book-back:hover {
+  text-decoration: underline;
+}
+
+.book-back:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.book-eyebrow {
+  margin: 0;
+  font-size: var(--text-caption);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}

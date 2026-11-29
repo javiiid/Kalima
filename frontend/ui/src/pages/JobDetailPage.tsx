@@ -1,16 +1,22 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api } from '@/lib/api'
 import type { ChunkRow } from '@/lib/chunks'
 import { toRow } from '@/lib/chunks'
 import { badgeClass, fa, serverError, statusLabel } from '@/lib/format'
+import { processingStage } from '@/lib/processing'
 import { AssetsTab } from '@/components/monitor/AssetsTab'
 import { ChunksTab } from '@/components/monitor/ChunksTab'
 import { LogsTab } from '@/components/monitor/LogsTab'
 import { OverviewTab } from '@/components/monitor/OverviewTab'
+import { ProcessingStage } from '@/components/monitor/ProcessingStage'
+import { DeliveryReveal } from '@/components/monitor/DeliveryReveal'
 import { QaTab } from '@/components/monitor/QaTab'
 import { ConfirmDialog } from '@/components/settings/ConfirmDialog'
+import { EmptyState } from '@/components/ui/EmptyState.tsx'
+import { PageHeader } from '@/components/ui/PageHeader.tsx'
+import { useToast } from '@/components/motion/Toast'
 import { useLanguage } from '@/i18n/useLanguage.ts'
 
 type TabId = 'overview' | 'chunks' | 'qa' | 'logs' | 'assets'
@@ -20,24 +26,6 @@ type ActionName = 'stop' | 'resume' | 'cancel' | 'rescue'
 /** What the confirmation dialog is currently asking about. */
 type ConfirmTarget = ActionName | 'delete'
 
-function Toast({ message, tone, onDone }: { message: string; tone: 'ok' | 'error'; onDone: () => void }) {
-  useEffect(() => {
-    const timer = window.setTimeout(onDone, 5000)
-    return () => window.clearTimeout(timer)
-  }, [message, onDone])
-
-  return (
-    <div
-      // `status` rather than `alert`: a success message should not interrupt a
-      // screen reader mid-sentence.
-      role="status"
-      aria-live="polite"
-      className={`toast ${tone === 'ok' ? 'toast-ok' : 'toast-error'}`}
-    >
-      {message}
-    </div>
-  )
-}
 
 /**
  * @param initialTab Which tab to open on. Defaults to the overview.
@@ -56,7 +44,7 @@ export function JobDetailPage({ initialTab = 'overview' }: { initialTab?: TabId 
   const [tab, setTab] = useState<TabId>(initialTab)
   const [pending, setPending] = useState<ActionName | null>(null)
   const [confirming, setConfirming] = useState<ConfirmTarget | null>(null)
-  const [toast, setToast] = useState<{ message: string; tone: 'ok' | 'error' } | null>(null)
+  const { push: pushToast } = useToast()
 
   const tabs: { id: TabId; label: string }[] = [
     { id: 'overview', label: t('monitor.tab.overview') },
@@ -65,6 +53,27 @@ export function JobDetailPage({ initialTab = 'overview' }: { initialTab?: TabId 
     { id: 'logs', label: t('monitor.tab.logs') },
     { id: 'assets', label: t('monitor.tab.assets') },
   ]
+
+  /* A tablist with five separate tab stops is a tablist in name only: a
+     keyboard user has to walk through every tab to reach the panel. The
+     arrow/Home/End contract and a single roving tab stop match `Tabs.tsx`.
+     Direction is read from the live element because the UI can be RTL while
+     the labels are mixed-language. */
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([])
+  const onTabKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const index = tabs.findIndex((entry) => entry.id === tab)
+    if (index < 0) return
+    const rtl = getComputedStyle(event.currentTarget).direction === 'rtl'
+    let next: number | undefined
+    if (event.key === 'ArrowRight') next = (index + (rtl ? -1 : 1) + tabs.length) % tabs.length
+    else if (event.key === 'ArrowLeft') next = (index + (rtl ? 1 : -1) + tabs.length) % tabs.length
+    else if (event.key === 'Home') next = 0
+    else if (event.key === 'End') next = tabs.length - 1
+    if (next === undefined) return
+    event.preventDefault()
+    setTab(tabs[next]!.id)
+    tabRefs.current[next]?.focus()
+  }
 
   const actionLabels: Record<ActionName, string> = {
     stop: t('monitor.action.stop'),
@@ -89,13 +98,27 @@ export function JobDetailPage({ initialTab = 'overview' }: { initialTab?: TabId 
 
   // A running job is polled; a finished one is not, so a completed book does
   // not keep hitting the API for the rest of the day.
+  //
+  // `completed` still polls when the server has not handed over a download
+  // path yet. `processingStage` deliberately reports that as `finishing` --
+  // a completed status with no output file is a job that has not finished
+  // writing, and announcing "your book is ready" over a missing file is the
+  // worst failure available on this page. But if polling stopped at
+  // `completed`, the page would sit on "Preparing your book" forever, waiting
+  // for a refetch that never comes. So the interval follows the same rule the
+  // surface does: keep asking while there is still something to arrive.
   const job = useQuery({
     queryKey: ['job', id],
     queryFn: () => api.job(id),
     enabled: Boolean(id),
     refetchInterval: (query) => {
-      const status = query.state.data?.status
-      return status === 'running' || status === 'queued' || status === 'stopping' ? 2000 : false
+      const data = query.state.data
+      if (!data) return false
+      if (data.status === 'running' || data.status === 'queued' || data.status === 'stopping') {
+        return 2000
+      }
+      if (data.status === 'completed' && !data.download) return 2000
+      return false
     },
   })
 
@@ -126,17 +149,17 @@ export function JobDetailPage({ initialTab = 'overview' }: { initialTab?: TabId 
     onMutate: (name) => setPending(name),
     onSettled: () => setPending(null),
     onSuccess: (data, name) => {
-      setToast({ message: toastText[name], tone: 'ok' })
+      pushToast(toastText[name], 'ok')
       // A stop or cancel changes both the job and its chunk list.
       void client.invalidateQueries({ queryKey: ['job', id] })
       void client.invalidateQueries({ queryKey: ['job-chunks', id] })
       if (name === 'rescue' && data.download) window.location.href = data.download
     },
     onError: (error) => {
-      setToast({
-        message: error instanceof Error ? serverError(error.message) : t('monitor.actionFailed'),
-        tone: 'error',
-      })
+      pushToast(
+        error instanceof Error ? serverError(error.message) : t('monitor.actionFailed'),
+        'error',
+      )
     },
   })
 
@@ -158,10 +181,10 @@ export function JobDetailPage({ initialTab = 'overview' }: { initialTab?: TabId 
       navigate('/jobs', { replace: true })
     },
     onError: (error) => {
-      setToast({
-        message: error instanceof Error ? serverError(error.message) : t('monitor.delete.failed'),
-        tone: 'error',
-      })
+      pushToast(
+        error instanceof Error ? serverError(error.message) : t('monitor.delete.failed'),
+        'error',
+      )
     },
   })
 
@@ -184,20 +207,26 @@ export function JobDetailPage({ initialTab = 'overview' }: { initialTab?: TabId 
   if (job.isError) {
     return (
       <main className="page" dir={dir}>
-        <div className="surface-card p-[var(--spacing-5)]">
-          <h1 className="text-[length:var(--text-h2)] font-extrabold">{t('monitor.title')}</h1>
-          <p role="alert" className="mt-[var(--spacing-3)] text-[length:var(--text-small)]" style={{ color: 'var(--color-error)' }}>
-            {t('monitor.notFound')}
-          </p>
-          <div className="mt-[var(--spacing-4)] flex gap-2">
-            <Link to="/" className="btn btn-secondary">
-              {t('monitor.back')}
+        <PageHeader
+          eyebrow={t('dashboard.eyebrow')}
+          title={t('monitor.title')}
+          subtitle={t('monitor.notFound')}
+        />
+        <EmptyState
+          icon="monitor"
+          title={t('monitor.notFoundTitle')}
+          body={t('monitor.notFound')}
+          action={
+            <Link to="/jobs" className="btn btn-primary">
+              {t('monitor.backToJobs')}
             </Link>
+          }
+          secondary={
             <button type="button" className="btn btn-secondary" onClick={() => job.refetch()}>
               {t('monitor.retry')}
             </button>
-          </div>
-        </div>
+          }
+        />
       </main>
     )
   }
@@ -205,6 +234,9 @@ export function JobDetailPage({ initialTab = 'overview' }: { initialTab?: TabId 
   const data = job.data
   const busy = pending !== null
   const running = data.status === 'queued' || data.status === 'running' || data.status === 'stopping'
+  /* One derivation, shared by the processing surface and the delivery reveal,
+     so the two can never disagree about whether the book is finished. */
+  const stage = processingStage(data)
 
   // One dialog serves every confirmation on the page, so the wording and the
   // colour of the destructive button stay consistent with Settings/Account.
@@ -245,7 +277,7 @@ export function JobDetailPage({ initialTab = 'overview' }: { initialTab?: TabId 
         </Link>
         <div className="mt-[var(--spacing-2)] flex flex-wrap items-start justify-between gap-[var(--spacing-4)]">
           <div className="min-w-0">
-            <h1 className="truncate text-[length:var(--text-h1)] font-extrabold tracking-tight">{data.filename}</h1>
+            <h1 dir="ltr" title={data.filename} className="truncate text-[length:var(--text-h1)] font-extrabold tracking-tight">{data.filename}</h1>
             <p className="mt-[var(--spacing-1)] text-[length:var(--text-caption)]" style={{ color: 'var(--color-text-muted)' }}>
               {[data.filetype, `${data.source_language} → ${data.target_language}`, data.model]
                 .filter(Boolean)
@@ -287,15 +319,39 @@ export function JobDetailPage({ initialTab = 'overview' }: { initialTab?: TabId 
         </div>
       </header>
 
-      <div role="tablist" aria-label={t('monitor.tablist')} className="tab-list mb-[var(--spacing-5)]">
-        {tabs.map((entry) => (
+      {/* ---- the signature moment ----
+          Above the tabs, because during a run this is the page's subject and
+          the tab set is the detail behind it.
+
+          `processingStage` decides what is claimable. `ProcessingStage` renders
+          the live and paused states and returns null for the terminal ones;
+          `DeliveryReveal` renders only for `delivered`, which the derivation
+          reports only when the server has also handed over a real download
+          path. A failed or cancelled run therefore shows neither here -- its
+          reason is the error panel in the Overview tab, which is the one place
+          that already explains it. */}
+      {stage.id === 'delivered' ? (
+        <DeliveryReveal job={data} onShowOutputs={() => setTab('assets')} />
+      ) : (
+        <ProcessingStage job={data} />
+      )}
+
+      <div
+        role="tablist"
+        aria-label={t('monitor.tablist')}
+        className="tab-list mb-[var(--spacing-5)]"
+        onKeyDown={onTabKeyDown}
+      >
+        {tabs.map((entry, index) => (
           <button
             key={entry.id}
+            ref={(node) => { tabRefs.current[index] = node }}
             type="button"
             role="tab"
             id={`tab-${entry.id}`}
             aria-selected={tab === entry.id}
             aria-controls={`panel-${entry.id}`}
+            tabIndex={tab === entry.id ? 0 : -1}
             className="tab-btn"
             onClick={() => setTab(entry.id)}
           >
@@ -333,10 +389,6 @@ export function JobDetailPage({ initialTab = 'overview' }: { initialTab?: TabId 
         ) : null}
         {tab === 'assets' ? <AssetsTab job={data} /> : null}
       </div>
-
-      {toast ? (
-        <Toast message={toast.message} tone={toast.tone} onDone={() => setToast(null)} />
-      ) : null}
 
       <ConfirmDialog
         open={confirmCopy !== null}

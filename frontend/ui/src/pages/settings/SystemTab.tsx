@@ -188,7 +188,7 @@ export function SystemTab({ isAdmin }: { isAdmin: boolean }) {
                         }
                       />
                     )}
-                    <span className="settings-system-badges">
+                    <span className="settings-system-badges badge-group">
                       <span className="badge">{t(`settings.system.source.${item.source}` as StringKey)}</span>
                       {item.restart_required ? (
                         <span className="badge badge-warning">{t('settings.system.restart')}</span>

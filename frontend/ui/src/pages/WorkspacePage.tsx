@@ -10,7 +10,13 @@ import {
   type RescueConflict,
   type RescueImport,
 } from '@/lib/api'
-import { fa, faDate } from '@/lib/format'
+import { fa, faBytes, faDate, serverError } from '@/lib/format'
+import { PageHeader } from '@/components/ui/PageHeader.tsx'
+import './workspace.css'
+/* The upload card reuses `.proc-track.is-indeterminate` for its sending sweep,
+   so this page depends on that stylesheet directly rather than on
+   `ProcessingStage` happening to be in the same bundle. */
+import '@/styles/processing.css'
 
 /**
  * Intake. Get a book into the calibration workshop, or bring work back.
@@ -83,6 +89,11 @@ export function WorkspacePage() {
   const [model, setModel] = useState('')
   const [outputs, setOutputs] = useState<string[]>([])
   const [dragging, setDragging] = useState(false)
+  /* The file the reader picked, held so the card can show its real name, type
+     and size while the upload runs. Cleared on success and on a new pick.
+     `kind` is the short token for the 36px badge; `label` is the readable name
+     for the meta line, because the two have very different room. */
+  const [chosen, setChosen] = useState<{ name: string; size: number; kind: string; label: string } | null>(null)
   const [notice, setNotice] = useState<{ text: string; tone: 'ok' | 'warn' | 'error' } | null>(null)
 
   const models = useQuery({ queryKey: ['models'], queryFn: api.models, staleTime: 60_000 })
@@ -120,13 +131,20 @@ export function WorkspacePage() {
     onSuccess: (result) => {
       void client.invalidateQueries({ queryKey: ['calibrations'] })
       if (fileInput.current) fileInput.current.value = ''
+      setChosen(null)
       navigate(`/calibrations/${result.id}`)
     },
     onError: (error) => {
-      setNotice({
-        text: error instanceof Error ? error.message : t('workspace.workshopFailed'),
-        tone: 'error',
-      })
+      /* `uploadError` below renders this same message from `upload.error`.
+         Setting `notice` here as well printed it twice, one under the other.
+
+         The input is cleared here too. A `<input type="file">` fires `change`
+         only when the selection *changes*, so after a failure the reader who
+         picks the same file again gets no event at all and the page looks
+         dead. Clearing the value makes the re-pick a real change. The card
+         stays, so they can still see which file was rejected. */
+      if (fileInput.current) fileInput.current.value = ''
+      void error
     },
   })
 
@@ -157,6 +175,7 @@ export function WorkspacePage() {
       setConflict(null)
       setRescued(result)
       setUploaded({ path: result.file_path, name: result.filename })
+      setChosen(null)
       // The dialog is opened on the restored path, not on the archive: the
       // estimate endpoint reads a book off disk, and the archive is not one.
       setNotice({
@@ -190,17 +209,30 @@ export function WorkspacePage() {
        the book is already on disk when the estimate dialog opens, so there is no
        upload step to run first. */
     if (/\.zip$/i.test(file.name)) {
+      /* `ZIP` in the badge, the readable name in the meta line: the badge is a
+         36px square and «نسخهٔ نجات» is 57px of text, which wrapped to two
+         lines and spilled out of the box. */
+      setChosen({ name: file.name, size: file.size, kind: 'ZIP', label: t('workspace.kindRescue') })
       rescue.mutate({ file })
       return
     }
 
     if (!/\.(epub|pdf|txt)$/i.test(file.name)) {
+      /* A rejected file does not get a card: the card is what the reader sees
+         while the server is working on it, and nothing was sent. */
+      setChosen(null)
       setNotice({
         text: t('workspace.badFile'),
         tone: 'error',
       })
       return
     }
+    setChosen({
+      name: file.name,
+      size: file.size,
+      kind: file.name.split('.').pop()?.toUpperCase() ?? '',
+      label: file.name.split('.').pop()?.toUpperCase() ?? '',
+    })
     /* Store, then open the workshop. No job, no provider call, no cost: the
        reader chooses the voice on real samples before anything is translated. */
     upload.mutate(file)
@@ -246,21 +278,50 @@ export function WorkspacePage() {
 
   // Inline, never a full-page replacement: an upload failure must not unmount
   // the form, the settings and the glossary panel the reader just filled in.
+  //
+  // `serverError` is applied here because the backend's failure reasons are
+  // Persian strings (`_friendly_error` in app/web.py). Every other page maps
+  // them through it; this one showed the raw message, so an English reader got
+  // a Persian sentence in an otherwise English page.
   const uploadError = upload.isError
-    ? upload.error instanceof Error ? upload.error.message : t('workspace.uploadFailed')
+    ? upload.error instanceof Error
+      ? serverError(upload.error.message)
+      : t('workspace.uploadFailed')
     : null
 
   return (
     <main className="page" dir={dir}>
-      <header className="mb-6">
-        <h1 className="text-[length:var(--text-h1)] font-extrabold tracking-tight">{t('workspace.title')}</h1>
-        <p
-          className="mt-1 text-[length:var(--text-small)]"
-          style={{ color: 'var(--color-text-muted)' }}
-        >
-          {t('workspace.subtitle')}
-        </p>
-      </header>
+      <PageHeader
+        eyebrow={t('workspace.eyebrow')}
+        title={t('workspace.title')}
+        subtitle={t('workspace.subtitle')}
+        actions={
+          <Link to="/help" className="btn btn-secondary">
+            {t('nav.help')}
+          </Link>
+        }
+      />
+
+      <ol className="intake-flow" aria-label={t('workspace.flowLabel')}>
+        {[
+          t('workspace.flowIntake'),
+          t('workspace.flowWorkshop'),
+          t('workspace.flowQueue'),
+          t('workspace.flowRead'),
+        ].map((label, index) => (
+          <li
+            key={label}
+            className="intake-flow-step"
+            data-state={index === 0 ? 'current' : 'upcoming'}
+            aria-current={index === 0 ? 'step' : undefined}
+          >
+            <span className="intake-flow-index" aria-hidden="true">
+              {fa(index + 1)}
+            </span>
+            <span className="intake-flow-label">{label}</span>
+          </li>
+        ))}
+      </ol>
 
       {/* `min-w-0` on BOTH grid items, and it is load-bearing on the outer pair.
           A grid item defaults to `min-width: auto`, which means it may not be
@@ -282,7 +343,8 @@ export function WorkspacePage() {
           <div
             role="group"
             aria-label={t('workspace.dropLabel')}
-            className="grid place-items-center rounded-[var(--radius-panel)] border-2 border-dashed p-10 text-center"
+            className="drop-zone grid place-items-center rounded-[var(--radius-panel)] border-2 border-dashed p-10 text-center"
+            data-dragging={dragging ? 'true' : 'false'}
             style={{
               borderColor: dragging ? 'var(--color-primary)' : 'var(--color-border-strong)',
               background: dragging ? 'var(--color-primary-subtle)' : 'var(--color-surface)',
@@ -298,17 +360,19 @@ export function WorkspacePage() {
               submit(event.dataTransfer.files[0])
             }}
           >
-            <span className="mb-2 text-2xl" aria-hidden="true">
-              ⬓
+            <span className="drop-glyph" aria-hidden="true">
+              <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M12 16V4" />
+                <path d="m7 9 5-5 5 5" />
+                <path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" />
+              </svg>
             </span>
-            <strong className="text-[length:var(--text-body)]">{t('workspace.drop')}</strong>
-            <span
-              className="mt-1 text-[length:var(--text-caption)]"
-              style={{ color: 'var(--color-text-muted)' }}
-            >
-              {t('workspace.dropHint')}
+            <strong className="drop-title">{t('workspace.drop')}</strong>
+            <span className="drop-hint">{t('workspace.dropHint')}</span>
+            <span className="drop-formats" aria-hidden="true">
+              <span>EPUB</span><span>PDF</span><span>TXT</span><span>ZIP</span>
             </span>
-            <label className="btn btn-secondary mt-2">
+            <label className="btn btn-primary mt-3">
               {t('workspace.choose')}
               <input
                 ref={fileInput}
@@ -325,6 +389,68 @@ export function WorkspacePage() {
             <p role="alert" className="alert alert-error">
               {uploadError}
             </p>
+          ) : null}
+
+          {/* ---- the chosen file ----
+
+              The card exists so the reader can see what they picked before and
+              while it is sent: name, format, size. It appears the moment a file
+              is accepted, not when the server answers, because the file is
+              already on its way and a silent drop zone reads as a dead click.
+
+              There is no percentage here and there cannot be one: the upload
+              goes through `fetch` with a `FormData` body, which reports no
+              progress events. A fabricated bar would be the one lie on a page
+              whose whole promise is that picking a file costs nothing. The
+              indeterminate line says "sending" and claims nothing more. */}
+          {chosen ? (
+            <div className="surface-card flex min-w-0 items-center gap-[var(--spacing-3)] p-[var(--spacing-4)]">
+              {/* The badge is a fixed 36px square, so it can only hold a short
+                  token. A rescue used to put the whole Persian word
+                  «نسخهٔ نجات» in here: 57px of text in a 36px box, which wrapped
+                  to two lines and spilled 5px out of the top and bottom. The
+                  long name lives in the meta line below, where it has room. */}
+              <span
+                className="grid h-9 min-w-9 flex-none place-items-center rounded-[var(--radius-control)] px-1 text-[length:var(--text-caption)] font-extrabold"
+                style={{ background: 'var(--color-primary-subtle)', color: 'var(--color-text-brand)' }}
+                aria-hidden="true"
+              >
+                {chosen.kind}
+              </span>
+              <span className="min-w-0 flex-1">
+                {/* `dir="ltr"` on the truncating element itself: in an RTL page
+                    the ellipsis otherwise lands on the wrong end and a Latin
+                    filename loses the part that identifies the book. */}
+                <strong
+                  dir="ltr"
+                  className="block truncate text-right text-[length:var(--text-body)]"
+                  title={chosen.name}
+                >
+                  {chosen.name}
+                </strong>
+                <small className="block text-[length:var(--text-caption)]" style={{ color: 'var(--color-text-muted)' }}>
+                  {faBytes(chosen.size)} · {chosen.label}
+                </small>
+                {/* The sweep is shown only while something is actually in
+                    flight. On a failed upload the card stays -- so the reader
+                    can see which file was rejected -- but a moving bar over a
+                    dead request would claim work that is not happening.
+
+                    It reuses `.proc-track.is-indeterminate` rather than
+                    hand-rolling the keyframes inline: that class already owns
+                    the sweep AND its `prefers-reduced-motion` branch, which
+                    collapses it to a static muted bar. An inline
+                    `animation: proc-sweep ...` here would have depended on
+                    `processing.css` being loaded by a component on another
+                    route, and would have kept sweeping for a reader who asked
+                    for no motion. */}
+                {upload.isPending || rescue.isPending ? (
+                  <span className="proc-track is-indeterminate mt-[var(--spacing-2)]" aria-hidden="true">
+                    <span className="proc-fill" />
+                  </span>
+                ) : null}
+              </span>
+            </div>
           ) : null}
 
           {/* ---- the conflict question ----
@@ -386,8 +512,9 @@ export function WorkspacePage() {
           ) : null}
 
           {/* ---- settings ---- */}
-          <section className="surface-card p-5" aria-labelledby="settings-heading">
-            <h2 id="settings-heading" className="mb-4 text-[length:var(--text-h3)] font-extrabold">
+          <section className="surface-card intake-panel p-5" aria-labelledby="settings-heading">
+            <h2 id="settings-heading" className="panel-title mb-4">
+              <span className="panel-step" aria-hidden="true">{fa(2)}</span>
               {t('workspace.settings')}
             </h2>
 
@@ -414,7 +541,38 @@ export function WorkspacePage() {
                 </select>
               </label>
 
-              <label className="grid gap-1">
+              {/* ---- swap ----
+
+                  Placed between the pair rather than beside them, and disabled
+                  when the two are the same: swapping a pair with itself is not a
+                  no-op the reader can see, it just looks broken.
+
+                  There is no auto-detect control here, and there is no room for
+                  one: the backend exposes five languages and no detection
+                  endpoint, so a "detect" button would be a promise the server
+                  cannot keep. The source language is always an explicit choice. */}
+              <div className="flex items-center justify-between gap-2 sm:col-span-2">
+                <p
+                  className="text-[length:var(--text-caption)]"
+                  style={{ color: 'var(--color-text-muted)' }}
+                >
+                  {t('workspace.pairHint')}
+                </p>
+                <button
+                  type="button"
+                  className="btn btn-secondary flex-none"
+                  disabled={from === to}
+                  title={from === to ? t('workspace.swapDisabled') : undefined}
+                  onClick={() => {
+                    setFrom(to)
+                    setTo(from)
+                  }}
+                >
+                  <span aria-hidden="true">⇄</span> {t('workspace.swap')}
+                </button>
+              </div>
+
+              <label className="grid gap-1 sm:col-span-2">
                 <span className="label">{t('workspace.model')}</span>
                 <select className="field" value={model} onChange={(event) => setModel(event.target.value)}>
                   {/* Empty means "the configured default", so the form does not
@@ -459,8 +617,9 @@ export function WorkspacePage() {
               A workshop is where the decisions live, so a half-finished one
               has to be reachable from here. Dropping the file again would open a
               second session and lose the approvals already paid for. */}
-          <section className="surface-card p-5" aria-labelledby="drafts-heading">
-            <h2 id="drafts-heading" className="text-[length:var(--text-h3)] font-extrabold">
+          <section className="surface-card intake-panel p-5" aria-labelledby="drafts-heading">
+            <h2 id="drafts-heading" className="panel-title">
+              <span className="panel-step" aria-hidden="true">{fa(0)}</span>
               {t('workspace.openShops')}
             </h2>
             {drafts.isPending ? (
@@ -526,31 +685,23 @@ export function WorkspacePage() {
         </div>
 
         {/* ---- what happens next ---- */}
-        <aside className="surface-card h-fit min-w-0 p-5">
-          <h2 className="text-[length:var(--text-h3)] font-extrabold">{t('workspace.afterUpload')}</h2>
-          <ol className="mt-3 grid gap-3">
+        <aside className="surface-card intake-guide h-fit min-w-0 p-5">
+          <p className="intake-guide-eyebrow">{t('workspace.freeNote')}</p>
+          <h2 className="panel-title mt-1">{t('workspace.afterUpload')}</h2>
+          <ol className="mt-4 grid gap-3">
             {[
               [t('workspace.after1t'), t('workspace.after1b')],
               [t('workspace.after2t'), t('workspace.after2b')],
               [t('workspace.after3t'), t('workspace.after3b')],
               [t('workspace.after4t'), t('workspace.after4b')],
             ].map(([title, body], index) => (
-              <li key={title} className="flex gap-[var(--spacing-3)]">
-                <span
-                  className="grid size-7 flex-none place-items-center rounded-full text-[length:var(--text-small)] font-extrabold tabular-nums"
-                  style={{ background: 'var(--color-primary-subtle)', color: 'var(--color-text-brand)' }}
-                  aria-hidden="true"
-                >
+              <li key={title} className="intake-guide-step">
+                <span className="intake-guide-index" aria-hidden="true">
                   {fa(index + 1)}
                 </span>
                 <span className="min-w-0">
-                  <strong className="block text-[length:var(--text-label)]">{title}</strong>
-                  <span
-                    className="mt-[var(--spacing-1)] block text-[length:var(--text-caption)]"
-                    style={{ color: 'var(--color-text-secondary)' }}
-                  >
-                    {body}
-                  </span>
+                  <strong className="intake-guide-title">{title}</strong>
+                  <span className="intake-guide-body">{body}</span>
                 </span>
               </li>
             ))}

@@ -14,6 +14,7 @@ import { HELP_CATEGORIES, searchHelp } from '@/lib/help.ts'
 import type { HelpArticle, HelpCategory, HelpFaq, HelpSearchResult } from '@/lib/help.ts'
 import { HELP_SUGGESTED_SLUGS, useHelpCorpus, categoryLabel } from '@/help/corpus'
 import { Highlight } from '@/components/help/helpUi'
+import { EmptyState } from '@/components/ui/EmptyState.tsx'
 import { useLanguage } from '@/i18n/useLanguage.ts'
 import type { StringKey } from '@/i18n/fa.ts'
 import { fa } from '@/lib/format'
@@ -218,19 +219,26 @@ export function HelpPage() {
   return (
     <main className="page" dir={dir}>
       <header className="help-hero mb-[var(--spacing-6)]">
+        <p className="help-hero-eyebrow">{t('help.eyebrow')}</p>
         <h1 className="help-hero-title">{t('help.title')}</h1>
         <p className="help-hero-sub">{t('help.lead')}</p>
         <div className="help-search-row">
-          <input
-            type="search"
-            className="field"
-            value={raw}
-            onChange={(event) => onQuery(event.target.value)}
-            placeholder={t('help.searchPh')}
-            aria-label={t('help.searchLabel')}
-          />
-          <span className="help-kbd" aria-hidden="true">
-            {isMac() ? '⌘K' : 'Ctrl+K'}
+          <span className="help-search-field">
+            <svg className="help-search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="7" />
+              <path d="m20 20-3.2-3.2" />
+            </svg>
+            <input
+              type="search"
+              className="field"
+              value={raw}
+              onChange={(event) => onQuery(event.target.value)}
+              placeholder={t('help.searchPh')}
+              aria-label={t('help.searchLabel')}
+            />
+            <span className="help-kbd" aria-hidden="true">
+              {isMac() ? '⌘K' : 'Ctrl+K'}
+            </span>
           </span>
         </div>
       </header>
@@ -238,12 +246,19 @@ export function HelpPage() {
       <section aria-label={t('help.quickStart')} className="mb-[var(--spacing-6)]">
         <h2 className="help-section-title">{t('help.quickStart')}</h2>
         <ul className="help-quick">
-          {QUICK.map((item) => (
+          {QUICK.map((item, index) => (
             <li key={item.to}>
               <Link to={item.to} className="help-quick-card">
-                <span className="min-w-0">
+                <span className="help-quick-index" aria-hidden="true">{fa(index + 1)}</span>
+                <span className="min-w-0 flex-1">
                   <strong className="help-quick-title">{t(item.titleKey)}</strong>
                   <small className="help-quick-sub">{t(item.hintKey)}</small>
+                </span>
+                <span className="help-quick-arrow" aria-hidden="true">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M5 12h14" />
+                    <path d="m13 6 6 6-6 6" />
+                  </svg>
                 </span>
               </Link>
             </li>
@@ -370,9 +385,12 @@ export function HelpPage() {
               </ul>
             ) : (
               <div className="surface-card help-video-empty">
-                <p className="m-0 text-[length:var(--text-small)]" style={{ color: 'var(--color-text-secondary)' }}>
-                  {t('help.videosEmpty')} {t('help.videosEmptyHint')}
-                </p>
+                <EmptyState
+                  compact
+                  icon="spark"
+                  title={t('help.videosEmpty')}
+                  body={t('help.videosEmptyHint')}
+                />
               </div>
             )}
           </section>

@@ -284,6 +284,14 @@
   text-decoration: underline;
 }
 
+/* Attach the separator to the item that follows it, so a wrapped
+   breadcrumb never leaves a lone "/" at the end of a line. */
+.help-crumb > * + *::before {
+  content: '/';
+  margin-inline: var(--spacing-1);
+  color: var(--color-text-muted);
+}
+
 .help-article-meta {
   display: flex;
   flex-wrap: wrap;
@@ -295,7 +303,9 @@
 }
 
 .help-toc {
-  margin: 0 0 var(--spacing-5);
+  width: 100%;
+  max-width: 100%;
+  margin: 0;
   padding: var(--spacing-3) var(--spacing-4);
 }
 
@@ -314,13 +324,154 @@
 }
 
 .help-toc a {
+  display: block;
+  margin-inline: calc(-1 * var(--spacing-2));
+  padding: 4px var(--spacing-2);
+  border-radius: var(--radius-control);
   color: var(--color-link);
   font-size: var(--text-small);
+  line-height: 1.6;
   text-decoration: none;
+  transition:
+    color var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out);
 }
 
 .help-toc a:hover {
-  text-decoration: underline;
+  background: var(--color-surface-sunken);
+  color: var(--color-text-primary);
+}
+
+.help-toc a:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
+}
+
+/* A long guide is read, not scanned like a dashboard. The prose column is
+   capped at a 50rem measure and the table of contents is a sticky rail; below
+   the desktop rail breakpoint the rail becomes a compact jump list above the
+   prose. The DOM order puts the TOC first so a screen reader hears the
+   structure before the body, while grid places it on the inline-end side. */
+.help-article-page {
+  max-width: 72rem;
+  margin-inline: auto;
+}
+
+.help-copy {
+  min-width: 8.5rem;
+  justify-content: center;
+}
+
+.help-copy-error {
+  flex: 1 1 14rem;
+  min-width: 0;
+  font-size: var(--text-caption);
+  color: var(--color-text-muted);
+}
+
+.help-article-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 50rem) 14rem;
+  justify-content: space-between;
+  align-items: start;
+  gap: var(--spacing-6);
+  margin-top: var(--spacing-5);
+}
+
+.help-article-aside {
+  grid-column: 2;
+  grid-row: 1;
+  position: sticky;
+  top: var(--spacing-6);
+  min-width: 0;
+}
+
+.help-article-body {
+  grid-column: 1;
+  grid-row: 1;
+  min-width: 0;
+}
+
+.help-article-body .help-section {
+  margin-bottom: var(--spacing-6);
+}
+
+.help-article-body .help-section:last-of-type {
+  margin-bottom: 0;
+}
+
+.help-article-body .help-grid {
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+}
+
+.help-related {
+  margin-top: var(--spacing-6);
+}
+
+.help-article-back {
+  margin-top: var(--spacing-6);
+}
+
+@media (max-width: 83.99rem) {
+  .help-article-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .help-article-aside,
+  .help-article-body {
+    grid-column: 1;
+    grid-row: auto;
+  }
+
+  .help-article-aside {
+    position: static;
+  }
+
+  .help-toc ul {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .help-toc a {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    margin: 0;
+    padding: 6px var(--spacing-2);
+    background: var(--color-surface-sunken);
+    text-align: center;
+  }
+}
+
+@media (max-width: 47.99rem) {
+  .help-copy {
+    min-width: 0;
+    padding-inline: var(--spacing-2);
+  }
+
+  .help-toc {
+    padding: var(--spacing-3);
+  }
+
+  .help-toc ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--spacing-1) var(--spacing-2);
+  }
+
+  .help-toc a {
+    margin: 0;
+    padding: 4px var(--spacing-2);
+  }
+
+  .help-article-body .help-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .help-article-back .btn {
+    width: 100%;
+    justify-content: center;
+  }
 }
 
 .help-section {
@@ -454,4 +605,207 @@
   line-height: 1.7;
   color: var(--color-text-muted);
   overflow-wrap: break-word;
+}
+
+/* ==========================================================================
+   Craft surface pass: the help center
+
+   A search-first band with the same warm aura as the library, then four
+   numbered entry points. The band is the only dark surface; results below stay
+   on the page so reading is not done on a gradient.
+   ========================================================================== */
+
+.help-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: clamp(1.75rem, 4vw, 3rem) clamp(1.25rem, 3.4vw, 2.5rem);
+  border: 1px solid color-mix(in oklab, var(--color-hero-ink) 12%, transparent);
+  border-radius: var(--radius-panel);
+  background-color: var(--color-hero-to);
+  background-image: linear-gradient(135deg, var(--color-hero-from), var(--color-hero-to));
+  box-shadow: var(--shadow-raised);
+}
+
+.help-hero::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-image:
+    linear-gradient(to right, color-mix(in oklab, var(--color-hero-ink) 7%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in oklab, var(--color-hero-ink) 7%, transparent) 1px, transparent 1px);
+  background-size: 44px 44px;
+  mask-image: radial-gradient(ellipse 80% 120% at 85% 0%, black 10%, transparent 68%);
+}
+
+.help-hero::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset-block-start: -70%;
+  inset-inline-end: -2%;
+  width: 34rem;
+  height: 34rem;
+  border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in oklab, var(--color-primary) 34%, transparent), transparent 64%);
+}
+
+.help-hero-eyebrow {
+  margin: 0 0 var(--spacing-1);
+  font-size: var(--text-caption);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--color-hero-ink-muted);
+}
+
+.help-hero-title {
+  font-size: clamp(2rem, 1.55rem + 1.7vw, 2.9rem);
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+}
+
+.help-hero-sub {
+  line-height: 1.85;
+}
+
+.help-search-row {
+  max-width: 44rem;
+  margin-top: var(--spacing-5);
+}
+
+.help-search-field {
+  position: relative;
+  display: flex;
+  flex: 1 1 14rem;
+  align-items: center;
+  min-width: 0;
+}
+
+.help-search-icon {
+  position: absolute;
+  inset-inline-start: var(--spacing-3);
+  z-index: 1;
+  color: var(--color-text-muted);
+  pointer-events: none;
+}
+
+.help-search-field .field {
+  width: 100%;
+  padding-inline-start: 2.65rem;
+  /* Room for the shortcut cap, which now sits inside the field rather than
+     floating beside it as a second, unrelated box. */
+  padding-inline-end: 4.25rem;
+  border-color: color-mix(in oklab, var(--color-hero-ink) 18%, transparent);
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-raised);
+}
+
+.help-search-field .help-kbd {
+  position: absolute;
+  inset-inline-end: var(--spacing-2);
+  z-index: 1;
+  pointer-events: none;
+}
+
+@media (max-width: 39.99rem) {
+  .help-search-field .help-kbd {
+    display: none;
+  }
+
+  .help-search-field .field {
+    padding-inline-end: var(--spacing-3);
+  }
+}
+
+.help-search-field .field:focus-visible {
+  border-color: var(--color-primary);
+  outline: 2px solid color-mix(in oklab, var(--color-primary) 55%, transparent);
+  outline-offset: 1px;
+}
+
+/* ---- quick entry points ---- */
+.help-quick-card {
+  gap: var(--spacing-3);
+  padding: var(--spacing-3) var(--spacing-4);
+  border-radius: var(--radius-control);
+  transition:
+    transform var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out);
+}
+
+.help-quick-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--color-primary);
+  box-shadow: var(--shadow-raised);
+}
+
+.help-quick-index {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  flex: none;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-elevated);
+  color: var(--color-text-brand);
+  font-size: var(--text-caption);
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.help-quick-arrow {
+  display: grid;
+  place-items: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  flex: none;
+  color: var(--color-text-muted);
+  transition: color var(--duration-fast) var(--ease-out), transform var(--duration-fast) var(--ease-out);
+}
+
+[dir='rtl'] .help-quick-arrow svg {
+  transform: scaleX(-1);
+}
+
+.help-quick-card:hover .help-quick-arrow {
+  color: var(--color-text-brand);
+  transform: translateX(2px);
+}
+
+[dir='rtl'] .help-quick-card:hover .help-quick-arrow {
+  transform: translateX(-2px);
+}
+
+.help-quick-card:hover .help-quick-title {
+  color: var(--color-text-brand);
+}
+
+.help-quick-title,
+.help-quick-sub {
+  transition: color var(--duration-fast) var(--ease-out);
+}
+
+/* ---- the empty video shelf ---- */
+.help-video-empty {
+  padding: var(--spacing-2);
+  border-style: dashed;
+  box-shadow: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .help-quick-card,
+  .help-quick-title,
+  .help-quick-sub,
+  .help-quick-arrow {
+    transition: none;
+  }
+  .help-quick-card:hover,
+  .help-quick-card:hover .help-quick-arrow,
+  [dir='rtl'] .help-quick-card:hover .help-quick-arrow {
+    transform: none;
+  }
 }

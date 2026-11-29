@@ -1,0 +1,623 @@
+/* ==========================================================================
+   SIDEBAR 001 — the rail's own layer
+
+   WHY THIS FILE EXISTS
+   --------------------
+   `Sidebar001.tsx` is a port of an external component whose colour names
+   (`bg-accent/50`, `bg-accent-pro`, `bg-foreground/30`) are shadcn role names
+   this project does not have, and whose geometry is written in physical
+   `left`/`right`. The structure and the motion stay in the component; the
+   *appearance* is translated here, once, against Kalima's semantic tokens.
+
+   THE MAPPING
+   -----------
+     reference              Kalima token                    why
+     ---------------------  ------------------------------  -------------------
+     bg-background          --color-surface                 the rail is a
+                                                            panel, not the page
+     bg-accent/50           --color-primary-subtle          the hover wash
+     bg-accent-pro          --color-primary                 the active bar
+     text-foreground        --color-text-primary            labels, hairlines
+     border-border/50       --color-border                  the resize hairline
+
+   The orange stays selective on purpose: it appears on the active bar and the
+   hover wash only. The rail's own surface, its hairlines and its idle labels
+   are neutral, which is the brand hierarchy DESIGN_SYSTEM.md §3 asks for.
+
+   WHAT IT MAY NOT DO
+   ------------------
+   No layout, spacing or type decisions that belong to `tokens.css`. This file
+   only gives the ported component its colours, its icon sizing, and the one
+   thing the component cannot do itself: offset the content column by the
+   rail's *live* width once it has been resized.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. The rail surface
+
+   The reference sets `bg-background` on the aside. In Kalima the page is ivory
+   and a panel above it is lighter paper, so the rail takes `--color-surface`
+   and keeps the single hairline on its inline-end edge that the shipped rail
+   already had. No shadow, no radius, no gradient — §7.3.
+   -------------------------------------------------------------------------- */
+.sb-root {
+  background: var(--color-surface);
+  border-inline-end: 1px solid var(--color-border-neutral);
+}
+
+/* --------------------------------------------------------------------------
+   1b. The scroll viewport
+
+   The reference uses shadcn's `no-scrollbar` utility, which this project does
+   not ship. The rail is a short list that scrolls only when the viewport is
+   shorter than the destinations, so the bar is hidden where the platform lets
+   it be and the list stays scrollable either way — `overflow-y: auto` on the
+   element is what makes it work, not the hidden bar.
+   -------------------------------------------------------------------------- */
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* --------------------------------------------------------------------------
+   2. Hover highlight
+
+   The reference's `bg-accent/50`. `--color-primary-subtle` is the same idea
+   already resolved for both themes (a pale orange wash by day, a deep one by
+   night), so the highlight does not need a per-theme rule here.
+   -------------------------------------------------------------------------- */
+.sb-hover {
+  background: var(--color-primary-subtle);
+}
+
+/* --------------------------------------------------------------------------
+   3. The active bar
+
+   `bg-accent-pro` in the reference — the strong accent. `--color-primary` is
+   the fill role, which is exactly what a 1.8px bar is.
+   -------------------------------------------------------------------------- */
+.sb-active-bar {
+  background: var(--color-primary);
+}
+
+/* --------------------------------------------------------------------------
+   4. The tick marks
+
+   Four short hairlines stacked down the inline-start edge of every row. They
+   are the reference's signature detail and they are deliberately faint: they
+   read as a measuring scale, not as content.
+
+   `--color-text-primary` at two strengths rather than a border token, because
+   these are drawn *ink*, not a structural line — a border token would make
+   them read as a divider and they would compete with the real one.
+   -------------------------------------------------------------------------- */
+.sb-tick {
+  background: color-mix(in oklab, var(--color-text-primary) 30%, transparent);
+}
+
+.sb-tick-strong {
+  background: color-mix(in oklab, var(--color-text-primary) 50%, transparent);
+}
+
+/* --------------------------------------------------------------------------
+   5. Items
+
+   The reference's label colour is inherited from the page. Here it is stated
+   so it holds in both themes and so the resting opacity floor set in the
+   component lands on a known ink. The row's own padding and gap come from the
+   component's utilities, unchanged.
+   -------------------------------------------------------------------------- */
+.sb-item {
+  color: var(--color-text-primary);
+  text-decoration: none;
+  border-radius: var(--radius-control);
+}
+
+.sb-item:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+/* Press feedback: one pixel of travel, the same the buttons give. The row's
+   opacity and lift are the spring's job (in the component); this is the
+   pointer-down acknowledgement the old `.rail-item:active` rule carried. */
+.sb-item:active {
+  transform: translateY(1px);
+}
+
+/* The icon takes the row's colour and eases with it. `motion.css` used to own
+   this for `.rail-item svg`; the rail's own layer owns it now. */
+.sb-item svg {
+  transition: transform var(--duration-base) var(--ease-out);
+}
+
+/* The icon inherits the row's opacity, so it dims and lifts with the label
+   rather than staying at full strength beside a quiet word. */
+.sb-item-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-text-secondary);
+}
+
+/* The reference's `isNew` dot: `bg-accent-pro`. */
+.sb-new {
+  background: var(--color-primary);
+}
+
+/* --------------------------------------------------------------------------
+   6. Separators and groups
+   -------------------------------------------------------------------------- */
+.sb-separator {
+  color: var(--color-text-muted);
+}
+
+.sb-group-trigger {
+  color: var(--color-text-muted);
+  background: none;
+  border: 0;
+  cursor: pointer;
+  transition: color var(--duration-fast) var(--ease-out);
+}
+
+.sb-group-trigger:hover {
+  color: var(--color-text-secondary);
+}
+
+.sb-group-trigger:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+  border-radius: var(--radius-control);
+}
+
+.sb-group-icon,
+.sb-chevron {
+  color: var(--color-text-muted);
+}
+
+.sb-group-label {
+  transition: color var(--duration-fast) var(--ease-out);
+}
+
+/* --------------------------------------------------------------------------
+   7. Footer
+
+   The reference's `border-t border-border/50`.
+   -------------------------------------------------------------------------- */
+.sb-footer {
+  border-block-start: 1px solid var(--color-border-neutral);
+  /* The footer now holds a full-width control rather than a centred pill, so it
+     needs its own gutter. Without it the trigger sat flush against the window
+     edge and its bottom border was clipped by the viewport. */
+  padding: var(--spacing-2);
+}
+
+/* --------------------------------------------------------------------------
+   8. The resize handle
+
+   A 4px hit strip with a 1px line inside it, which is the reference's
+   construction. The line is always drawn at low strength and strengthens on
+   hover or keyboard focus, so the affordance is discoverable without a
+   permanent 1px stripe down a calm surface.
+   -------------------------------------------------------------------------- */
+.sb-handle-line {
+  background: var(--color-border-neutral);
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+
+.sb-handle:hover .sb-handle-line,
+.sb-handle:focus-visible .sb-handle-line {
+  background: var(--color-border-strong);
+}
+
+.sb-handle:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: -2px;
+}
+
+/* While a drag is in progress the pointer must not select the labels it
+   sweeps over. `user-select: none` on the root for the duration is the
+   narrowest version of that: the drag is over the rail, so the rail is what
+   is protected. */
+.sb-root:has(.sb-handle:active) {
+  user-select: none;
+}
+
+/* --------------------------------------------------------------------------
+   9. No content offset here
+
+   The rail lives on the inline-end edge and `AppShell` already clears it with
+   `lg:me-60`. This file used to also set `margin-inline-start` for the old
+   resizable `Sidebar001` rail, which sat on the opposite edge; once the real
+   rail was restored, both margins applied and every page was 240px narrower
+   than the viewport with a blank strip on the other side. One owner.
+   -------------------------------------------------------------------------- */
+
+/* --------------------------------------------------------------------------
+   10. Reduced motion
+
+   `MotionConfig reducedMotion="user"` in the component already turns the
+   springs into instant state changes when the OS asks for it, and `ui.css`
+   collapses the CSS durations for the in-app switch. What is left is the
+   `will-change` the spring solver arms: it must not stay armed for a reader
+   who will never animate.
+   -------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  .sb-item,
+  .sb-active-bar,
+  .sb-hover {
+    will-change: auto;
+  }
+}
+
+/* ==========================================================================
+   THE VIEW CONTROLS
+
+   The one authorized change to the rail: the three bottom controls (theme,
+   language, settings) are now a single trigger and a popover panel. Everything
+   above this line in the rail is untouched — the nav list, its items, the
+   active bar, the hover highlight, the resize handle and the brand block all
+   keep the geometry they had.
+
+   The panel opens *upward* from the footer, because the footer is at the
+   bottom of the viewport: a panel opening down would be clipped by the window
+   edge on every screen.
+   ========================================================================== */
+
+.view-controls {
+  position: relative;
+  width: 100%;
+}
+
+/* The trigger. A full-width row rather than a round icon button, so it reads as
+   a labelled control and gives the panel an obvious anchor. */
+.view-controls-trigger {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
+  width: 100%;
+  min-height: 40px;
+  padding-inline: var(--spacing-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: var(--text-label);
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+
+.view-controls-trigger:hover {
+  background: var(--color-surface-elevated);
+  border-color: var(--color-border-strong);
+  color: var(--color-text-primary);
+}
+
+.view-controls-trigger[aria-expanded='true'] {
+  background: var(--color-surface-elevated);
+  border-color: var(--color-primary);
+  color: var(--color-text-primary);
+}
+
+.view-controls-trigger:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.view-controls-trigger svg {
+  flex: none;
+  transition: transform var(--duration-base) var(--ease-out);
+}
+
+.view-controls-trigger:hover svg {
+  transform: rotate(-8deg);
+}
+
+.view-controls-trigger-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The panel. `position: absolute` against `.view-controls`, opening upward. */
+.view-controls-panel {
+  position: absolute;
+  inset-block-end: calc(100% + var(--spacing-2));
+  inset-inline: 0;
+  z-index: 50;
+  display: grid;
+  gap: var(--spacing-3);
+  padding: var(--spacing-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface-elevated);
+  box-shadow: var(--shadow-overlay);
+  transform-origin: bottom center;
+}
+
+.view-controls-group {
+  display: grid;
+  gap: var(--spacing-1);
+}
+
+/* A legend, not a heading: these label a control group, and a heading inside a
+   popover would land in the page's outline. */
+.view-controls-legend {
+  font-size: var(--text-caption);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--color-text-muted);
+}
+
+/* Three theme options, stacked.
+
+   They were a 3-column grid first, and at a 240px rail that leaves ~70px per
+   column: "Match system" wrapped to two lines while "Light" stayed on one, so
+   the row was ragged and the middle option's glyph and label collided. A
+   vertical list gives every option a full row, keeps the three labels on one
+   line each, and matches the language group directly below it — the panel now
+   reads as two lists of the same kind rather than a grid and a list. */
+.view-controls-theme {
+  display: grid;
+  gap: 2px;
+}
+
+.view-controls-theme-option {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  padding-inline: var(--spacing-3);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: var(--text-label);
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+
+.view-controls-theme-option:hover {
+  background: var(--color-surface-sunken);
+  color: var(--color-text-primary);
+}
+
+.view-controls-theme-option[aria-checked='true'] {
+  background: var(--color-primary-subtle);
+  color: var(--color-text-brand);
+}
+
+.view-controls-theme-option:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+
+/* The travelling selection. Kept even though the row also fills: the thumb is
+   what makes the choice *move* rather than blink, and it is the same
+   shared-layout pattern as the segmented control's thumb and the tab
+   indicator, so all three travel at one speed. */
+.view-controls-thumb {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: var(--radius-control);
+  background: var(--color-primary-subtle);
+}
+
+.view-controls-option-inner {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-1);
+  min-width: 0;
+}
+
+.view-controls-option-inner > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Every option is a full-width row, so its inner content spans the row and the
+   label sits against the inline-start edge with room to breathe. */
+.view-controls-theme .view-controls-option-inner,
+.view-controls-lang .view-controls-option-inner {
+  justify-content: flex-start;
+  width: 100%;
+}
+
+.view-controls-theme .view-controls-option-inner > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Language: two full-width rows, because "English" and "فارسی" are words and
+   not glyphs, and a row is where a check mark has room to sit. */
+.view-controls-lang {
+  display: grid;
+  gap: 2px;
+}
+
+.view-controls-lang-option {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  padding-inline: var(--spacing-3);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: var(--text-label);
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+
+.view-controls-lang-option .view-controls-option-inner {
+  justify-content: space-between;
+  width: 100%;
+}
+
+.view-controls-lang-option:hover {
+  background: var(--color-surface-sunken);
+  color: var(--color-text-primary);
+}
+
+.view-controls-lang-option[aria-checked='true'] {
+  background: var(--color-primary-subtle);
+  color: var(--color-text-brand);
+}
+
+.view-controls-lang-option:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+
+/* Settings: a link with a description, separated by a rule because it leaves
+   the panel rather than changing a value inside it. */
+.view-controls-settings {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
+  padding: var(--spacing-2);
+  margin-block-start: calc(var(--spacing-1) * -1);
+  border-block-start: 1px solid var(--color-border-subtle);
+  padding-block-start: var(--spacing-3);
+  border-radius: 0 0 var(--radius-control) var(--radius-control);
+  color: var(--color-text-primary);
+  text-decoration: none;
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+
+.view-controls-settings:hover {
+  background: var(--color-surface-sunken);
+}
+
+.view-controls-settings:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+
+.view-controls-settings-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+}
+
+.view-controls-settings-text {
+  display: grid;
+  min-width: 0;
+  line-height: 1.5;
+}
+
+.view-controls-settings-title {
+  font-size: var(--text-label);
+  font-weight: 700;
+}
+
+.view-controls-settings-hint {
+  font-size: var(--text-caption);
+  font-weight: 500;
+  line-height: 1.5;
+  color: var(--color-text-muted);
+  /* Wraps rather than truncates. At 240px the hint is two short lines; a
+     single ellipsised line said "Account, provider and…" and lost the word
+     that told you what was behind the link. */
+  overflow-wrap: break-word;
+}
+
+/* --------------------------------------------------------------------------
+   The compact variant, for the mobile bar's chrome slot.
+
+   The bar is 64px tall and the slot is ~90px wide, so a full-width labelled
+   row does not fit. The trigger becomes a square icon button and the panel
+   opens upward from it, anchored to the inline-end edge so it cannot run off
+   the screen.
+   -------------------------------------------------------------------------- */
+.view-controls.compact {
+  width: auto;
+}
+
+.view-controls.compact .view-controls-trigger {
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  justify-content: center;
+  border-radius: 50%;
+}
+
+.view-controls.compact .view-controls-trigger-label {
+  /* Visually hidden, still announced: the trigger keeps its accessible name. */
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.view-controls.compact .view-controls-panel {
+  inset-inline: auto;
+  inset-inline-end: 0;
+  width: min(17rem, calc(100vw - var(--spacing-4) * 2));
+  max-height: calc(100dvh - var(--mobile-nav-height) - var(--spacing-5));
+  inset-block-end: calc(100% + var(--spacing-2));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .view-controls-trigger:hover svg {
+    transform: none;
+  }
+}
+
+[data-motion='off'] .view-controls-trigger:hover svg {
+  transform: none;
+}
+
+/* The theme row's check mark sits at the row's inline-end, mirroring the
+   language row's. The label takes the free space so the check is pushed to the
+   far edge rather than sitting next to the text. */
+.view-controls-option-label {
+  flex: 1;
+  min-width: 0;
+  text-align: start;
+}
+
+.view-controls-check {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  color: var(--color-text-brand);
+}

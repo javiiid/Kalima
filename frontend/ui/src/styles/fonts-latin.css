@@ -1,8 +1,35 @@
 /* The Latin companion to `fonts.generated.css` (which must stay generated --
    do not add faces there; `docs/build_fonts.py` would wipe them).
-   Manrope variable, wght 200-800, latin subset, served from this origin like
-   Vazirmatn so the app renders with the network unplugged. One 25KB file
-   covers every weight the UI uses. */
+   Served from this origin like Vazirmatn so the app renders with the network
+   unplugged. One variable file covers every weight the UI uses.
+
+   GEIST IS THE PRIMARY LATIN FACE
+   -------------------------------
+   Geist Sans is the product typeface. It was first introduced on the landing
+   page (`fonts-landing.css`) and is now the app's Latin face too, because a
+   product whose marketing page and working surface use different typefaces
+   reads as two products.
+
+   Geist has no Arabic-script coverage, so it must never be allowed to win an
+   RTL run. `--font-sans` in `tokens.css` puts Vazirmatn second for exactly
+   that reason: a missing glyph falls through per character, not per element,
+   so Persian proper nouns inside English sentences still find Vazirmatn while
+   the Latin around them stays Geist.
+
+   Manrope stays registered. It is no longer the UI face, but the file is
+   already shipped and a stale cached stylesheet referencing it should not
+   render a fallback system font. */
+
+@font-face {
+  font-family: 'Geist';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('/fonts/Geist-Variable.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
+    U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+2074, U+20AC, U+2122, U+2191,
+    U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
 
 @font-face {
   font-family: 'Manrope';

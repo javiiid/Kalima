@@ -106,26 +106,57 @@ describe('the theme switch is in the bar, and is not a destination', () => {
 
   const bar = readFileSync(new URL('../src/components/MobileNav.tsx', import.meta.url), 'utf8')
 
-  it('the bar renders the theme toggle', () => {
-    assert.ok(/<ThemeToggle \/>/.test(bar), 'the mobile bar has no theme toggle, so dark mode is unreachable on a phone')
+  /* The control changed shape, not job. It used to be two loose icon buttons
+   * (`<ThemeToggle />` + `<LanguageToggle />`); it is now one `ViewControls`
+   * trigger that opens a panel holding theme, language and settings. The four
+   * things this suite exists to protect are unchanged, so they are asserted
+   * against the new structure rather than dropped:
+   *
+   *   1. the bar still carries a reachable theme control;
+   *   2. it is still a sibling of the list, not a sixth destination;
+   *   3. its wrapper still refuses to shrink;
+   *   4. the rail still keeps its own copy.
+   *
+   * The panel is strictly more capable than the old toggle: it can reach the
+   * "match system" state that a two-state button could not express, and it
+   * gives settings an entry point on a phone, which it had none of before.
+   */
+
+  it('the bar renders the view controls, which carry the theme switch', () => {
+    assert.ok(
+      /<ViewControls compact \/>/.test(bar),
+      'the mobile bar has no view controls, so dark mode is unreachable on a phone',
+    )
+    const controls = readFileSync(
+      new URL('../src/components/sidebar/ViewControls.tsx', import.meta.url),
+      'utf8',
+    )
+    assert.ok(
+      /setThemeChoice/.test(controls),
+      'the view controls do not change the theme',
+    )
+    assert.ok(
+      /'shell\.themeSystem'/.test(controls),
+      'the view controls cannot reach the "match system" theme state',
+    )
   })
 
-  it('the toggle is a sibling of the list, not a sixth destination', () => {
+  it('the controls are a sibling of the list, not a sixth destination', () => {
     // MOBILE_NAV is five because six puts the label under 12px at 393px, and
     // 12px is this project's floor for Persian. Adding an item there would
     // trade a real constraint for a preference; a sibling costs no label.
     const afterList = bar.slice(bar.lastIndexOf('</ul>'))
     assert.ok(
-      /<ThemeToggle \/>/.test(afterList),
-      'the toggle is inside the list, so it has taken a destination slot',
+      /<ViewControls compact \/>/.test(afterList),
+      'the controls are inside the list, so they have taken a destination slot',
     )
     assert.equal(MOBILE_NAV.length, 5, 'MOBILE_NAV is no longer five destinations')
   })
 
-  it('the toggle does not shrink', () => {
+  it('the controls do not shrink', () => {
     assert.ok(
-      /<div className="flex flex-none items-center ps-\[var\(--spacing-1\)\]">/.test(bar),
-      'the toggle wrapper can be squeezed, so the button loses its touch target',
+      /flex flex-none items-center ps-\[var\(--spacing-1\)\]/.test(bar),
+      'the controls wrapper can be squeezed, so the trigger loses its touch target',
     )
   })
 
@@ -135,7 +166,17 @@ describe('the theme switch is in the bar, and is not a destination', () => {
       /<Sidebar \/>\s*<MobileNav \/>/.test(shell),
       'AppShell no longer renders exactly one Sidebar and one MobileNav',
     )
-    assert.ok(/<ThemeToggle \/>/.test(shell), 'the rail footer has no theme toggle')
+    /* The thing this assertion exists to protect is that the *rail* has a
+     * control of its own, so a desktop never needs the mobile bar for theme,
+     * language or settings.
+     *
+     * It is deliberately matched inside `Sidebar()` and not across the whole
+     * file: matching `/<ThemeToggle \/>/` anywhere would be satisfied by the
+     * component's own definition even after the footer stopped rendering it.
+     */
+    const rail = shell.slice(shell.indexOf('export function Sidebar()'))
+    assert.ok(/<ThemeToggle \/>/.test(rail), 'the rail footer has no theme toggle')
+    assert.ok(/<LanguageToggle \/>/.test(rail), 'the rail footer has no language toggle')
   })
 })
 

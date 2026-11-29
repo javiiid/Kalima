@@ -286,3 +286,40 @@ describe('the app fetches through relative paths only', () => {
     assert.deepEqual(offenders, [], `an absolute URL bypasses the proxy:\n  ${offenders.join('\n  ')}`)
   })
 })
+
+describe('the book workspace is a client route too', () => {
+  /**
+   * `/library/:id` is the Phase 3 book workspace. It must resolve inside the
+   * client for the same reason `/library` does: the backend serves `/library`
+   * as server-rendered HTML, so a proxy entry for it would shadow the route.
+   * The route adds no proxy key -- asserted above -- and this pins the route
+   * itself so a refactor cannot quietly drop it.
+   */
+
+  it('the route mounts BookWorkspacePage', () => {
+    assert.ok(
+      /path="\/library\/:id"\s+element=\{<\s*BookWorkspacePage\s*\/>\s*\}/.test(app),
+      '/library/:id does not render BookWorkspacePage',
+    )
+  })
+
+  it('the page is on disk and exported', () => {
+    const source = readFileSync(
+      new URL('../src/pages/BookWorkspacePage.tsx', import.meta.url),
+      'utf8',
+    )
+    assert.match(source, /export function BookWorkspacePage\(/, 'the book workspace is gone')
+    // The page owns its gutter through `.page`, like every other page
+    // (`responsive.test.ts` holds the rule; this names the new file for it).
+    assert.match(source, /className="page"/, 'the book workspace does not use the shared gutter')
+  })
+
+  it('the library links into it with <Link>, not an anchor', () => {
+    const source = readFileSync(new URL('../src/pages/LibraryPage.tsx', import.meta.url), 'utf8')
+    assert.match(
+      source,
+      /<Link[^>]*to=\{`\/library\/\$\{book\.id\}`\}/,
+      'the library does not link to the book workspace with <Link>',
+    )
+  })
+})

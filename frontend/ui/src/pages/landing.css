@@ -26,7 +26,7 @@
   font-size: 1rem;
   font-weight: 450;
   line-height: 1.6;
-  accent-color: var(--k-emerald);
+  accent-color: var(--k-brand);
   color-scheme: dark;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
@@ -81,8 +81,8 @@
 }
 
 .k-landing ::selection {
-  background: var(--k-emerald);
-  color: var(--k-emerald-ink);
+  background: var(--k-brand);
+  color: var(--k-brand-ink);
 }
 
 .k-landing :focus-visible {
@@ -133,16 +133,16 @@
   height: 5px;
   flex: none;
   border-radius: 1px;
-  background: var(--k-emerald);
-  box-shadow: 0 0 0 4px var(--k-emerald-soft);
+  background: var(--k-brand);
+  box-shadow: 0 0 0 4px var(--k-brand-soft);
 }
 
 .k-eyebrow-paper {
-  color: var(--k-paper-emerald);
+  color: var(--k-paper-brand);
 }
 
 .k-eyebrow-paper .k-eyebrow-dot {
-  background: var(--k-paper-emerald);
+  background: var(--k-paper-brand);
   box-shadow: 0 0 0 4px rgba(7, 106, 72, 0.1);
 }
 
@@ -151,9 +151,55 @@
   padding-block: clamp(4.5rem, 8vw, 7.5rem);
 }
 
+/* Smooth section scrolling, the way Craft's `Nav.tsx` gets it: from CSS, not
+   from a `behavior: 'smooth'` flag at the call site.
+
+   WHY CSS AND NOT THE JS FLAG
+   ---------------------------
+   `scroll-behavior` is the property the reduced-motion query can switch off,
+   and this file already does exactly that at the bottom (`scroll-behavior:
+   auto !important`). A JS `behavior: 'smooth'` would sail straight past that
+   rule and animate for a reader who asked it not to. `landingScroll.ts` still
+   passes an explicit behavior because `window.scrollTo` needs one, but it
+   reads the same media query — the two agree because they answer to the same
+   signal, not because one of them is hardcoded.
+
+   Scoped to the landing root rather than `html`: the product surfaces are a
+   different world, and a smooth scroll under a 40-row virtualised monitor is
+   a scrollbar that lags the content. */
+.k-landing {
+  scroll-behavior: smooth;
+}
+
+/* A section that is a link target must land below the sticky bar, not under
+   it — and the offset is already owned, once, by `html { scroll-padding-top:
+   80px }` in `tokens.css`. That rule exists to keep a sticky header off a
+   focused element (WCAG 2.2), and `.k-nav` is 72–73px, so it clears the bar
+   with a few pixels of air on its own.
+
+   This rule therefore adds only a hair of extra breathing room. It must NOT
+   restate the bar height: `scroll-padding-top` on the container and
+   `scroll-margin-top` on the target are *additive*, so an 84px margin here
+   produced 164px of total offset and dropped the section 91px below the bar —
+   measured on the real page. One owner for the bar's height, and it is the
+   global rule. */
 .k-section[id],
 .k-reader-section[id] {
   scroll-margin-top: 0.5rem;
+}
+
+/* The scroll target receives focus so the jump is announced, but it is not a
+   control: it is a `tabindex="-1"` landing point that no keyboard user can tab
+   to. The global `:focus-visible` ring would draw a 2px orange rectangle around
+   an entire full-width section, which reads as a rendering fault rather than as
+   focus. The scroll itself — and the heading arriving at the top of the
+   viewport — is the feedback, which is the accepted treatment for a skip-link
+   or scroll-target destination. Real controls keep their ring untouched. */
+.k-section[id]:focus,
+.k-reader-section[id]:focus,
+.k-section[id]:focus-visible,
+.k-reader-section[id]:focus-visible {
+  outline: none;
 }
 
 .k-section-head {
@@ -219,19 +265,19 @@
 }
 
 .k-landing .k-btn-primary {
-  background: var(--k-emerald);
-  color: var(--k-emerald-ink);
+  background: var(--k-brand);
+  color: var(--k-brand-ink);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.28),
-    0 10px 28px -14px rgba(0, 199, 129, 0.55);
+    0 10px 28px -14px rgba(255, 96, 40, 0.55);
 }
 
 .k-landing .k-btn-primary:hover {
-  background: var(--k-emerald-bright);
+  background: var(--k-brand-bright);
 }
 
 .k-landing .k-btn-primary:active {
-  transform: translateY(1px);
+  transform: translateY(1px) scale(var(--motion-press));
 }
 
 .k-landing .k-btn-ghost {
@@ -257,7 +303,7 @@
 }
 
 .k-landing .k-btn-paper:hover {
-  background: #1b2b22;
+  background: #1c1c19;
 }
 
 .k-text-link {
@@ -281,8 +327,8 @@
 }
 
 .k-text-link:hover {
-  color: var(--k-emerald);
-  border-bottom-color: var(--k-emerald);
+  color: var(--k-brand);
+  border-bottom-color: var(--k-brand);
 }
 
 .k-text-link:hover svg {
@@ -297,8 +343,8 @@
   transform: translateY(-180%);
   padding: 0.7rem 1rem;
   border-radius: 6px;
-  background: var(--k-emerald);
-  color: var(--k-emerald-ink);
+  background: var(--k-brand);
+  color: var(--k-brand-ink);
   font-size: 0.8125rem;
   font-weight: 700;
   text-decoration: none;
@@ -367,7 +413,7 @@
   height: 4px;
   flex: none;
   border-radius: 1px;
-  background: var(--k-emerald);
+  background: var(--k-brand);
 }
 
 .k-nav-links {
@@ -396,7 +442,7 @@
 
 .k-nav-link:hover {
   background: rgba(255, 255, 255, 0.04);
-  color: var(--k-emerald);
+  color: var(--k-brand);
 }
 
 .k-nav-link[aria-current='location'] {
@@ -404,17 +450,37 @@
 }
 
 .k-nav-link[aria-current='location']:hover {
-  color: var(--k-emerald);
+  color: var(--k-brand);
+}
+
+/*
+  The moving indicator, ported from Craft's `Nav.tsx` `layoutId` marker.
+
+  It is the *only* active affordance now: the 1px `::after` underline that used
+  to sit here is gone, because two markers on one link (a sliding fill and a
+  static rule) fight each other and the rule cannot follow the fill between
+  links. One object, one meaning.
+
+  `z-index: 0` and the label's `z-index: 1` keep the text above the fill; the
+  fill is a background wash, not a cover. `pointer-events: none` so it can never
+  swallow the click that moves it.
+*/
+.k-nav-indicator {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.07);
+  pointer-events: none;
+}
+
+.k-nav-link-label {
+  position: relative;
+  z-index: 1;
 }
 
 .k-nav-link[aria-current='location']::after {
-  content: '';
-  position: absolute;
-  right: 0.7rem;
-  bottom: 7px;
-  left: 0.7rem;
-  height: 1px;
-  background: var(--k-emerald);
+  content: none;
 }
 
 /* --------------------------------------------------------------------------
@@ -443,7 +509,7 @@
   height: 1.5px;
   margin-top: -0.75px;
   border-radius: 1px;
-  background: var(--k-emerald);
+  background: var(--k-brand);
   opacity: 0;
   pointer-events: none;
   transform: rotate(-2.4deg) scaleX(0);
@@ -512,7 +578,7 @@
 }
 
 .k-nav-link:focus-visible {
-  color: var(--k-emerald);
+  color: var(--k-brand);
 }
 
 .k-nav-actions {
@@ -560,7 +626,7 @@
   position: absolute;
   inset-block: 0;
   inset-inline-start: 0;
-  color: var(--k-emerald);
+  color: var(--k-brand);
   clip-path: inset(0 100% 0 0);
   pointer-events: none;
   transition: clip-path 280ms var(--k-ease);
@@ -576,7 +642,7 @@
   inset-inline: 0.35rem;
   bottom: 9px;
   height: 1px;
-  background: var(--k-emerald);
+  background: var(--k-brand);
   transform: scaleX(0);
   transform-origin: left center;
   transition: transform 300ms var(--k-ease) 40ms;
@@ -633,8 +699,8 @@
   inset: 0;
   background: linear-gradient(
     to right,
-    var(--k-emerald-bright) 0%,
-    var(--k-emerald-bright) 90%,
+    var(--k-brand-bright) 0%,
+    var(--k-brand-bright) 90%,
     rgba(255, 255, 255, 0.55) 100%
   );
   transform: scaleX(0);
@@ -645,8 +711,8 @@
 .k-landing[dir='rtl'] .k-nav-cta::before {
   background: linear-gradient(
     to left,
-    var(--k-emerald-bright) 0%,
-    var(--k-emerald-bright) 90%,
+    var(--k-brand-bright) 0%,
+    var(--k-brand-bright) 90%,
     rgba(255, 255, 255, 0.55) 100%
   );
   transform-origin: right center;
@@ -674,15 +740,17 @@
 }
 
 /* Specificity: the generic `.k-landing .k-btn-primary:active` is (0,3,0) and
-   would otherwise win with a bare translate. */
+   would otherwise win with a bare translate. It uses the same press factor as
+   every other button in the product (`--motion-press`), so a press feels
+   identical on the landing and inside the app. */
 .k-landing .k-btn-primary.k-nav-cta:active {
-  transform: translateY(1px) scale(0.985);
+  transform: translateY(1px) scale(var(--motion-press));
 }
 
 /* The generic primary hover would flood the button before the sweep lands, so
    the CTA keeps its resting surface and lets the sweep do the work. */
 .k-landing .k-btn-primary.k-nav-cta:hover {
-  background: var(--k-emerald);
+  background: var(--k-brand);
 }
 
 .k-menu-btn {
@@ -735,6 +803,30 @@
   font-weight: 550;
   letter-spacing: -0.025em;
   text-decoration: none;
+  /*
+    Craft's mobile menu staggers its rows in (`Nav.tsx`, 50ms per item). The
+    delay is set inline by the component; this is the animation it delays.
+    `backwards` so a row is hidden before its turn rather than flashing at full
+    opacity for one frame.
+  */
+  animation: k-mobile-row-in 260ms var(--k-ease) backwards;
+}
+
+@keyframes k-mobile-row-in {
+  from {
+    opacity: 0;
+    transform: translateX(-12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .k-mobile-link {
+    animation: none;
+  }
 }
 
 .k-mobile-index {
@@ -795,7 +887,7 @@
   width: min(52rem, 80vw);
   height: 42rem;
   border-radius: 999px;
-  background: radial-gradient(closest-side, rgba(0, 199, 129, 0.13), transparent 72%);
+  background: radial-gradient(closest-side, rgba(255, 96, 40, 0.13), transparent 72%);
   filter: blur(18px);
   pointer-events: none;
 }
@@ -843,7 +935,7 @@
   bottom: 0.04em;
   left: 0;
   height: 2px;
-  background: var(--k-emerald);
+  background: var(--k-brand);
   transform: scaleX(0.94);
   transform-origin: left;
 }
@@ -890,7 +982,7 @@
 }
 
 .k-hero-facts svg {
-  color: var(--k-emerald);
+  color: var(--k-brand);
 }
 
 .k-hero-footnote {
@@ -944,7 +1036,7 @@
   overflow: hidden;
   border: 1px solid var(--k-line-strong);
   border-radius: var(--k-radius);
-  background: linear-gradient(180deg, #111714 0%, #0b0f0d 100%);
+  background: linear-gradient(180deg, #121211 0%, #0a0a0a 100%);
   box-shadow:
     0 45px 110px -40px rgba(0, 0, 0, 0.9),
     inset 0 1px 0 rgba(255, 255, 255, 0.05);
@@ -988,9 +1080,9 @@
 .k-file-badge {
   flex: none;
   padding: 0.2rem 0.35rem;
-  border: 1px solid var(--k-emerald-line);
+  border: 1px solid var(--k-brand-line);
   border-radius: 3px;
-  color: var(--k-emerald);
+  color: var(--k-brand);
   font-size: 0.75rem;
   font-weight: 650;
   line-height: 1.2;
@@ -1028,10 +1120,10 @@
   gap: 0.35rem;
   flex: none;
   padding: 0.28rem 0.5rem;
-  border: 1px solid var(--k-emerald-line);
+  border: 1px solid var(--k-brand-line);
   border-radius: 999px;
-  background: var(--k-emerald-soft);
-  color: var(--k-emerald);
+  background: var(--k-brand-soft);
+  color: var(--k-brand);
   font-size: 0.75rem;
   font-weight: 600;
   line-height: 1.4;
@@ -1043,7 +1135,7 @@
   width: 5px;
   height: 5px;
   border-radius: 999px;
-  background: var(--k-emerald);
+  background: var(--k-brand);
 }
 
 .k-live-dot::after {
@@ -1051,7 +1143,7 @@
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  background: var(--k-emerald);
+  background: var(--k-brand);
   animation: k-pulse 2.4s var(--k-ease) infinite;
 }
 
@@ -1114,7 +1206,7 @@
 }
 
 .k-chapter.is-done svg {
-  color: var(--k-emerald);
+  color: var(--k-brand);
 }
 
 .k-chapter.is-active {
@@ -1123,7 +1215,7 @@
 }
 
 .k-chapter.is-active .k-chapter-num {
-  color: var(--k-emerald);
+  color: var(--k-brand);
 }
 
 .k-term-list {
@@ -1188,7 +1280,7 @@
 .k-pair-target {
   margin-top: 0.45rem;
   padding-inline-start: 0.75rem;
-  border-inline-start: 1px solid var(--k-emerald-line);
+  border-inline-start: 1px solid var(--k-brand-line);
   color: var(--k-text);
   font-family: var(--k-font-fa);
   font-size: 0.84375rem;
@@ -1197,8 +1289,8 @@
 
 .k-hl {
   padding-bottom: 1px;
-  border-bottom: 1px dotted var(--k-emerald);
-  color: var(--k-emerald-bright);
+  border-bottom: 1px dotted var(--k-brand);
+  color: var(--k-brand-bright);
   font-weight: 600;
 }
 
@@ -1232,7 +1324,7 @@
 
 .k-gloss-lock {
   margin-inline-start: auto;
-  color: var(--k-emerald);
+  color: var(--k-brand);
   font-size: 0.75rem;
   white-space: nowrap;
 }
@@ -1275,7 +1367,7 @@
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: var(--k-emerald);
+  background: var(--k-brand);
 }
 
 .k-foot-meta {
@@ -1288,7 +1380,7 @@
   align-items: center;
   gap: 0.3rem;
   flex: none;
-  color: var(--k-emerald);
+  color: var(--k-brand);
 }
 
 .k-seal-card {
@@ -1300,9 +1392,9 @@
   margin-top: 0.75rem;
   padding: 0.6rem 0.8rem;
   border: 1px solid var(--k-line-strong);
-  border-inline-start: 2px solid var(--k-emerald);
+  border-inline-start: 2px solid var(--k-brand);
   border-radius: 7px;
-  background: #0c120f;
+  background: #121211;
   box-shadow: 0 16px 40px -18px rgba(0, 0, 0, 0.8);
 }
 
@@ -1313,8 +1405,8 @@
   height: 1.5rem;
   flex: none;
   border-radius: 999px;
-  background: var(--k-emerald-soft);
-  color: var(--k-emerald);
+  background: var(--k-brand-soft);
+  color: var(--k-brand);
 }
 
 .k-seal-copy {
@@ -1391,7 +1483,7 @@
   bottom: -1px;
   left: 0.65rem;
   height: 2px;
-  background: var(--k-emerald);
+  background: var(--k-brand);
 }
 
 .k-tab-index {
@@ -1403,7 +1495,7 @@
 }
 
 .k-tab[aria-selected='true'] .k-tab-index {
-  color: var(--k-emerald);
+  color: var(--k-brand);
 }
 
 .k-tabs-line {
@@ -1430,7 +1522,7 @@
 }
 
 .k-stage-kicker {
-  color: var(--k-emerald);
+  color: var(--k-brand);
   font-size: 0.75rem;
   font-weight: 650;
   line-height: 1.5;
@@ -1473,7 +1565,7 @@
 .k-stage-points svg {
   flex: none;
   margin-top: 0.22rem;
-  color: var(--k-emerald);
+  color: var(--k-brand);
 }
 
 .k-stage-copy .k-text-link {
@@ -1512,16 +1604,16 @@
   white-space: nowrap;
 }
 
-.k-mini-tag.is-emerald {
-  border-color: var(--k-emerald-line);
-  background: var(--k-emerald-soft);
-  color: var(--k-emerald);
+.k-mini-tag.is-brand {
+  border-color: var(--k-brand-line);
+  background: var(--k-brand-soft);
+  color: var(--k-brand);
 }
 
 .k-mini-tag.is-live {
-  border-color: var(--k-emerald-line);
-  background: var(--k-emerald-soft);
-  color: var(--k-emerald);
+  border-color: var(--k-brand-line);
+  background: var(--k-brand-soft);
+  color: var(--k-brand);
 }
 
 .k-mini-foot {
@@ -1564,8 +1656,8 @@
   width: 2.4rem;
   height: 2.4rem;
   border-radius: 999px;
-  background: var(--k-emerald-soft);
-  color: var(--k-emerald);
+  background: var(--k-brand-soft);
+  color: var(--k-brand);
 }
 
 .k-drop-title {
@@ -1589,7 +1681,7 @@
   align-items: center;
   gap: 0.3rem;
   margin-top: 0.55rem;
-  color: var(--k-emerald);
+  color: var(--k-brand);
   font-size: 0.75rem;
   font-weight: 550;
   line-height: 1.5;
@@ -1665,24 +1757,24 @@
 }
 
 .k-wizard-step.is-done {
-  border-top-color: var(--k-emerald-line);
+  border-top-color: var(--k-brand-line);
   color: var(--k-muted);
 }
 
 .k-wizard-step.is-done span {
-  border-color: var(--k-emerald-line);
-  color: var(--k-emerald);
+  border-color: var(--k-brand-line);
+  color: var(--k-brand);
 }
 
 .k-wizard-step.is-active {
-  border-top-color: var(--k-emerald);
+  border-top-color: var(--k-brand);
   color: var(--k-text);
 }
 
 .k-wizard-step.is-active span {
-  border-color: var(--k-emerald);
-  background: var(--k-emerald);
-  color: var(--k-emerald-ink);
+  border-color: var(--k-brand);
+  background: var(--k-brand);
+  color: var(--k-brand-ink);
 }
 
 .k-sample {
@@ -1738,7 +1830,7 @@
 }
 
 .k-chip svg {
-  color: var(--k-emerald);
+  color: var(--k-brand);
 }
 
 .k-chip.is-muted {
@@ -1759,7 +1851,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
-  color: var(--k-emerald);
+  color: var(--k-brand);
   font-size: 0.75rem;
   line-height: 1.5;
 }
@@ -1784,7 +1876,7 @@
 
 .k-monitor-tabs .is-active {
   color: var(--k-text);
-  box-shadow: 0 1px 0 var(--k-emerald);
+  box-shadow: 0 1px 0 var(--k-brand);
 }
 
 .k-monitor-progress {
@@ -1857,8 +1949,8 @@
 }
 
 .k-status.is-done {
-  border-color: var(--k-emerald-line);
-  color: var(--k-emerald);
+  border-color: var(--k-brand-line);
+  color: var(--k-brand);
 }
 
 .k-status.is-running {
@@ -1926,7 +2018,7 @@
   flex: none;
   border: 1px solid var(--k-line);
   border-radius: 7px;
-  color: var(--k-emerald);
+  color: var(--k-brand);
 }
 
 .k-card-kicker {
@@ -2006,7 +2098,7 @@
 }
 
 .k-cal-step.is-done svg {
-  color: var(--k-emerald);
+  color: var(--k-brand);
 }
 
 .k-cal-step.is-active {
@@ -2042,7 +2134,7 @@
   align-items: center;
   gap: 0.3rem;
   margin-top: 0.65rem;
-  color: var(--k-emerald);
+  color: var(--k-brand);
   font-size: 0.75rem;
   line-height: 1.5;
 }
@@ -2129,7 +2221,7 @@
 }
 
 .k-spine-a {
-  background: var(--k-emerald);
+  background: var(--k-brand);
 }
 
 .k-spine-b {
@@ -2221,9 +2313,9 @@
   place-items: center;
   width: 1.35rem;
   height: 1.35rem;
-  border: 1px solid var(--color-border-strong, #7e97a5);
+  border: 1px solid var(--color-border-strong, #8a857a);
   border-radius: 999px;
-  background: var(--color-surface, #fff);
+  background: var(--color-surface, #fbf9f4);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.16);
 }
 
@@ -2231,7 +2323,7 @@
   width: 0.45rem;
   height: 0.45rem;
   border-radius: 999px;
-  background: var(--color-text-primary, #16333f);
+  background: var(--color-text-primary, #0a0a0a);
 }
 
 .k-swatch.mini {
@@ -2240,7 +2332,7 @@
 }
 
 .k-swatch.is-active {
-  box-shadow: 0 0 0 1.5px var(--k-paper), 0 0 0 3px var(--k-paper-emerald);
+  box-shadow: 0 0 0 1.5px var(--k-paper), 0 0 0 3px var(--k-paper-brand);
 }
 
 /* Card art: outputs -------------------------------------------------------- */
@@ -2255,7 +2347,7 @@
   border: 1px solid var(--k-line);
   border-radius: var(--k-radius);
   background:
-    radial-gradient(ellipse 60% 100% at 100% 50%, rgba(0, 199, 129, 0.07), transparent 70%),
+    radial-gradient(ellipse 60% 100% at 100% 50%, rgba(255, 96, 40, 0.07), transparent 70%),
     linear-gradient(180deg, var(--k-surface-2), var(--k-surface));
 }
 
@@ -2355,7 +2447,7 @@
   height: 2rem;
   border: 1px solid var(--k-line-strong);
   border-radius: 6px;
-  color: var(--k-emerald);
+  color: var(--k-brand);
   font-size: 0.75rem;
   font-weight: 650;
   line-height: 1;
@@ -2419,9 +2511,9 @@
 .k-flow-file {
   display: inline-block;
   padding: 0.15rem 0.3rem;
-  border: 1px solid var(--k-emerald-line);
+  border: 1px solid var(--k-brand-line);
   border-radius: 3px;
-  color: var(--k-emerald);
+  color: var(--k-brand);
   font-size: 0.75rem;
   font-weight: 650;
   line-height: 1.3;
@@ -2458,7 +2550,7 @@
   display: inline-grid;
   place-items: center;
   margin-top: 0.4rem;
-  color: var(--k-emerald);
+  color: var(--k-brand);
 }
 
 .k-flow-samples {
@@ -2484,7 +2576,7 @@
 }
 
 .k-flow-sample svg {
-  color: var(--k-emerald);
+  color: var(--k-brand);
 }
 
 .k-flow-progress-top {
@@ -2720,7 +2812,7 @@
 .k-swatch-btn[aria-pressed='true'] .k-swatch {
   box-shadow:
     0 0 0 2px var(--k-paper),
-    0 0 0 3.5px var(--k-paper-emerald);
+    0 0 0 3.5px var(--k-paper-brand);
 }
 
 .k-swatch-label {
@@ -2930,7 +3022,7 @@
   max-width: 31ch;
   margin-top: 1.8rem;
   padding: 0.2rem 0 0.2rem 1.1rem;
-  border-inline-start: 2px solid var(--k-emerald);
+  border-inline-start: 2px solid var(--k-brand);
   color: var(--k-text-soft);
   font-size: 1.0625rem;
   font-weight: 500;
@@ -2952,7 +3044,7 @@
 
 .k-principle-number {
   padding-top: 0.2rem;
-  color: var(--k-emerald);
+  color: var(--k-brand);
   font-size: 0.75rem;
   font-weight: 650;
   line-height: 1.5;
@@ -2995,6 +3087,8 @@
   border: 1px solid var(--k-line-strong);
   border-radius: 18px;
   background: var(--k-surface);
+  /* Establishes the containing block the `BorderBeam` inset:-1px relies on. */
+  isolation: isolate;
 }
 
 .k-cta-panel::before {
@@ -3005,7 +3099,7 @@
   width: 38rem;
   height: 32rem;
   border-radius: 999px;
-  background: radial-gradient(closest-side, rgba(0, 199, 129, 0.17), transparent 72%);
+  background: radial-gradient(closest-side, rgba(255, 96, 40, 0.17), transparent 72%);
   pointer-events: none;
 }
 
@@ -3042,7 +3136,7 @@
 }
 
 .k-cta-note svg {
-  color: var(--k-emerald);
+  color: var(--k-brand);
 }
 
 .k-cta-visual {
@@ -3061,14 +3155,14 @@
 }
 
 .k-cta-sheet-back {
-  border: 1px solid var(--k-emerald-line);
-  background: #0a241a;
+  border: 1px solid var(--k-brand-line);
+  background: #2a1408;
   transform: translate(-58%, -52%) rotate(-8deg);
 }
 
 .k-cta-sheet-mid {
   border: 1px solid var(--k-line);
-  background: #24382e;
+  background: #1c1c19;
   transform: translate(-42%, -49%) rotate(5deg);
 }
 
@@ -3115,7 +3209,7 @@
   margin-top: 0.7rem;
   padding-top: 0.6rem;
   border-top: 1px solid var(--k-paper-line);
-  color: var(--k-paper-emerald);
+  color: var(--k-paper-brand);
   font-size: 0.75rem;
   font-weight: 600;
   line-height: 1.5;
@@ -3826,7 +3920,7 @@
 .k-tagline-accent {
   position: relative;
   display: inline-block;
-  color: var(--k-emerald);
+  color: var(--k-brand);
 }
 
 .k-tagline-accent::after {
@@ -3855,7 +3949,7 @@
 }
 
 .k-tagline-stop {
-  color: var(--k-emerald);
+  color: var(--k-brand);
 }
 
 /* ==========================================================================
@@ -3876,7 +3970,7 @@
   border: 1px solid var(--k-line-strong);
   border-radius: var(--k-radius);
   background:
-    radial-gradient(ellipse 70% 100% at 50% 0%, rgba(0, 199, 129, 0.06), transparent 70%),
+    radial-gradient(ellipse 70% 100% at 50% 0%, rgba(255, 96, 40, 0.06), transparent 70%),
     linear-gradient(180deg, #101613 0%, #0a0e0c 100%);
   box-shadow:
     0 40px 100px -50px rgba(0, 0, 0, 0.9),
@@ -3952,9 +4046,9 @@
 }
 
 .k-lang-pill[aria-pressed='true'] {
-  border-color: var(--k-emerald-line);
-  background: var(--k-emerald-soft);
-  color: var(--k-emerald);
+  border-color: var(--k-brand-line);
+  background: var(--k-brand-soft);
+  color: var(--k-brand);
 }
 
 .k-lang-pill-code {
@@ -4037,7 +4131,7 @@
 
 .k-lang-foot-note svg {
   flex: none;
-  color: var(--k-emerald);
+  color: var(--k-brand);
 }
 
 /* The progress hairline. It is the only continuous motion on the page, and it
@@ -4056,7 +4150,7 @@
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: var(--k-emerald);
+  background: var(--k-brand);
   transform-origin: left;
   animation: k-lang-timer var(--k-lang-interval, 5200ms) linear both;
 }
@@ -4286,12 +4380,11 @@
     animation: none;
   }
 
-  .k-lang-timer-fill {
-    /* The global reduced-motion rule above sets every animation to 0.01ms with
-       `!important`, which would snap this bar to full instantly and make the
-       rotation look broken. The bar is not decoration: it is the only signal
-       that the demonstration is advancing, so it keeps its real duration. */
-    animation-duration: var(--k-lang-interval, 5200ms) !important;
+  /* `useLanguageRotation` stops the interval entirely under reduced motion.
+     A timer still counting down would promise a change that never arrives, so
+     the progress cue goes with it. The language pills remain fully usable. */
+  .k-lang-timer {
+    display: none;
   }
 }
 
@@ -4339,9 +4432,9 @@
 
 .k-lang-btn:hover,
 .k-lang[data-open='true'] .k-lang-btn {
-  border-color: var(--k-emerald-line);
-  background: rgba(0, 199, 129, 0.06);
-  color: var(--k-emerald);
+  border-color: var(--k-brand-line);
+  background: rgba(255, 96, 40, 0.06);
+  color: var(--k-brand);
 }
 
 /* A quarter turn on hover, and a full settle back when the menu opens. Not a
@@ -4442,14 +4535,14 @@
    treatment the app's own active nav items use, so the state reads as
    "current", not as "hovered". */
 .k-lang-option[aria-selected='true'] {
-  background: var(--k-emerald-soft);
-  color: var(--k-emerald);
+  background: var(--k-brand-soft);
+  color: var(--k-brand);
 }
 
 .k-lang-option[aria-selected='true']:hover,
 .k-lang-option[aria-selected='true']:focus-visible {
-  background: rgba(0, 199, 129, 0.18);
-  color: var(--k-emerald);
+  background: rgba(255, 96, 40, 0.18);
+  color: var(--k-brand);
 }
 
 .k-lang-option-tick {

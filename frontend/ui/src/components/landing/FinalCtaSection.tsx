@@ -13,6 +13,7 @@
  */
 import { Link } from 'react-router-dom'
 import type { StringKey } from '@/i18n/fa.ts'
+import { BorderBeam } from '@/components/motion/TiltCard'
 import { ArrowRightIcon, CheckCircleIcon } from './LandingIcons'
 
 type T = (key: StringKey, vars?: Record<string, string | number>) => string
@@ -30,6 +31,18 @@ export function FinalCtaSection({ t, loggedIn }: Props) {
     <section className="k-final" id="start">
       <div className="k-container">
         <div className="k-cta-panel">
+          {/*
+            Craft's FinalCTA animates a light around the closing panel's border
+            (`FinalCTA.tsx`, a moving gradient). Same idea, using the app's own
+            `BorderBeam` primitive instead of a second implementation: a conic
+            gradient masked to the 1px border, rotating on the shared
+            `m-beam-spin` keyframe.
+
+            It is decorative and `aria-hidden`; the copy carries the meaning. It
+            is the one perpetual loop on this page, which is why it lives on the
+            final panel where the reader has stopped scrolling and is deciding.
+          */}
+          <BorderBeam duration={9} />
           <div className="k-cta-copy">
             <h2>{t('landing.cta.title')}</h2>
             <p className="k-lead">{t('landing.cta.lead')}</p>

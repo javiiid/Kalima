@@ -38,6 +38,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { NARROWEST_VIEWPORT, NARROW_GUTTER } from '../src/lib/chunks-columns.ts'
 
 const css = readFileSync(new URL('../src/styles/tokens.css', import.meta.url), 'utf8')
+const jobsCss = readFileSync(new URL('../src/pages/jobs.css', import.meta.url), 'utf8')
 const jobList = readFileSync(new URL('../src/pages/JobListPage.tsx', import.meta.url), 'utf8')
 
 /** What a phone has, less the gutter `.page` takes. */
@@ -63,40 +64,54 @@ function rule(selector: string): string {
 
 describe('the job list card', () => {
   it('is a grid, not a wrapping flex row', () => {
-    // The dashboard's row was fixed for exactly this and this one was missed:
-    // `flex-wrap` with a `flex-1` title puts the badge and the counter on
-    // their own line at the far edge on a phone, and leaves a gap the width of
-    // the title next to them.
-    const row = /<div className="grid gap-\[var\(--spacing-2\)\] lg:grid-cols-\[minmax\(0,1fr\)_auto\]/.test(
-      jobList,
-    )
-    assert.ok(row, 'the job card is still a wrapping flex row')
+    // The card was rewritten as a two-column grid in the Craft surface pass;
+    // the old assertion pinned the utility-class spelling of that grid. The
+    // invariant is the same and now lives in jobs.css: the text column can
+    // shrink (`minmax(0, 1fr)`) and the status column is sized by content.
+    // Below 48rem the two columns collapse to one, so the side block cannot
+    // sit at the far edge of a phone.
+    const row = /\.job-row\s*\{([^}]*)\}/.exec(jobsCss)?.[1] ?? ''
     assert.ok(
-      !/className="flex flex-wrap items-center justify-between gap-3"/.test(jobList),
-      'a wrapping flex row is still in JobListPage',
+      /display:\s*grid/.test(row) &&
+        /grid-template-columns:\s*minmax\(0,\s*1fr\)\s+auto/.test(row),
+      'the job card is not a shrinking grid',
+    )
+    const narrow = /@media \(max-width: 47\.99rem\)\s*\{([\s\S]*?)\n\}/.exec(jobsCss)?.[1] ?? ''
+    assert.ok(
+      /\.job-row\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/.test(narrow),
+      'the job card does not collapse to one column on a phone',
     )
   })
 
-  it('the badge and the counter are wrapped together', () => {
-    // Stacked by design -- badge above, counter beneath -- in one wrapper.
-    // Two free siblings in a wrapping row is what put one at each end of a
-    // line. They have to travel as one unit or they can separate again.
+  it('the badge, counter and arrow travel in one side block', () => {
+    // A wrapping row of free siblings puts the badge at one end and the
+    // counter at the other. They are children of one `.job-row-side`, whose
+    // narrow rule wraps and rules them off as a footer beneath the text.
+    const side = /<div className="job-row-side">([\s\S]*?)<\/div>/.exec(jobList)?.[1] ?? ''
+    assert.match(side, /badgeClass/, 'the status badge is not in .job-row-side')
+    assert.match(side, /job-row-time/, 'the counter is not in .job-row-side')
+    assert.match(side, /job-row-go/, 'the arrow is not in .job-row-side')
+    const narrow = /@media \(max-width: 47\.99rem\)\s*\{([\s\S]*?)\n\}/.exec(jobsCss)?.[1] ?? ''
+    const narrowSide = /\.job-row-side\s*\{([^}]*)\}/.exec(narrow)?.[1] ?? ''
     assert.ok(
-      /<span className="flex flex-col[^"]*">\s*<span className=\{badgeClass/.test(
-        jobList,
-      ),
-      'the status badge and the counter are not in a single wrapper',
+      /flex-wrap:\s*wrap/.test(narrowSide) && /border-top:/.test(narrowSide),
+      'the side block does not become the phone footer',
     )
   })
 
-  it('the progress bar can shrink, and the gap is the smallest token on a phone', () => {
+  it('the progress bar can shrink, and the gap is a small token', () => {
     // `flex-1` alone does not stop a flex item overflowing: the default
     // `min-width: auto` is the item's content size, so a fixed-width child
     // pushes the row wider than the screen. `min-w-0` is what releases it.
     assert.ok(/className="progress-track min-w-0 flex-1"/.test(jobList), 'the progress track cannot shrink')
+    const progress = /\.job-row-progress\s*\{([^}]*)\}/.exec(jobsCss)?.[1] ?? ''
     assert.ok(
-      /className="mt-3 flex items-center gap-\[var\(--spacing-2\)\] lg:gap-3"/.test(jobList),
-      'the progress row does not narrow its gap on a phone',
+      /gap:\s*var\(--spacing-2\)/.test(progress),
+      'the progress row does not use a compact gap token',
+    )
+    assert.ok(
+      /max-width:\s*34rem/.test(progress),
+      'the progress row is allowed to span the whole card',
     )
   })
 })

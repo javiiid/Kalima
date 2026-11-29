@@ -1,0 +1,256 @@
+/* The 404 surface. Craft's lost-route card mapped onto Kalima's ink band and
+   warm surface: one way back, then the real destinations as a compact grid. */
+
+.notfound-page {
+  max-width: 78rem;
+}
+
+.notfound-hero {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: clamp(1.5rem, 4vw, 3.5rem);
+  overflow: hidden;
+  padding: clamp(1.5rem, 3.4vw, 2.75rem);
+  border: 1px solid color-mix(in oklab, var(--color-hero-ink) 12%, transparent);
+  border-radius: var(--radius-panel);
+  background-color: var(--color-hero-to);
+  background-image: linear-gradient(135deg, var(--color-hero-from), var(--color-hero-to));
+  color: var(--color-hero-ink);
+  box-shadow: var(--shadow-raised);
+}
+
+.notfound-hero::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(to right, color-mix(in oklab, var(--color-hero-ink) 6%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in oklab, var(--color-hero-ink) 6%, transparent) 1px, transparent 1px);
+  background-size: 44px 44px;
+  mask-image: radial-gradient(ellipse 85% 130% at 88% 0%, black 10%, transparent 72%);
+}
+
+.notfound-hero-text {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+  max-width: 44rem;
+}
+
+.notfound-eyebrow {
+  margin: 0;
+  color: var(--color-hero-ink-muted);
+  font-size: var(--text-caption);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.notfound-title {
+  margin: var(--spacing-2) 0 0;
+  color: var(--color-hero-ink);
+  font-size: clamp(2rem, 1.4rem + 2.4vw, 3.25rem);
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.notfound-body {
+  max-width: 42rem;
+  margin: var(--spacing-3) 0 0;
+  color: var(--color-hero-ink-muted);
+  font-size: var(--text-body);
+  line-height: 1.85;
+  text-wrap: pretty;
+}
+
+.notfound-home {
+  margin-top: var(--spacing-4);
+}
+
+.notfound-map {
+  position: relative;
+  z-index: 1;
+  width: min(15rem, 24vw);
+  height: auto;
+  color: color-mix(in oklab, var(--color-hero-ink) 32%, transparent);
+}
+
+.notfound-map-line {
+  opacity: 0.9;
+}
+
+.notfound-map-x {
+  color: var(--color-primary);
+}
+
+.notfound-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--spacing-3);
+  margin-top: var(--spacing-5);
+}
+
+.notfound-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-2);
+  height: 100%;
+  padding: var(--spacing-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+  text-decoration: none;
+  transition:
+    transform var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out);
+}
+
+.notfound-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--color-border-strong);
+  background: var(--color-surface-elevated);
+  box-shadow: var(--shadow-card);
+}
+
+.notfound-card:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.notfound-card-icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin-bottom: var(--spacing-1);
+  border-radius: var(--radius-control);
+  background: var(--color-primary-subtle);
+  color: var(--color-text-brand);
+}
+
+.notfound-card-title {
+  font-size: var(--text-body);
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.notfound-card-note {
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+  line-height: 1.7;
+}
+
+.notfound-card-go {
+  margin-top: auto;
+  align-self: flex-end;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  color: var(--color-text-muted);
+  transition:
+    color var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out);
+}
+
+.notfound-card:hover .notfound-card-go {
+  background: var(--color-primary-subtle);
+  color: var(--color-text-brand);
+  transform: translateX(2px);
+}
+
+[dir='rtl'] .notfound-card-go svg {
+  transform: scaleX(-1);
+}
+
+[dir='rtl'] .notfound-card:hover .notfound-card-go {
+  transform: translateX(-2px);
+}
+
+.notfound-hint {
+  margin: var(--spacing-4) 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+  line-height: 1.7;
+}
+
+@media (max-width: 63.99rem) {
+  .notfound-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .notfound-map {
+    width: min(11rem, 22vw);
+  }
+}
+
+@media (max-width: 47.99rem) {
+  .notfound-hero {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .notfound-map {
+    display: none;
+  }
+
+  .notfound-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--spacing-2);
+  }
+
+  .notfound-card {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: 'icon title go' 'icon note go';
+    align-items: center;
+    column-gap: var(--spacing-3);
+    padding: var(--spacing-3);
+    min-height: 64px;
+  }
+
+  .notfound-card-icon {
+    grid-area: icon;
+    width: 36px;
+    height: 36px;
+    margin: 0;
+  }
+
+  .notfound-card-title {
+    grid-area: title;
+  }
+
+  .notfound-card-note {
+    grid-area: note;
+  }
+
+  .notfound-card-go {
+    grid-area: go;
+    align-self: center;
+  }
+
+  .notfound-card:hover .notfound-card-go,
+  [dir='rtl'] .notfound-card:hover .notfound-card-go {
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .notfound-card,
+  .notfound-card-go {
+    transition: none;
+  }
+
+  .notfound-card:hover {
+    transform: none;
+  }
+}

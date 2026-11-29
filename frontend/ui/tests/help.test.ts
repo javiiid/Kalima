@@ -197,7 +197,33 @@ describe('wiring (static: the route, the rail, the dialog)', () => {
   })
 
   it('the 404 page offers the help center', () => {
-    const notFound = readFileSync(new URL('../src/pages/PendingPage.tsx', import.meta.url), 'utf8')
+    const notFound = readFileSync(new URL('../src/pages/NotFoundPage.tsx', import.meta.url), 'utf8')
     assert.match(notFound, /\/help/, 'NotFoundPage does not link /help')
+  })
+})
+
+describe('article reading shell', () => {
+  const article = readFileSync(
+    new URL('../src/pages/HelpArticlePage.tsx', import.meta.url),
+    'utf8',
+  )
+  const css = readFileSync(new URL('../src/pages/help.css', import.meta.url), 'utf8')
+
+  it('inherits the document direction instead of pinning one', () => {
+    assert.ok(!/dir="rtl"/.test(article), 'the article hardcodes RTL')
+    assert.ok(!/dir=\{dir\}/.test(article), 'the article pins the active direction')
+    assert.ok(!/\bstyle=\{\{/.test(article), 'the article carries inline layout')
+  })
+
+  it('puts the table of contents before the prose in the DOM', () => {
+    const toc = article.indexOf('className="help-article-aside"')
+    const body = article.indexOf('className="help-article-body"')
+    assert.ok(toc >= 0 && body >= 0, 'the reading layout lost its TOC or body')
+    assert.ok(toc < body, 'screen readers reach the prose before its contents')
+    assert.match(article, /aria-labelledby="help-article-title"/, 'the body is not labelled')
+  })
+
+  it('keeps TOC jump links at a touch-safe height', () => {
+    assert.match(css, /\.help-toc a\s*\{[^}]*min-height:\s*44px/s, 'TOC links can fall under 44px')
   })
 })

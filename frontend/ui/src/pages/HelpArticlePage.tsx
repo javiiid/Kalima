@@ -1,12 +1,15 @@
 /**
- * One help article: `/help/articles/:slug`.
+ * One help article: /help/articles/:slug.
  *
- * Deep-linkable, refresh-safe and history-friendly: the slug resolves
- * from the URL alone, so Back/Forward and a pasted link all land here.
- * An unknown slug renders an explicit "not found" with a way back,
- * never a blank page. The "back" link returns to the exact search the
- * reader came from (kept in location state, not in the URL, so copied
- * links stay clean).
+ * Deep-linkable, refresh-safe and history-friendly: the slug resolves from the
+ * URL alone, so Back/Forward and a pasted link all land here. An unknown slug
+ * renders the same designed empty state as the rest of the app, never a blank
+ * page. The "back" link returns to the exact search the reader came from (kept
+ * in location state, not in the URL, so copied links stay clean).
+ *
+ * The body is a two-column reading layout: prose at a 48rem measure, with the
+ * table of contents as a sticky rail. On phones the rail becomes a compact row
+ * of jump links above the prose, so the article still starts near the top.
  */
 import { useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
@@ -15,6 +18,7 @@ import type { HelpBlock } from '@/lib/help.ts'
 import { useHelpCorpus, categoryLabel } from '@/help/corpus'
 import { useLanguage } from '@/i18n/useLanguage.ts'
 import { fa, faDate } from '@/lib/format'
+import { PageHeader } from '@/components/ui/PageHeader'
 import './help.css'
 
 function Block({ block }: { block: HelpBlock }) {
@@ -44,7 +48,7 @@ function Block({ block }: { block: HelpBlock }) {
 }
 
 export function HelpArticlePage() {
-  const { t, dir } = useLanguage()
+  const { t } = useLanguage()
   const { corpus } = useHelpCorpus()
   const { slug } = useParams()
   const location = useLocation()
@@ -56,16 +60,18 @@ export function HelpArticlePage() {
 
   if (!article) {
     return (
-      <main className="page" dir={dir}>
-        <div className="surface-card p-[var(--spacing-5)]">
-          <h1 className="text-[length:var(--text-h1)] font-extrabold">{t('help.notFound')}</h1>
-          <p className="mt-[var(--spacing-2)] text-[length:var(--text-body)]" style={{ color: 'var(--color-text-secondary)' }}>
-            {t('help.notFoundBody')}
-          </p>
-          <Link to="/help" className="btn btn-primary mt-[var(--spacing-4)]">
-            {t('help.backToHelp')}
-          </Link>
-        </div>
+      <main className="page help-article-page">
+        <PageHeader
+          eyebrow={t('help.eyebrow')}
+          title={t('help.notFound')}
+          subtitle={t('help.notFoundBody')}
+          titleId="help-article-title"
+          actions={
+            <Link to="/help" className="btn btn-primary">
+              {t('help.backToHelp')}
+            </Link>
+          }
+        />
       </main>
     )
   }
@@ -84,78 +90,92 @@ export function HelpArticlePage() {
     }
   }
 
+  const copyLabel = copied === 'ok' ? t('help.copied') : t('help.copyLink')
+
   return (
-    <main className="page" dir={dir}>
+    <main className="page help-article-page">
       <nav className="help-crumb" aria-label={t('help.breadcrumb')}>
         <Link to="/help">{t('help.breadcrumb')}</Link>
-        <span aria-hidden="true">/</span>
         <span>{categoryLabel(t, article.category)}</span>
-        <span aria-hidden="true">/</span>
         <span aria-current="page">{article.title}</span>
       </nav>
 
-      <h1 className="text-[length:var(--text-h1)] font-extrabold">{article.title}</h1>
-      <p className="mt-[var(--spacing-2)] max-w-[44rem] text-[length:var(--text-body)]" style={{ color: 'var(--color-text-secondary)' }}>
-        {article.summary}
-      </p>
+      <PageHeader
+        eyebrow={categoryLabel(t, article.category)}
+        title={article.title}
+        subtitle={article.summary}
+        titleId="help-article-title"
+      />
+
       <div className="help-article-meta">
-        <span className="badge">{categoryLabel(t, article.category)}</span>
         <span>{t('help.readingMinutes', { n: fa(articleReadingMinutes(article)) })}</span>
+        <span aria-hidden="true">·</span>
         <span>{t('help.reviewedAt', { date: faDate(article.reviewedAt) })}</span>
-        <button type="button" className="btn btn-ghost" onClick={() => void copyLink()}>
-          {t('help.copyLink')}
+        <button type="button" className="btn btn-ghost help-copy" onClick={() => void copyLink()}>
+          {copyLabel}
         </button>
-      </div>
-      <div aria-live="polite" className="mt-[var(--spacing-1)] text-[length:var(--text-caption)]" style={{ color: 'var(--color-text-muted)' }}>
-        {copied === 'ok' ? t('help.copied') : copied === 'fail' ? t('help.copyFailed') : ''}
-      </div>
-
-      {article.sections.length > 1 ? (
-        <nav className="surface-card help-toc mt-[var(--spacing-5)]" aria-label={t('help.toc')}>
-          <h2 className="help-toc-title">{t('help.toc')}</h2>
-          <ul>
-            {article.sections.map((section) => (
-              <li key={section.id}>
-                <a href={`#sec-${section.id}`}>{section.heading}</a>
-              </li>
-            ))}
-          </ul>
-        </nav>
-      ) : null}
-
-      <div className="mt-[var(--spacing-5)]">
-        {article.sections.map((section) => (
-          <section key={section.id} id={`sec-${section.id}`} className="help-section" aria-labelledby={`sec-h-${section.id}`}>
-            <h2 id={`sec-h-${section.id}`}>{section.heading}</h2>
-            <div className="help-prose">
-              {section.blocks.map((block, index) => (
-                <Block key={index} block={block} />
-              ))}
-            </div>
-          </section>
-        ))}
+        {copied === 'fail' ? (
+          <span className="help-copy-error" role="status">
+            {t('help.copyFailed')}
+          </span>
+        ) : null}
       </div>
 
-      {related.length > 0 ? (
-        <section aria-label={t('help.related')} className="mt-[var(--spacing-6)]">
-          <h2 className="help-section-title">{t('help.related')}</h2>
-          <ul className="help-grid">
-            {related.map((item) => (
-              <li key={item.slug}>
-                <Link to={`/help/articles/${item.slug}`} className="surface-card card-link help-card">
-                  <h3 className="help-card-title">{item.title}</h3>
-                  <p className="help-card-summary">{item.summary}</p>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
+      <div className="help-article-layout">
+        {article.sections.length > 1 ? (
+          <aside className="help-article-aside" aria-label={t('help.toc')}>
+            <nav className="surface-card help-toc">
+              <h2 className="help-toc-title">{t('help.toc')}</h2>
+              <ul>
+                {article.sections.map((section) => (
+                  <li key={section.id}>
+                    <a href={`#sec-${section.id}`}>{section.heading}</a>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          </aside>
+        ) : null}
 
-      <div className="control-row mt-[var(--spacing-6)]">
-        <Link to={backTo} className="btn btn-secondary">
-          {backTo === '/help' ? t('help.backToHelp') : t('help.backToResults')}
-        </Link>
+        <article className="help-article-body" aria-labelledby="help-article-title">
+          {article.sections.map((section) => (
+            <section
+              key={section.id}
+              id={`sec-${section.id}`}
+              className="help-section"
+              aria-labelledby={`sec-h-${section.id}`}
+            >
+              <h2 id={`sec-h-${section.id}`}>{section.heading}</h2>
+              <div className="help-prose">
+                {section.blocks.map((block, index) => (
+                  <Block key={index} block={block} />
+                ))}
+              </div>
+            </section>
+          ))}
+
+          {related.length > 0 ? (
+            <section aria-label={t('help.related')} className="help-related">
+              <h2 className="help-section-title">{t('help.related')}</h2>
+              <ul className="help-grid">
+                {related.map((item) => (
+                  <li key={item.slug}>
+                    <Link to={`/help/articles/${item.slug}`} className="surface-card card-link help-card">
+                      <h3 className="help-card-title">{item.title}</h3>
+                      <p className="help-card-summary">{item.summary}</p>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+
+          <div className="control-row help-article-back">
+            <Link to={backTo} className="btn btn-secondary">
+              {backTo === '/help' ? t('help.backToHelp') : t('help.backToResults')}
+            </Link>
+          </div>
+        </article>
       </div>
     </main>
   )

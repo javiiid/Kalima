@@ -108,14 +108,19 @@ const PAIRS: Pair[] = [
   ['day', '--color-text-muted', '--color-surface', AA, 'day: muted caption text'],
   ['day', '--color-text-muted', '--color-background', AA, 'day: muted text on the page'],
   ['day', '--color-text-muted', '--color-surface-elevated', AA, 'day: muted on an elevated panel'],
-  ['day', '--color-text-inverse', '--color-primary', AA, 'day: label on a primary button'],
-  ['day', '--color-text-inverse', '--color-primary-hover', AA, 'day: primary button, hover'],
-  ['day', '--color-text-inverse', '--color-primary-active', AA, 'day: primary button, active'],
+  // The primary action. The label is `--color-primary-ink`, NOT
+  // `--color-text-inverse`: the fill is orange now, and white on #FF6028
+  // measures 3.02:1, which fails AA. Black on orange is 6.56:1. This is the
+  // single most important pair in the migration, so it is asserted at rest,
+  // hover and active — the three fills the button actually takes.
+  ['day', '--color-primary-ink', '--color-primary', AA, 'day: label on a primary button'],
+  ['day', '--color-primary-ink', '--color-primary-hover', AA, 'day: primary button, hover'],
+  ['day', '--color-primary-ink', '--color-primary-active', AA, 'day: primary button, active'],
   ['day', '--color-primary', '--color-background', AA_LARGE, 'day: brand large text only'],
   ['day', '--color-primary', '--color-surface', AA_LARGE, 'day: brand large text on a card'],
-  ['day', '--color-accent-strong', '--color-background', AA, 'day: cream emphasis text'],
-  ['day', '--color-accent-strong', '--color-surface', AA, 'day: cream emphasis on a card'],
-  ['day', '--color-accent-strong', '--color-accent-subtle', AA, 'day: cream emphasis on the cream wash'],
+  ['day', '--color-accent-strong', '--color-background', AA, 'day: emphasis text'],
+  ['day', '--color-accent-strong', '--color-surface', AA, 'day: emphasis on a card'],
+  ['day', '--color-accent-strong', '--color-accent-subtle', AA, 'day: emphasis on its wash'],
   ['day', '--color-link', '--color-background', AA, 'day: link text'],
   ['day', '--color-link', '--color-surface', AA, 'day: link on a card'],
   ['day', '--color-text-brand', '--color-surface', AA, 'day: brand text on a card'],
@@ -143,13 +148,14 @@ const PAIRS: Pair[] = [
   ['dark', '--color-text-muted', '--color-background', AA, 'dark: muted on the page'],
   ['dark', '--color-text-muted', '--color-surface-elevated', AA, 'dark: muted on an elevated panel'],
   ['dark', '--color-text-muted', '--color-surface-sunken', AA, 'dark: muted on a sunken panel'],
-  ['dark', '--color-text-inverse', '--color-primary', AA, 'dark: label on an aqua primary button'],
-  ['dark', '--color-text-inverse', '--color-primary-hover', AA, 'dark: aqua button, hover'],
-  ['dark', '--color-text-inverse', '--color-accent', AA, 'dark: label on an aqua action'],
-  ['dark', '--color-accent', '--color-background', AA, 'dark: aqua text on the page'],
-  ['dark', '--color-accent', '--color-surface', AA, 'dark: aqua text on a card'],
-  ['dark', '--color-accent', '--color-surface-elevated', AA, 'dark: aqua text on an elevated panel'],
-  ['dark', '--color-accent', '--color-surface-sunken', AA, 'dark: aqua text on a sunken panel'],
+  ['dark', '--color-primary-ink', '--color-primary', AA, 'dark: label on a primary button'],
+  ['dark', '--color-primary-ink', '--color-primary-hover', AA, 'dark: primary button, hover'],
+  ['dark', '--color-primary-ink', '--color-primary-active', AA, 'dark: primary button, active'],
+  ['dark', '--color-primary-ink', '--color-accent', AA, 'dark: label on a solid accent action'],
+  ['dark', '--color-accent', '--color-background', AA, 'dark: accent text on the page'],
+  ['dark', '--color-accent', '--color-surface', AA, 'dark: accent text on a card'],
+  ['dark', '--color-accent', '--color-surface-elevated', AA, 'dark: accent text on an elevated panel'],
+  ['dark', '--color-accent', '--color-surface-sunken', AA, 'dark: accent text on a sunken panel'],
   // Every status colour is checked against the elevated surface too, not just
   // the card. The elevated tier is a different lightness, so a colour that
   // passes on one can fail on the other, and the failure only shows up on the
@@ -162,9 +168,9 @@ const PAIRS: Pair[] = [
   ['day', '--color-warning', '--color-surface-elevated', AA, 'day: warning on an elevated panel'],
   ['day', '--color-error', '--color-surface-elevated', AA, 'day: error on an elevated panel'],
   ['day', '--color-link', '--color-surface-elevated', AA, 'day: link on an elevated panel'],
-  ['dark', '--color-accent-strong', '--color-background', AA, 'dark: cream emphasis on the page'],
-  ['dark', '--color-accent-strong', '--color-surface', AA, 'dark: cream emphasis on a card'],
-  ['dark', '--color-accent-strong', '--color-surface-elevated', AA, 'dark: cream emphasis elevated'],
+  ['dark', '--color-accent-strong', '--color-background', AA, 'dark: emphasis on the page'],
+  ['dark', '--color-accent-strong', '--color-surface', AA, 'dark: emphasis on a card'],
+  ['dark', '--color-accent-strong', '--color-surface-elevated', AA, 'dark: emphasis elevated'],
   ['dark', '--color-link', '--color-background', AA, 'dark: link on the page'],
   ['dark', '--color-link', '--color-surface', AA, 'dark: link on a card'],
   ['dark', '--color-text-brand', '--color-surface', AA, 'dark: brand text on a card'],
@@ -208,6 +214,17 @@ const PAIRS: Pair[] = [
   ['dark', '--color-progress-fill', '--color-progress-track', AA_NON_TEXT, 'dark: progress fill against its track'],
   ['dark', '--color-accent', '--color-surface-elevated', AA_NON_TEXT, 'dark: accent on a panel'],
 
+  // The header band. It carries a page's single heading plus a status pill and
+  // stat tiles, so its inks are read on a *gradient* rather than a flat fill.
+  // Both are measured against the lighter of the two stops, which is the
+  // unfavourable end for a dark band. These were not covered before the accent
+  // migration changed the band's hue; the values in tokens.css are the ones that
+  // pass here.
+  ['day', '--color-hero-ink', '--color-hero-from', AA, 'day: heading ink on the band (lighter stop)'],
+  ['day', '--color-hero-ink-muted', '--color-hero-from', AA, 'day: band sub-line on the lighter stop'],
+  ['dark', '--color-hero-ink', '--color-hero-from', AA, 'dark: heading ink on the band (lighter stop)'],
+  ['dark', '--color-hero-ink-muted', '--color-hero-from', AA, 'dark: band sub-line on the lighter stop'],
+
   // The mobile bottom bar. The indicator fill and the ink inside it are one pair
   // and not two, because the fill is meaningless without the ink: what a reader
   // actually sees is the icon on the circle, so only the ratio between those two
@@ -215,6 +232,16 @@ const PAIRS: Pair[] = [
   // surface rather than the page, because that is what it is drawn on.
   ['day', '--color-nav-indicator-ink', '--color-nav-indicator', AA, 'day: the selected bar icon on its fill'],
   ['dark', '--color-nav-indicator-ink', '--color-nav-indicator', AA, 'dark: the selected bar icon on its fill'],
+  // The primary action's pill at rest. It is a different fill from the selected
+  // pill, so it needs its own pair rather than borrowing the one above.
+  ['day', '--color-nav-primary-ink', '--color-nav-primary', AA, 'day: the primary bar icon on its fill'],
+  ['dark', '--color-nav-primary-ink', '--color-nav-primary', AA, 'dark: the primary bar icon on its fill'],
+  // The label of a selected or primary item is drawn on the bar itself, not on
+  // the pill, so it is measured against the bar's surface.
+  ['day', '--color-nav-indicator-ink', '--color-surface', AA, 'day: a selected bar label on the bar'],
+  ['dark', '--color-nav-indicator-ink', '--color-surface', AA, 'dark: a selected bar label on the bar'],
+  ['day', '--color-nav-idle', '--color-surface', AA, 'day: an idle bar label on the bar'],
+  ['dark', '--color-nav-idle', '--color-surface', AA, 'dark: an idle bar label on the bar'],
   // The divider before the theme switch is --color-border, the same line as
   // the bar's top edge: it is a separator, not information, so tokens.css
   // deliberately gives it no separate contrast pair.
@@ -314,19 +341,80 @@ describe('every token is defined in both themes', () => {
 
 describe('palette provenance', () => {
   it('uses the exact brand hexes it claims to', () => {
-    // These four are given, not derived. A near-miss means someone re-derived
-    // a brand colour instead of copying it.
+    // These are given, not derived. A near-miss means someone re-derived a
+    // brand colour instead of copying it.
+    //
+    // The three approved brand colours are fixed and must appear verbatim. The
+    // surface ramps are supporting neutrals and are checked by contrast, not by
+    // provenance, so they are not listed here.
     const given = {
-      cream: '#F1E6B6',
-      aqua: '#B0E1E4',
-      blue: '#4C7C92',
-      white: '#FFFFFF',
-      darkBg: '#071426',
-      darkSurface: '#1F506B',
+      // The brand accent, unmodified, as `--color-accent-brand` in both themes.
+      orange: '#FF6028',
+      // The approved dark-mode foundation.
+      black: '#000000',
+      // The approved light-mode foundation, as `--color-background` in day mode.
+      ivory: '#F2EFE8',
     }
     const all = JSON.stringify([day, dark])
     for (const [name, hex] of Object.entries(given)) {
       assert.ok(all.toLowerCase().includes(hex.toLowerCase()), `${name} ${hex} is missing`)
+    }
+  })
+
+  it('never uses the literal brand accent as a text or fill colour', () => {
+    // #FF6028 is 3.02:1 on white and 2.63:1 on ivory. On a light surface it is a
+    // mark and a large-fill colour only. `--color-accent-brand` is the one token
+    // allowed to hold it, so a component that wants "the brand orange" has to
+    // ask for that token by name rather than reaching for a text-safe step and
+    // hoping it looks the same.
+    //
+    // DARK MODE IS DIFFERENT, and the difference is arithmetic rather than
+    // taste: on #000000 the brand orange measures 6.96:1, so it genuinely can
+    // carry text and a focus ring there. The roles that point at it in dark mode
+    // are named below and exempted — but they are not left unchecked, because
+    // the contrast pairs above already assert each of them against the dark
+    // background and surfaces. A change that broke one would fail there.
+    const DARK_MAY_BE_BRAND = new Set([
+      '--color-primary',
+      '--color-accent',
+      '--color-focus',
+      '--color-focus-ring',
+    ])
+    const textRoles = [
+      '--color-text-primary',
+      '--color-text-secondary',
+      '--color-text-muted',
+      '--color-text-brand',
+      '--color-link',
+      '--color-focus',
+      '--color-focus-ring',
+      '--color-primary',
+      '--color-accent',
+    ]
+    for (const [themeName, block] of [['day', day], ['dark', dark]] as const) {
+      for (const role of textRoles) {
+        if (themeName === 'dark' && DARK_MAY_BE_BRAND.has(role)) continue
+        const value = block[role]
+        if (value === undefined) continue
+        assert.notEqual(
+          value.toLowerCase(),
+          '#ff6028',
+          `${themeName}: ${role} is the literal brand accent, which cannot carry text here`,
+        )
+      }
+    }
+  })
+
+  it('gives every primary fill a black ink, never white', () => {
+    // The one rule the whole palette hangs on. White on #FF6028 is 3.02:1 and
+    // fails AA; black is 6.56:1. If a future edit repoints `--color-primary-ink`
+    // at white "for contrast", this catches it by name.
+    for (const [themeName, block] of [['day', day], ['dark', dark]] as const) {
+      assert.equal(
+        block['--color-primary-ink']?.toLowerCase(),
+        '#0a0a0a',
+        `${themeName}: --color-primary-ink must be the black ink that orange can carry`,
+      )
     }
   })
 })

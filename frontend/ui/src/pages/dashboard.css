@@ -24,7 +24,11 @@
   margin-bottom: var(--spacing-4);
   padding: var(--spacing-5);
   border-radius: var(--radius-card);
-  background: linear-gradient(
+  /* Solid ground under the gradient: the contrast audit and forced-colors
+     mode both need a resolvable colour, and the gradient is the only
+     background this hero declares. */
+  background-color: var(--color-hero-to);
+  background-image: linear-gradient(
     to bottom,
     var(--color-hero-from),
     var(--color-hero-to)
@@ -145,6 +149,18 @@
   }
 }
 
+/* The tilt wrapper is the grid item now, so the tile inside it must still fill
+   the track. `min-width: 0` on both: the wrapper is a grid item (default
+   `min-width: auto`) and the tile is a block inside it. */
+.dash-tile-tilt {
+  min-width: 0;
+  border-radius: var(--radius-card);
+}
+
+.dash-tile-tilt > .dash-tile {
+  height: 100%;
+}
+
 .dash-tile {
   position: relative;
   display: block;
@@ -160,7 +176,7 @@
 }
 
 a.dash-tile:hover {
-  border-color: var(--color-primary);
+  border-color: var(--color-border-neutral);
 }
 
 .dash-tile-edge {
@@ -438,7 +454,7 @@ a.dash-tile:hover {
   transition: border-color 0.15s var(--ease-out);
 }
 .dash-quick-card:hover {
-  border-color: var(--color-primary);
+  border-color: var(--color-border-neutral);
 }
 
 .dash-quick-icon {
@@ -516,7 +532,7 @@ a.dash-tile:hover {
    the search row only.
    -------------------------------------------------------------------------- */
 .dash-row:hover {
-  border-color: var(--color-primary);
+  border-color: var(--color-border-neutral);
   background: var(--color-surface-elevated);
 }
 
@@ -816,4 +832,381 @@ a.dash-tile:hover {
   display: block;
   font-size: var(--text-caption);
   color: var(--color-text-muted);
+}
+
+/* ==========================================================================
+   Craft surface pass (2026-11-29)
+
+   The working page, not a second design system. Same tokens, same radii; the
+   change is composition and depth: one ink stage with a warm aura, a truthful
+   four-figure strip that never reads as a poster, a launchpad that behaves
+   like a path, and panels that lift rather than sit.
+   ========================================================================== */
+
+.dash-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  align-items: flex-end;
+  margin-bottom: var(--spacing-5);
+  padding: clamp(1.25rem, 3vw, 2.25rem);
+  border: 1px solid color-mix(in oklab, var(--color-hero-ink) 12%, transparent);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-raised);
+}
+
+.dash-hero::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-image:
+    linear-gradient(to right, color-mix(in oklab, var(--color-hero-ink) 7%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in oklab, var(--color-hero-ink) 7%, transparent) 1px, transparent 1px);
+  background-size: 44px 44px;
+  mask-image: radial-gradient(ellipse 80% 120% at 85% 0%, black 20%, transparent 72%);
+  opacity: 0.7;
+}
+
+.dash-hero::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset-block-start: -55%;
+  inset-inline-end: -8%;
+  width: 34rem;
+  height: 34rem;
+  border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in oklab, var(--color-primary) 42%, transparent) 0%, transparent 64%);
+  filter: blur(6px);
+  pointer-events: none;
+}
+
+.dash-hero-title {
+  margin-top: var(--spacing-2);
+  font-size: clamp(1.75rem, 1.4rem + 1.4vw, 2.5rem);
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+
+.dash-hero-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-2);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.dash-hero-status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-2);
+  margin-top: var(--spacing-3);
+  padding: var(--spacing-1) var(--spacing-3);
+  border: 1px solid color-mix(in oklab, var(--color-hero-ink) 18%, transparent);
+  border-radius: var(--radius-badge);
+  /* Fallback first, tint second: browsers that support color-mix keep the
+     translucent pill, while the forced-colors and audit paths still get the
+     dark ground this muted ink needs. */
+  background-color: var(--color-hero-from);
+  background: color-mix(in oklab, var(--color-hero-ink) 7%, transparent);
+  font-size: var(--text-caption);
+}
+
+.dash-hero-status::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--color-primary);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-primary) 22%, transparent);
+}
+
+.dash-hero-primary {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-primary-ink);
+  box-shadow: 0 6px 22px color-mix(in oklab, var(--color-primary) 38%, transparent);
+}
+
+.dash-hero-primary:hover:not(:disabled) {
+  background: var(--color-primary-hover);
+  border-color: var(--color-primary-hover);
+  transform: translateY(-1px);
+}
+
+.dash-hero .btn-secondary {
+  border-color: color-mix(in oklab, var(--color-hero-ink) 34%, transparent);
+}
+
+.dash-tiles {
+  gap: var(--spacing-3);
+  margin-bottom: var(--spacing-5);
+}
+
+.dash-tile {
+  padding: var(--spacing-4) var(--spacing-4) calc(var(--spacing-4) + 3px);
+  border-radius: var(--radius-card);
+  background:
+    linear-gradient(160deg, color-mix(in oklab, var(--color-primary) 4%, var(--color-surface)) 0%, var(--color-surface) 55%);
+  box-shadow: var(--shadow-card);
+  transition:
+    border-color var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out);
+}
+
+.dash-tile::after {
+  content: '';
+  position: absolute;
+  inset-inline: var(--spacing-4);
+  inset-block-end: 0;
+  height: 2px;
+  border-radius: 2px 2px 0 0;
+  background: linear-gradient(to right, var(--color-primary), transparent 72%);
+  opacity: 0.5;
+}
+
+a.dash-tile:hover {
+  transform: translateY(-2px);
+  border-color: var(--color-border-neutral);
+  box-shadow: var(--shadow-raised);
+}
+
+.dash-tile-label {
+  color: var(--color-text-secondary);
+}
+
+.dash-tile-value {
+  margin-top: var(--spacing-2);
+  font-size: clamp(1.6rem, 1.3rem + 1vw, 2rem);
+  line-height: 1.1;
+}
+
+.dash-tile-hint {
+  margin-top: var(--spacing-2);
+}
+
+.dash-section {
+  transition: border-color var(--duration-fast) var(--ease-out);
+}
+
+.dash-section:hover {
+  border-color: color-mix(in oklab, var(--color-border) 60%, var(--color-text-muted));
+}
+
+/* ---- launchpad ---- */
+
+.firstrun {
+  display: grid;
+  gap: var(--spacing-4);
+  min-width: 0;
+  padding: clamp(1.1rem, 2.4vw, 1.75rem);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-panel);
+  background:
+    radial-gradient(ellipse 70% 100% at 100% 0%, var(--color-primary-subtle) 0%, transparent 58%),
+    var(--color-surface);
+  box-shadow: var(--shadow-card);
+}
+
+.firstrun-head {
+  min-width: 0;
+}
+
+.firstrun-eyebrow {
+  margin: 0;
+  font-size: var(--text-caption);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--color-text-muted);
+}
+
+.firstrun-title {
+  margin: var(--spacing-1) 0 0;
+  font-size: var(--text-h2);
+  font-weight: 800;
+  line-height: var(--text-h2--line-height);
+  letter-spacing: -0.02em;
+  color: var(--color-text-primary);
+}
+
+.firstrun-path {
+  display: grid;
+  gap: var(--spacing-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 48rem) {
+  .firstrun-path {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.firstrun-step {
+  min-width: 0;
+}
+
+.firstrun-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-3);
+  height: 100%;
+  min-width: 0;
+  overflow: hidden;
+  padding: var(--spacing-5) var(--spacing-4) var(--spacing-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  color: inherit;
+  text-decoration: none;
+  box-shadow: var(--shadow-card);
+  transition:
+    transform var(--duration-base) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-base) var(--ease-out),
+    background var(--duration-fast) var(--ease-out);
+}
+
+.firstrun-card::before {
+  content: '';
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 0;
+  height: 1px;
+  background: linear-gradient(to right, transparent, color-mix(in oklab, var(--color-primary) 55%, transparent), transparent);
+  opacity: 0;
+  transition: opacity var(--duration-fast) var(--ease-out);
+}
+
+.firstrun-card:hover {
+  transform: translateY(-3px);
+  border-color: var(--color-border-neutral);
+  background: var(--color-surface-elevated);
+  box-shadow: var(--shadow-raised);
+}
+
+.firstrun-card:hover::before,
+.firstrun-card:focus-visible::before {
+  opacity: 1;
+}
+
+.firstrun-index {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: var(--radius-control);
+  background: var(--color-primary-subtle);
+  color: var(--color-text-brand);
+  font-size: var(--text-small);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.firstrun-copy {
+  display: grid;
+  gap: var(--spacing-1);
+  min-width: 0;
+}
+
+.firstrun-step-title {
+  font-size: var(--text-body);
+  font-weight: 800;
+  color: var(--color-text-primary);
+}
+
+.firstrun-step-body {
+  font-size: var(--text-small);
+  line-height: var(--text-small--line-height);
+  color: var(--color-text-secondary);
+}
+
+.firstrun-arrow {
+  display: grid;
+  place-items: center;
+  align-self: flex-start;
+  width: 1.75rem;
+  height: 1.75rem;
+  margin-top: auto;
+  border: 1px solid var(--color-border);
+  border-radius: 50%;
+  color: var(--color-text-muted);
+  transition:
+    transform var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out);
+}
+
+/* The arrow points the way the language reads. */
+[dir='rtl'] .firstrun-arrow svg {
+  transform: scaleX(-1);
+}
+
+.firstrun-card:hover .firstrun-arrow {
+  transform: translateX(2px);
+  border-color: var(--color-border-neutral);
+  color: var(--color-text-brand);
+}
+
+[dir='rtl'] .firstrun-card:hover .firstrun-arrow {
+  transform: translateX(-2px);
+}
+
+.firstrun-foot {
+  margin: 0;
+  padding-top: var(--spacing-3);
+  border-top: 1px solid var(--color-border);
+  font-size: var(--text-caption);
+  line-height: var(--text-caption--line-height);
+  color: var(--color-text-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dash-tile,
+  .firstrun-card,
+  .firstrun-card::before,
+  .firstrun-arrow {
+    transition: none;
+  }
+  .dash-tile:hover,
+  .firstrun-card:hover,
+  .firstrun-card:hover .firstrun-arrow,
+  [dir='rtl'] .firstrun-card:hover .firstrun-arrow {
+    transform: none;
+  }
+}
+
+/* Mobile: the readiness badge is the widest thing on the band. As a flex item
+   it used its max-content width and pushed its own right edge past the band,
+   which `overflow: hidden` then clipped. Let the action row take the full line
+   and let the badge wrap instead of overflowing. */
+.dash-hero-actions {
+  max-width: 100%;
+}
+
+.dash-hero-actions > * {
+  max-width: 100%;
+}
+
+.dash-hero-actions .badge {
+  white-space: normal;
+  text-align: start;
+}
+
+@media (max-width: 47.99rem) {
+  .dash-hero-actions {
+    flex: 1 1 100%;
+  }
+
+  .dash-hero-actions .btn {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
 }

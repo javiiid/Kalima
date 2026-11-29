@@ -1,0 +1,1551 @@
+/* ==========================================================================
+   MOTION LAYER
+
+   The interaction language for the whole application, in one place.
+
+   WHY A SEPARATE FILE
+   -------------------
+   `tokens.css` owns colour, type and the component layer; `ui.css` owns the
+   hand-built controls. Motion was scattered across both plus six page
+   stylesheets, which is why the same "entrance" was 320ms in one place and
+   700ms in another. This file is the single owner of *how things move*, so a
+   change to the product's motion feel is a change to one file.
+
+   WHAT IT MAY NOT DO
+   ------------------
+   Nothing here changes layout, colour, spacing or type. Every rule is a
+   `transform`, an `opacity`, a `transition` or an `animation`. That is what
+   keeps this a polish pass rather than a redesign: the resting state of every
+   element is exactly what it was before, and only the *path* between two
+   states is new.
+
+   THE STACK
+   ---------
+   There is still no animation library, and this file does not add one. CSS
+   transitions and keyframes cover everything here; the two things CSS cannot
+   do alone (pointer-following tilt, magnetic pull) are 40-line hooks that
+   write custom properties, not dependencies. See `useCardTilt` for the
+   reasoning, which applies unchanged.
+
+   REDUCED MOTION
+   --------------
+   Two switches, both already global and both already blanket:
+     * `prefers-reduced-motion: reduce` -- `tokens.css` kills every animation
+       and transition.
+     * `[data-motion='off']` -- `ui.css` collapses every duration to 0.01ms.
+   So nothing here needs its own branch, and nothing here may rely on a
+   transition END event to reach a correct resting state (a 0.01ms duration
+   still fires, a `none` does not -- which is why the in-app switch uses a
+   duration rather than `none`).
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. Motion tokens
+
+   The durations live in `tokens.css` `@theme` (they are shared with the
+   component layer). What is added here is the vocabulary the richer motion
+   needs: distances, stagger steps, and the hover/press scale factors. Naming
+   them means "how far does a card rise" is a decision, not a copy-paste.
+   -------------------------------------------------------------------------- */
+:root {
+  /* Entrance travel. Small on purpose: past ~20px a list entrance reads as
+     the page sliding rather than the content arriving. */
+  --motion-rise: 14px;
+  --motion-rise-lg: 22px;
+
+  /* Stagger step between siblings. 45ms is under the ~80ms threshold where a
+     sequence stops reading as one gesture and starts reading as a queue. */
+  --motion-stagger: 45ms;
+  /* Cap. A 40-row library must not take 1.8s to finish arriving; past the
+     eighth item the delay stops growing. */
+  --motion-stagger-max: 8;
+
+  /* Scale factors. Press is felt, not seen: below 0.97 a button looks like it
+     is being squashed, above 0.99 it does not register. */
+  --motion-press: 0.975;
+  --motion-hover-lift: -1px;
+  --motion-hover-scale: 1.015;
+
+  /* The one spring-like curve for a single element arriving with weight. */
+  --motion-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+
+/* --------------------------------------------------------------------------
+   2. Keyframes
+
+   Named `m-*` so they cannot collide with the page-local `k-*` (landing),
+   `jbt-*` (component layer) and `proc-*`/`deliver-*` (processing) sets.
+   -------------------------------------------------------------------------- */
+
+/* Content arriving: the workhorse. Opacity carries the arrival, the 14px rise
+   gives it direction without moving anything the reader is tracking. */
+@keyframes m-rise {
+  from {
+    opacity: 0;
+    transform: translateY(var(--motion-rise));
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* A surface arriving: dialogs, dropdowns, popovers. Scale from 0.96 rather
+   than 0 so it reads as "this was already here, closer to you" instead of
+   "this grew out of nothing". */
+@keyframes m-surface-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* A sheet rising from the bottom edge (mobile menus, drawers). */
+@keyframes m-sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* A confirmation mark drawing itself. `stroke-dashoffset` is the only
+   property that can draw a path, and it is compositor-cheap here because the
+   element is a single small SVG. */
+@keyframes m-draw {
+  from {
+    stroke-dashoffset: var(--m-draw-length, 24);
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* A quiet pulse for a live indicator (a running job, a refreshing view). It
+   is bound to a real state, never used as decoration. */
+@keyframes m-live {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.55;
+    transform: scale(0.86);
+  }
+}
+
+/* The error nudge, ported from Craft's `shake` variant in `lib/motion.ts`.
+
+   Craft's numbers, kept: the same 8/6/4 amplitude ladder over 500ms. It is
+   damped rather than symmetric -- each swing is smaller than the last -- so it
+   settles instead of looking like a vibration. Applied to the message, never
+   the control (see `.field-error` in `ui.css`). */
+@keyframes m-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  15% {
+    transform: translateX(-8px);
+  }
+  30% {
+    transform: translateX(8px);
+  }
+  45% {
+    transform: translateX(-6px);
+  }
+  60% {
+    transform: translateX(6px);
+  }
+  75% {
+    transform: translateX(-4px);
+  }
+  90% {
+    transform: translateX(4px);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   3. Page entrance
+
+   Every product page is a `<main class="page">`. A short fade-and-rise on
+   mount is what makes navigation feel like a transition rather than a
+   repaint, and it is the single highest-leverage motion in the app because it
+   fires on every route change.
+
+   WHY `animation` AND NOT A TRANSITION
+   ------------------------------------
+   The element mounts fresh on each route change, so there is no "before"
+   state for a transition to interpolate from. An animation with `both` fill
+   supplies its own start frame.
+
+   WHY IT ENDS AT `none`
+   ---------------------
+   A `transform` on `.page` would make it the containing block for every
+   `position: fixed` descendant (the library's row menu is one). The animation
+   is not `forwards`, so the transform is gone the moment it finishes and
+   fixed positioning is unaffected for the entire time the page is
+   interactive. Nothing fixed is open during the 420ms entrance.
+
+   The landing page is excluded: it has its own scroll-driven reveal system
+   (`useReveal`), and two entrance systems on one page fight.
+
+   WHY `backwards` AND NOT `both`
+   ------------------------------
+   `both` would hold the final frame forever, which sounds harmless until the
+   animation never runs: a paused or suppressed animation clock, a browser that
+   drops the animation, or the in-app "animations off" switch collapsing the
+   duration while the fill still pins the start frame. In every one of those
+   cases `both` leaves the element at `opacity: 0` -- permanently invisible
+   content, which is the worst possible failure for a motion pass.
+
+   `backwards` applies the start frame only during the delay and then hands the
+   element back to its own styles. The resting state is the authored state:
+   visible. An entrance that cannot run degrades to no entrance, never to a
+   blank page.
+   -------------------------------------------------------------------------- */
+.page:not(.k-landing) {
+  animation: m-rise var(--duration-slower) var(--ease-out) backwards;
+}
+
+/* The landing page is excluded. Its `<main class="page">` sits *inside*
+   `.k-landing`, and the page has its own scroll-driven reveal system
+   (`useReveal`); two entrance systems on one page fight, and the landing's is
+   the better one because it is tied to scroll position. */
+.k-landing .page {
+  animation: none;
+}
+
+/* The reader is a reading surface. A 420ms rise on a page whose whole job is
+   to hold still is the wrong trade, so it gets opacity only -- enough to
+   avoid a hard cut, not enough to be noticed.
+
+   `.page.reader-page` rather than `.reader-page`: the rule above is
+   `.page:not(.k-landing)`, which is two classes of specificity, so a single
+   class here would lose and the reader would get the full rise. */
+.page.reader-page {
+  animation-name: m-fade-only;
+}
+
+@keyframes m-fade-only {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   4. Staggered lists
+
+   Opt-in via `motion-stagger` on the container. Children arrive in reading
+   order, which is what makes a grid of book covers feel composed rather than
+   dumped.
+
+   The delay is capped by `--motion-stagger-max`: `nth-child(n+9)` shares the
+   eighth step, so a long list finishes arriving at the same moment a short
+   one does. Without the cap, row 40 would start 1.8s after row 1.
+
+   `backwards`, not `both`, for the reason given above the page rule: a list
+   that cannot animate must still be a list you can read.
+   -------------------------------------------------------------------------- */
+.motion-stagger > * {
+  animation: m-rise var(--duration-slower) var(--ease-out) backwards;
+}
+
+.motion-stagger > *:nth-child(1) { animation-delay: calc(var(--motion-stagger) * 0); }
+.motion-stagger > *:nth-child(2) { animation-delay: calc(var(--motion-stagger) * 1); }
+.motion-stagger > *:nth-child(3) { animation-delay: calc(var(--motion-stagger) * 2); }
+.motion-stagger > *:nth-child(4) { animation-delay: calc(var(--motion-stagger) * 3); }
+.motion-stagger > *:nth-child(5) { animation-delay: calc(var(--motion-stagger) * 4); }
+.motion-stagger > *:nth-child(6) { animation-delay: calc(var(--motion-stagger) * 5); }
+.motion-stagger > *:nth-child(7) { animation-delay: calc(var(--motion-stagger) * 6); }
+.motion-stagger > *:nth-child(8) { animation-delay: calc(var(--motion-stagger) * 7); }
+.motion-stagger > *:nth-child(n + 9) {
+  animation-delay: calc(var(--motion-stagger) * var(--motion-stagger-max));
+}
+
+/* --------------------------------------------------------------------------
+   5. Buttons -- capsule geometry and interaction feedback
+
+   The brief asks for a premium pill language on buttons specifically. This is
+   the one shape change in the whole pass, and it is confined to `.btn` (the
+   action button) and the icon-only controls. Inputs, cards, menus, tabs and
+   navigation keep the radii they had: a pill input is a different product.
+
+   `--radius-badge` is 999px, which is a true capsule at any height -- so the
+   44px mobile touch target from `tokens.css` stays a capsule rather than
+   becoming a lozenge.
+   -------------------------------------------------------------------------- */
+.btn {
+  border-radius: var(--radius-badge);
+  /* Colour and border keep their 150ms; the transform gets the instant step,
+     because a press that eases in feels laggy. */
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out),
+    transform var(--duration-instant) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out);
+}
+
+/* Hover: a single pixel of lift. Enough that the button acknowledges the
+   pointer, not enough to shift the text baseline against its neighbour.
+
+   `--magnet-x`/`--magnet-y` are written by `useMagnetic` on the one or two
+   primary actions that opt in; everywhere else they are unset and the
+   `var()` fallback of 0px makes this the plain lift. Composing them here
+   rather than in the hook keeps one owner for `transform`. */
+.btn:hover:not(:disabled):not(.skip-link) {
+  transform: translate3d(var(--magnet-x, 0px), calc(var(--magnet-y, 0px) + var(--motion-hover-lift)), 0);
+}
+
+/* Press: down and in. The travel is what makes it feel physical; the scale is
+   what makes it feel like a control rather than a link. The magnet is dropped
+   on press so the button lands under the pointer rather than away from it. */
+.btn:active:not(:disabled):not(.skip-link) {
+  transform: translateY(1px) scale(var(--motion-press));
+  transition-duration: var(--duration-instant);
+}
+
+/* The primary action carries the only shadow in the button set, and only on
+   hover. It is a tinted glow rather than a grey drop shadow, so it reads as
+   the brand colour warming up rather than as elevation. */
+.btn-primary:hover:not(:disabled) {
+  box-shadow: 0 4px 14px -6px color-mix(in srgb, var(--color-primary) 55%, transparent);
+}
+
+/* Keyboard focus must never be animated. `:focus-visible` keeps its instant
+   ring from `tokens.css`; this only stops the hover lift from applying to a
+   keyboard-focused button, which would make focus look like hover. */
+.btn:focus-visible {
+  transform: none;
+}
+
+/* Icon-only controls are already circular (`border-radius: 50%` in
+   `tokens.css`). They get the same press language, plus a slightly stronger
+   hover so the glyph is not the only thing that responds. */
+.btn-icon {
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    transform var(--duration-instant) var(--ease-out);
+}
+
+.btn-icon:hover:not(:disabled) {
+  transform: translateY(var(--motion-hover-lift));
+}
+
+/* The row menu trigger is a button, so it takes the circle. It sits in a
+   dense row where a square reads as a text field. */
+.lib-menu-trigger {
+  border-radius: 50%;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out),
+    transform var(--duration-instant) var(--ease-out);
+}
+
+.lib-menu-trigger:hover {
+  transform: translateY(var(--motion-hover-lift));
+}
+
+.lib-menu-trigger:active {
+  transform: scale(0.92);
+}
+
+/* --------------------------------------------------------------------------
+   6. Icons
+
+   An icon that moves with its button is the difference between a picture on a
+   button and a control. Directional icons (chevrons, arrows) travel along
+   their own axis; everything else gets a restrained scale.
+
+   Only on hover of an interactive parent, never on a loop.
+   -------------------------------------------------------------------------- */
+.btn svg,
+.lib-menu-trigger svg {
+  transition: transform var(--duration-base) var(--ease-out);
+}
+
+/* A chevron/arrow rotates toward the thing it points at. */
+.btn:hover:not(:disabled) svg[data-dir='forward'],
+.lib-menu-trigger:hover svg[data-dir='forward'] {
+  transform: translateX(2px);
+}
+
+/* RTL: the same "forward" is the other way. */
+[dir='rtl'] .btn:hover:not(:disabled) svg[data-dir='forward'],
+[dir='rtl'] .lib-menu-trigger:hover svg[data-dir='forward'] {
+  transform: translateX(-2px);
+}
+
+/* A disclosure chevron turns over when its section is open. */
+[aria-expanded='true'] > svg[data-dir='down'],
+[aria-expanded='true'] svg[data-dir='down'] {
+  transform: rotate(180deg);
+}
+
+/* --------------------------------------------------------------------------
+   7. Surfaces: cards, tiles, covers
+
+   Hover on a card is a border change today. That is correct for a card that
+   is not a link and wrong for one that is: a clickable surface should feel
+   clickable. Only `a.surface-card`, `.card-link` and the dashboard tiles lift,
+   so a static panel stays static.
+   -------------------------------------------------------------------------- */
+a.surface-card,
+.card-link,
+a.dash-tile,
+.lib-row {
+  transition:
+    border-color var(--duration-fast) var(--ease-out),
+    transform var(--duration-base) var(--ease-out),
+    box-shadow var(--duration-base) var(--ease-out);
+}
+
+a.surface-card:hover,
+.card-link:hover,
+a.dash-tile:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-raised);
+}
+
+/* The row itself does not lift -- it is a list item, and a list that shifts
+   under the pointer makes the next row harder to hit. Its cover does. */
+.lib-row:hover {
+  border-color: var(--color-border-strong);
+}
+
+/* --------------------------------------------------------------------------
+   8. Book covers -- the signature library interaction
+
+   A cover is an object, so it is the one place a 3D transform is honest. The
+   tilt is on the cover, not the row, so nothing reflows and the hit target
+   never moves. 6deg is the ceiling: past that the artwork shears.
+
+   `perspective` is applied per-element rather than on the row, so the row does
+   not become a 3D rendering context for its other children (badges, progress
+   bars) which have no business being in one.
+   -------------------------------------------------------------------------- */
+.lib-cover {
+  transition:
+    transform var(--duration-slow) var(--ease-out),
+    box-shadow var(--duration-slow) var(--ease-out);
+  transform-origin: center left;
+  will-change: auto;
+}
+
+[dir='rtl'] .lib-cover {
+  transform-origin: center right;
+}
+
+.lib-row:hover .lib-cover,
+.lib-spot-card:hover .lib-cover {
+  transform: perspective(520px) rotateY(-7deg) translateY(-2px) scale(1.03);
+  box-shadow: 0 6px 16px -8px rgba(7, 20, 38, 0.45);
+}
+
+/* The cover image must not inherit the tilt's own perspective twice. */
+.lib-cover-image {
+  transition: transform var(--duration-slow) var(--ease-out);
+}
+
+/* --------------------------------------------------------------------------
+   9. Dropdowns, dialogs, sheets
+
+   Each surface gets the entrance that matches its geometry: a dropdown drops
+   from its trigger, a dialog scales up in place, a sheet rises from the edge.
+   One preset for all three is what makes an interface feel generic.
+   -------------------------------------------------------------------------- */
+.lib-menu-list {
+  animation: m-surface-in var(--duration-base) var(--ease-out) backwards;
+  transform-origin: top;
+}
+
+/* RTL menus open from the other edge. */
+[dir='rtl'] .lib-menu-list {
+  transform-origin: top right;
+}
+
+/* The native <dialog> already animates its own scale (`jbt-scale-in`); this
+   adds the backdrop, which was appearing instantly and made the dialog look
+   like it had been pasted on. */
+.confirm-dialog::backdrop {
+  animation: m-fade-only var(--duration-slow) var(--ease-out) backwards;
+}
+
+/* --------------------------------------------------------------------------
+   10. Progress
+
+   A progress bar that jumps between values is the most common place a
+   polished app stops feeling polished. The fill transitions its width, which
+   is a layout property and normally forbidden -- the exception is a single
+   element whose width is already driven by an inline style, where the
+   alternative (a transform-scaled fill) would distort the rounded cap.
+
+   It is `--duration-slower` because progress arrives in steps, and a 150ms
+   snap on a 400ms poll interval reads as a glitch.
+   -------------------------------------------------------------------------- */
+.progress-fill {
+  transition: width var(--duration-slower) var(--ease-out);
+}
+
+/* --------------------------------------------------------------------------
+   11. Tabs and segmented controls
+
+   The selected state is a fill, so it gets a colour transition rather than a
+   slide. A sliding indicator needs a measured position and a layout read per
+   change, which is a lot of machinery for a 13px label.
+   -------------------------------------------------------------------------- */
+.ui-tab,
+.ui-segmented-option {
+  transition:
+    background-color var(--duration-base) var(--ease-out),
+    color var(--duration-base) var(--ease-out),
+    box-shadow var(--duration-base) var(--ease-out);
+}
+
+/* --------------------------------------------------------------------------
+   11b. Upload drop zone
+
+   The zone's colours are set inline by the page (they are state, not theme),
+   so this only owns the *transition* between them. Without it the border
+   snapped from grey to orange the instant a file crossed it, which read as a
+   glitch rather than as "you are over the target".
+
+   The inner scale is the part that makes the whole zone feel like a target
+   rather than a rectangle: it grows 1% toward the pointer.
+   -------------------------------------------------------------------------- */
+.drop-zone {
+  transition:
+    border-color var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out),
+    transform var(--duration-base) var(--ease-out);
+}
+
+.drop-zone[data-dragging='true'] {
+  transform: scale(1.01);
+}
+
+/* --------------------------------------------------------------------------
+   12. Live indicators
+   A pulsing dot is only allowed where it reports a real, ongoing state: a
+   running job, a view that is refetching. It is bound to a status the backend
+   actually reports, never used to suggest activity that is not happening.
+   -------------------------------------------------------------------------- */
+.motion-live {
+  animation: m-live 1.8s var(--ease-in-out) infinite;
+}
+
+/* --------------------------------------------------------------------------
+   12b. Empty and error states
+
+   An empty state that appears instantly reads as a failed load. A short rise
+   makes it read as an answer. It is the same `m-rise` as everything else, so
+   it belongs to the same language rather than being a special case.
+   -------------------------------------------------------------------------- */
+.empty,
+.alert {
+  animation: m-rise var(--duration-slow) var(--ease-out) backwards;
+}
+
+/* --------------------------------------------------------------------------
+   13. Success feedback
+
+   A check that draws itself. `--m-draw-length` is set by the component to its
+   own path length; the fallback covers a short mark.
+   -------------------------------------------------------------------------- */
+.motion-draw {
+  stroke-dasharray: var(--m-draw-length, 24);
+  animation: m-draw var(--duration-reveal) var(--ease-out) backwards;
+}
+
+/* --------------------------------------------------------------------------
+   14. Reduced motion
+
+   The blanket rules in `tokens.css` and `ui.css` already stop all of this.
+   These two declarations exist for the one thing a blanket `animation: none`
+   gets wrong: an element mid-entrance that is pinned at `opacity: 0` by a
+   `both` fill and would otherwise never be shown.
+
+   `animation: none` removes the fill, so the element returns to its authored
+   resting state -- visible. That is correct and needs no rule. What does need
+   one is `will-change`, which must not be left armed for a user who will
+   never animate.
+   -------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  .lib-cover,
+  .lib-cover-image,
+  .btn,
+  .btn-icon,
+  .progress-fill {
+    will-change: auto;
+  }
+}
+
+/* The in-app switch collapses every duration to 0.01ms rather than removing
+   the animation (`ui.css`), so a state that waits on `transitionend` still
+   settles. The cost is that an entrance animation still *runs*, and a
+   `backwards` fill would hold its start frame for those 0.01ms -- invisible
+   for a frame, which is fine, but there is no reason to pay it.
+
+   Removing the animation outright here is safe precisely because every
+   entrance in this file uses `backwards`: with the animation gone the element
+   sits at its authored, visible resting state. That is the whole reason the
+   fill mode is `backwards` and not `both`.
+   -------------------------------------------------------------------------- */
+[data-motion='off'] .page:not(.k-landing),
+[data-motion='off'] .motion-stagger > *,
+[data-motion='off'] .empty,
+[data-motion='off'] .alert,
+[data-motion='off'] .lib-menu-list,
+[data-motion='off'] .drop-zone {
+  animation: none !important;
+}
+
+/* --------------------------------------------------------------------------
+   15. Card hover -- the gradient hairline and corner wash
+
+   Ported from Craft's feature-card hover, which is the most recognisable
+   interaction in that reference: a card does not merely change border colour,
+   it lights a hairline across its top edge and warms its top-inline corner.
+
+   WHY IT IS TWO PSEUDO-ELEMENTS AND NOT A BORDER
+   ----------------------------------------------
+   A gradient cannot be a border. The hairline is a 1px absolutely-positioned
+   strip with a `linear-gradient` that fades out at both ends, which is what
+   makes it read as light catching an edge rather than as a drawn line. The
+   wash is a second element with a `radial-gradient` anchored to the same
+   corner, so the two read as one light source.
+
+   WHY IT IS OPT-IN, AND WHY THE LIST IS SHORT
+   -------------------------------------------
+   Only surfaces that are actually *links* get this: `a.surface-card`,
+   `.card-link` and `a.dash-tile`. It matches the lift in section 7 for the
+   same reason -- a static panel that glows on hover is a panel that lies about
+   being clickable. `.lib-spot-card` is a plain `<div>` (the library spotlight
+   is read, not clicked), so it is deliberately absent even though it looks
+   like a card.
+
+   WHY `opacity` AND NOT A COLOUR TRANSITION
+   -----------------------------------------
+   The gradient's colours are fixed; only its opacity moves. Transitioning a
+   gradient means re-rasterising it every frame, which is a paint per frame on
+   a surface that may be a whole card. Opacity is compositor-only.
+
+   The pseudo-elements are `pointer-events: none`, so they cannot intercept a
+   click on the card's own link.
+   -------------------------------------------------------------------------- */
+a.surface-card,
+.card-link,
+a.dash-tile {
+  position: relative;
+}
+
+a.surface-card::before,
+.card-link::before,
+a.dash-tile::before {
+  content: '';
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 0;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--color-primary) 55%, transparent),
+    transparent
+  );
+  opacity: 0;
+  transition: opacity var(--duration-base) var(--ease-out);
+  pointer-events: none;
+}
+
+a.surface-card::after,
+.card-link::after,
+a.dash-tile::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(
+    120% 100% at 0% 0%,
+    color-mix(in srgb, var(--color-primary) 7%, transparent),
+    transparent 60%
+  );
+  opacity: 0;
+  transition: opacity var(--duration-base) var(--ease-out);
+  pointer-events: none;
+}
+
+a.surface-card:hover::before,
+.card-link:hover::before,
+a.dash-tile:hover::before,
+a.surface-card:focus-visible::before,
+.card-link:focus-visible::before,
+a.dash-tile:focus-visible::before {
+  opacity: 1;
+}
+
+a.surface-card:hover::after,
+.card-link:hover::after,
+a.dash-tile:hover::after,
+a.surface-card:focus-visible::after,
+.card-link:focus-visible::after,
+a.dash-tile:focus-visible::after {
+  opacity: 1;
+}
+
+/* RTL: the light source follows the reading origin, so the wash anchors to the
+   other corner rather than staying on the physical left. */
+[dir='rtl'] a.surface-card::after,
+[dir='rtl'] .card-link::after,
+[dir='rtl'] a.dash-tile::after {
+  background: radial-gradient(
+    120% 100% at 100% 0%,
+    color-mix(in srgb, var(--color-primary) 7%, transparent),
+    transparent 60%
+  );
+}
+
+/* The card's own content must sit above both layers, or the wash tints the
+   text.
+
+   `:where()` keeps this at zero specificity, which matters: `.dash-tile-edge`
+   is an absolutely-positioned 3px marker, and a plain `a.dash-tile > *` rule
+   outranks it and turns it back into a static, auto-height element -- the tone
+   stripe collapses and the tile loses its colour cue. `:where()` lets each
+   component's own `position` win while still lifting plain text children. */
+:where(a.surface-card, .card-link, a.dash-tile) > * {
+  position: relative;
+}
+
+/* Reduced motion and the in-app switch both stop the fade. The layers are
+   opacity-only, so removing the transition leaves them at their resting
+   opacity (0) -- no card is left glowing, and none is left invisible. */
+@media (prefers-reduced-motion: reduce) {
+  a.surface-card::before,
+  a.surface-card::after,
+  .card-link::before,
+  .card-link::after,
+  a.dash-tile::before,
+  a.dash-tile::after {
+    transition: none;
+  }
+}
+
+[data-motion='off'] a.surface-card::before,
+[data-motion='off'] a.surface-card::after,
+[data-motion='off'] .card-link::before,
+[data-motion='off'] .card-link::after,
+[data-motion='off'] a.dash-tile::before,
+[data-motion='off'] a.dash-tile::after {
+  transition: none;
+}
+
+/* ==========================================================================
+   12. CRAFT-DERIVED SURFACES
+
+   The 3D tilt, the cursor spotlight, the border beam, the tooltip and the
+   toast queue, ported from the Craft reference (MIT).
+
+   Every colour here is derived from a semantic token with `color-mix`, never a
+   literal. Craft's own versions hardcode violet (`rgba(139,92,246,…)`); this
+   product's primary is orange, and a violet glow on an orange product is the
+   exact "unrelated clone" failure the brief's §7 names. Mixing off
+   `--color-primary` means the glow follows the theme and the reader's own
+   accent, and the contrast audit can still see what it is made of.
+   ========================================================================== */
+
+:root {
+  /* The light a surface catches as the pointer crosses it. Very low alpha: a
+     spotlight you can see as a spotlight is a spotlight that is too strong. */
+  --tilt-spotlight: color-mix(in srgb, var(--color-primary) 14%, transparent);
+  /* The 1px ring that travels around a card. Slightly stronger, because 1px of
+     a 14% wash is invisible. */
+  --tilt-beam: color-mix(in srgb, var(--color-primary) 55%, transparent);
+  --tilt-beam-faint: color-mix(in srgb, var(--color-primary) 8%, transparent);
+}
+
+/* The tilt wrapper. `transform-style` is set inline by the component because
+   it is only correct when the tilt is active; the perspective lives there too.
+   Nothing here changes the resting box, so a card that never tilts (touch,
+   reduced motion) is laid out identically. */
+[data-tilt='on'] {
+  will-change: transform;
+}
+
+.tilt-inner {
+  position: relative;
+  border-radius: inherit;
+  /* The card's own border/background stay where they are; this only adds a
+     stacking context for the spotlight and the beam. */
+  isolation: isolate;
+}
+
+.tilt-spotlight {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 0;
+  /* Fades in with the pointer rather than appearing at full strength on the
+     first move, which reads as a flash. */
+  transition: opacity var(--duration-base) var(--ease-out);
+}
+
+.tilt-content {
+  position: relative;
+  z-index: 1;
+}
+
+/* A conic gradient rotating around the border, masked to the 1px edge.
+   The mask is the whole trick: paint the gradient across the box, then keep
+   only the ring between `border-box` and `padding-box`. */
+.tilt-beam {
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 0;
+  padding: 1px;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    var(--tilt-beam) 40deg,
+    transparent 90deg,
+    transparent 360deg
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  animation: m-beam-spin 6s linear infinite;
+}
+
+@keyframes m-beam-spin {
+  to {
+    rotate: 360deg;
+  }
+}
+
+/* A spotlight on a large surface, with no tilt. */
+.spotlight-layer {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* --------------------------------------------------------------------------
+   Tooltip
+
+   `position: fixed` is set by the component (it is measured against the
+   trigger), so this rule owns only the look. It must be legible on both
+   themes, which is why it uses the inverse surface rather than a translucent
+   wash: a tooltip over a photograph or a cover image has no guaranteed
+   backdrop.
+   -------------------------------------------------------------------------- */
+.tooltip {
+  z-index: 90;
+  max-width: 22rem;
+  padding: var(--spacing-1) var(--spacing-2);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-inverse);
+  color: var(--color-text-inverse);
+  font-size: var(--text-caption);
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: var(--shadow-overlay);
+}
+
+/* --------------------------------------------------------------------------
+   Toast viewport
+
+   The stack sits at the inline-end edge and above the mobile bar. The existing
+   `.toast` rule in `tokens.css` still owns the toast's own look; this owns the
+   container and the two new parts (the detail line and the close button).
+   -------------------------------------------------------------------------- */
+.toast-viewport {
+  position: fixed;
+  z-index: 80;
+  inset-block-end: calc(var(--spacing-5) + env(safe-area-inset-bottom, 0px));
+  inset-inline-end: var(--spacing-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-2);
+  width: min(24rem, calc(100vw - var(--spacing-4) * 2));
+  pointer-events: none;
+}
+
+/* Below `lg` the mobile bar is at the bottom, so the stack clears it. */
+@media (max-width: 63.99rem) {
+  .toast-viewport {
+    inset-block-end: calc(var(--mobile-nav-height) + var(--spacing-3) + env(safe-area-inset-bottom, 0px));
+    inset-inline-end: var(--spacing-3);
+    inset-inline-start: var(--spacing-3);
+    width: auto;
+  }
+}
+
+/* The toast itself: the `tokens.css` rule is `position: fixed` with its own
+   inset, which would fight the viewport. Inside the stack it is a normal flow
+   child, so those properties are neutralised here. */
+.toast-viewport .toast {
+  position: relative;
+  inset: auto;
+  margin: 0;
+  max-width: none;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--spacing-2);
+  pointer-events: auto;
+}
+
+.toast-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.toast-message {
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.toast-detail {
+  font-weight: 500;
+  font-size: var(--text-caption);
+  line-height: 1.5;
+  opacity: 0.85;
+  /* A filename in a toast is the one long string that can appear here. */
+  overflow-wrap: anywhere;
+}
+
+.toast-close {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-block-start: -2px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: currentColor;
+  opacity: 0.7;
+  cursor: pointer;
+  transition: opacity var(--duration-fast) var(--ease-out), background-color var(--duration-fast) var(--ease-out);
+}
+
+.toast-close:hover {
+  opacity: 1;
+  background: color-mix(in srgb, currentColor 16%, transparent);
+}
+
+.toast-close:focus-visible {
+  opacity: 1;
+  outline: 2px solid currentColor;
+  outline-offset: 1px;
+}
+
+/* The info tone is new (the old two were ok/error). It is a neutral surface
+   rather than a third saturated colour, because "here is a thing that
+   happened" is not a status. */
+.toast-info {
+  background: var(--color-surface-inverse);
+  color: var(--color-text-inverse);
+}
+
+/* --------------------------------------------------------------------------
+   Reduced motion
+
+   The blanket rules in `tokens.css` and `ui.css` already stop CSS animation and
+   collapse durations. The beam is the one thing here that is a perpetual loop,
+   so it is stopped explicitly rather than left to a 0.01ms duration (which
+   would make it spin at absurd speed rather than stop).
+   -------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  .tilt-beam {
+    animation: none;
+  }
+}
+
+[data-motion='off'] .tilt-beam {
+  animation: none;
+}
+
+/* ==========================================================================
+   16. MENU SURFACE — Craft's DropdownMenu
+
+   Ported from Craft's `components/ui/dropdown-menu.tsx` (MIT), which is
+   shadcn's Radix wrapper. The geometry below is the reference's, translated
+   from Tailwind's role names (`bg-card`, `border-white/10`, `rounded-xl`,
+   `p-1`, `focus:bg-white/5`) onto this project's semantic tokens. The
+   component in `components/ui/Menu.tsx` owns the behaviour; this owns the
+   look, exactly as `sidebar.css` does for the rail.
+
+   WHY NOT VIOLET
+   --------------
+   Craft's menu is violet-tinted because Craft's primary is violet. This
+   product's primary is orange, and `DESIGN_SYSTEM.md` §3 puts the brand
+   colour on the active item only. So the surface is the elevated neutral, the
+   hover wash is the neutral hover, and the one tinted thing is the
+   destructive row. A violet menu on an orange product is the "unrelated clone"
+   failure the brief names.
+   ========================================================================== */
+
+.menu-surface {
+  z-index: 95;
+  min-width: 12rem;
+  padding: var(--spacing-1);
+  overflow: hidden;
+  border: 1px solid var(--color-border-strong-elevated);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface-elevated);
+  color: var(--color-text-primary);
+  box-shadow: var(--shadow-overlay);
+  /* The surface is a menu, not a document: text selection inside it would
+     fight the pointer-down dismissal. */
+  user-select: none;
+}
+
+.menu-label {
+  padding: var(--spacing-1) var(--spacing-2);
+  font-size: var(--text-caption);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--color-text-muted);
+}
+
+.menu-separator {
+  height: 1px;
+  margin: var(--spacing-1) calc(var(--spacing-1) * -1);
+  background: var(--color-border);
+}
+
+.menu-item {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: var(--spacing-2);
+  padding: var(--spacing-1) var(--spacing-2);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  font-size: var(--text-label);
+  font-weight: 600;
+  line-height: 1.6;
+  text-align: start;
+  cursor: pointer;
+  /* Colour only. A menu row that lifts on hover is a menu that moves under
+     the pointer you are aiming with. */
+  transition: background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+
+/* Hover and keyboard focus are the same state on purpose: the arrow keys move
+   a highlight that has to look exactly like the one the pointer makes, or the
+   menu has two ideas about which row is current. */
+.menu-item:hover,
+.menu-item:focus-visible {
+  background: var(--color-surface-sunken);
+  outline: none;
+}
+
+.menu-item:focus-visible {
+  /* A menu row's focus is shown by the wash, but a keyboard user still needs
+     the ring to know the menu has focus rather than the page. Inset so it
+     cannot be clipped by the surface's own radius. */
+  box-shadow: inset 0 0 0 2px var(--color-focus-ring, var(--color-primary));
+}
+
+.menu-item svg {
+  flex: none;
+  color: var(--color-text-muted);
+}
+
+.menu-item:hover svg,
+.menu-item:focus-visible svg {
+  color: var(--color-text-secondary);
+}
+
+/* The only tinted row. `--color-error` is the interface's one red (see
+   `tokens.css`), so sign-out reads as the destructive action it is without
+   introducing a second danger hue. */
+.menu-item-destructive {
+  color: var(--color-error);
+}
+
+.menu-item-destructive svg {
+  color: currentColor;
+}
+
+.menu-shortcut {
+  margin-inline-start: auto;
+  font-size: var(--text-caption);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--color-text-muted);
+}
+
+/* The radio rows reserve the check column whether or not they are selected, so
+   the labels of a two-option group line up with each other rather than
+   stepping in and out as the selection moves. */
+.menu-item-radio {
+  padding-inline-start: var(--spacing-1);
+}
+
+.menu-radio-check {
+  display: grid;
+  width: 1.25rem;
+  flex: none;
+  place-items: center;
+  color: var(--color-text-brand);
+}
+
+/* ==========================================================================
+   17. CURSOR GLOW — Craft's MouseSpotlight
+
+   Ported from Craft's `Hero.tsx` → `MouseSpotlightInner` (MIT). The technique
+   is the reference's: one fixed layer, a 700px disc translated to a spring
+   position, `translate(-50%, -50%)` so the pointer is the centre of the light.
+
+   THE COLOUR
+   ----------
+   Craft hardcodes `rgba(139,92,246,0.10)` → `rgba(109,40,217,0.05)`. That is
+   its violet. This product's primary is orange, and §12 above already set the
+   rule for the ported Craft surfaces: derive from `--color-primary` with
+   `color-mix`, never a literal. The alphas are the reference's (10% at the
+   core, 5% at 40%, gone by 70%) because that falloff is what makes it read as
+   ambient light rather than a spotlight.
+
+   WHY IT CANNOT OVERFLOW
+   ----------------------
+   The layer is `position: fixed; inset: 0; overflow: hidden`. A fixed element
+   is out of flow and contributes nothing to the document's scroll extent, and
+   the disc is clipped by the layer rather than by the page. So a 700px disc
+   near a 390px edge produces no horizontal scrollbar -- there is nothing to
+   scroll.
+   ========================================================================== */
+
+:root {
+  /* The core of the light: the brand colour at the reference's 10%. */
+  --cursor-glow-core: color-mix(in srgb, var(--color-primary) 10%, transparent);
+  /* The mid falloff, at the reference's 5%. */
+  --cursor-glow-mid: color-mix(in srgb, var(--color-primary) 5%, transparent);
+}
+
+.cursor-glow-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  /* It is light, not a control: it must never eat a click, a drag, a text
+     selection or a hover. */
+  pointer-events: none;
+  /* Behind the content but above the page background. The rail and the pages
+     both paint their own surfaces, so this only shows where a surface is
+     translucent or absent -- which is what keeps it ambient. */
+  contain: strict;
+}
+
+.cursor-glow {
+  position: absolute;
+  width: 700px;
+  height: 700px;
+  border-radius: 50%;
+  pointer-events: none;
+  /* The reference's gradient stops, on this product's colour. */
+  background: radial-gradient(
+    circle,
+    var(--cursor-glow-core) 0%,
+    var(--cursor-glow-mid) 40%,
+    transparent 70%
+  );
+  /* `left`/`top` carry the spring position; this centres the disc on it. */
+  translate: -50% -50%;
+  will-change: left, top;
+}
+
+/* A light that moves is exactly what a reduced-motion reader asked not to
+   have. The component does not render at all in that case; this is the CSS
+   half of the same promise, for the frame before the effect runs. */
+@media (prefers-reduced-motion: reduce) {
+  .cursor-glow-layer {
+    display: none;
+  }
+}
+
+[data-motion='off'] .cursor-glow-layer {
+  display: none;
+}
+
+/* ==========================================================================
+   18. RAIL ACCOUNT CONTROL — the footer trigger and its identity block
+
+   The rail's bottom control. It replaces the `ViewControls` pill that used to
+   sit there, so it takes that slot's geometry: full rail width, one row, the
+   same 40px height the footer has always used, and the same hover wash as a
+   navigation item so it reads as part of the rail rather than as a widget
+   bolted to the bottom of it.
+   ========================================================================== */
+
+.rail-account-trigger {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: var(--spacing-2);
+  padding: var(--spacing-1) var(--spacing-2);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-family: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+
+.rail-account-trigger:hover,
+.rail-account-trigger[aria-expanded='true'] {
+  background: var(--color-surface-sunken);
+  color: var(--color-text-primary);
+}
+
+.rail-account-trigger:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+/* The avatar is a disc with the initials, which is the one thing in the rail
+   that is not a stroke icon -- and it is the thing that identifies the person
+   at a glance. */
+.rail-account-avatar {
+  display: grid;
+  width: 1.75rem;
+  height: 1.75rem;
+  flex: none;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--color-primary-subtle);
+  color: var(--color-text-brand);
+  font-size: var(--text-caption);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.rail-account-text {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  line-height: 1.35;
+}
+
+.rail-account-name {
+  font-size: var(--text-label);
+  font-weight: 700;
+  color: var(--color-text-primary);
+}
+
+/* The name under "Account" is the signed-in person. It truncates rather than
+   widening the rail -- `min-w-0` on the parent is what lets it. */
+.rail-account-sub {
+  overflow: hidden;
+  font-size: var(--text-caption);
+  font-weight: 500;
+  color: var(--color-text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rail-account-chevron {
+  display: grid;
+  flex: none;
+  place-items: center;
+  color: var(--color-text-muted);
+}
+
+/* The menu is wider than the rail: the rail is 15rem and the identity block
+   needs room for an address. `min-width` overrides the primitive's 12rem. */
+.rail-account-menu {
+  min-width: 16rem;
+}
+
+.rail-account-head {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
+  padding: var(--spacing-2);
+}
+
+.rail-account-head-avatar {
+  display: grid;
+  width: 2rem;
+  height: 2rem;
+  flex: none;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--color-primary-subtle);
+  color: var(--color-text-brand);
+  font-size: var(--text-caption);
+  font-weight: 700;
+}
+
+.rail-account-head-name {
+  display: block;
+  overflow: hidden;
+  font-size: var(--text-label);
+  font-weight: 700;
+  color: var(--color-text-primary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rail-account-head-mail {
+  display: block;
+  overflow: hidden;
+  font-size: var(--text-caption);
+  color: var(--color-text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The rail's destinations.
+
+   The active state is set inline by the component (it needs `isActive` from
+   `NavLink`), so this owns only what the inline style cannot: the hover wash,
+   the press, and the icon's colour shift. Craft's `SidebarItem` does the same
+   two things — `whileHover={{ x: 2 }}` and `whileTap={{ scale: 0.97 }}` — and
+   both are reproduced here in CSS so the stagger's `animation` and this
+   `transition` do not fight over the same element.
+
+   `x: 2` is a 2px nudge toward the reading end, which is why it is a
+   `translate` on the inline axis rather than a physical `translateX`: in
+   Persian the nudge has to go the other way. */
+.rail-link {
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out),
+    translate var(--duration-fast) var(--ease-out);
+}
+
+.rail-link:hover {
+  background: var(--color-surface-sunken);
+  color: var(--color-text-primary);
+}
+
+.rail-link:hover svg {
+  color: var(--color-text-primary);
+}
+
+.rail-link:active {
+  scale: 0.98;
+}
+
+/* A rail item that is already current keeps its brand wash on hover rather
+   than flipping to the neutral one -- otherwise hovering the page you are on
+   makes it look like you left it. */
+.rail-link[aria-current='page']:hover {
+  background: var(--color-primary-subtle-hover);
+  color: var(--color-text-brand);
+}
+
+.rail-link[aria-current='page']:hover svg {
+  color: var(--color-text-brand);
+}
+
+.rail-link:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: -2px;
+}
+
+/* The nudge, on the inline axis so it follows the document direction. */
+@media (prefers-reduced-motion: no-preference) {
+  .rail-link:hover {
+    translate: 2px 0;
+  }
+
+  [dir='rtl'] .rail-link:hover {
+    translate: -2px 0;
+  }
+}
+
+/* ==========================================================================
+   BADGES — Craft's three badge behaviours, kept distinct
+
+   WHERE THESE COME FROM
+   ---------------------
+   Craft does not have one animated badge component; it has three separate
+   badge behaviours, and collapsing them into one would be the "animate every
+   badge identically" failure the brief names. They are:
+
+     1. ENTRANCE — `Hero.tsx` puts its tech badges in a `staggerContainer` and
+        gives each one `variants={fadeUp}`. A badge group arrives in reading
+        order, like any other staggered list. (`FinalCTA.tsx` does the same for
+        its single badge with `heroItem`.)
+
+     2. HOVER / PRESS — `ComponentLab.tsx` `BadgesDemo` wraps every badge in
+        `whileHover={{ scale: 1.06, y: -1 }} whileTap={{ scale: 0.96 }}`, and
+        `Hero.tsx` gives its badges `whileHover={{ scale: 1.05, y: -2 }}`. This
+        is *interaction* feedback, so it belongs only to badges that are
+        actually inside a control. A static metadata label that lifts under the
+        pointer is a label lying about being clickable.
+
+     3. LIVE INDICATOR — Craft's `m-live` keyframe (already in §2 of this file)
+        is the pulsing dot for a running state. Bound to a real status, never
+        decoration.
+
+   WHAT IS DELIBERATELY NOT HERE
+   -----------------------------
+   No animation on a plain `.badge` at rest. A badge is a label; a label that
+   moves on its own is noise, and this product already carries status meaning
+   in text so colour and motion are never the only carriers.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. Entrance
+
+   Craft's `fadeUp` is `opacity: 0 → 1, y: 20 → 0`. `m-rise` is the same idea
+   at this product's 14px travel, so a badge group and a card list arrive with
+   one gesture rather than two.
+
+   `backwards` fill, for the reason given above the page rule: a badge that
+   cannot animate must still be a badge you can read.
+   -------------------------------------------------------------------------- */
+/* A marker class, not a layout class.
+
+   It deliberately sets no `display` and no `gap`: the containers that opt in
+   (`.book-header-badges`, `.settings-system-badges`) already own their own
+   flex layout, and a second owner of `gap` here would silently re-space them
+   depending on stylesheet order. This class means one thing — "animate my
+   badge children in reading order" — and nothing else. */
+.badge-group > .badge {
+  animation: m-rise var(--duration-slow) var(--ease-out) backwards;
+}
+
+.badge-group > .badge:nth-child(1) { animation-delay: calc(var(--motion-stagger) * 0); }
+.badge-group > .badge:nth-child(2) { animation-delay: calc(var(--motion-stagger) * 1); }
+.badge-group > .badge:nth-child(3) { animation-delay: calc(var(--motion-stagger) * 2); }
+.badge-group > .badge:nth-child(4) { animation-delay: calc(var(--motion-stagger) * 3); }
+.badge-group > .badge:nth-child(n + 5) {
+  animation-delay: calc(var(--motion-stagger) * 4);
+}
+
+/* A status badge that changes state gets a short pop, because the change is
+   the point: queued → running → completed is information arriving, and a
+   silent swap is easy to miss in a 40-row monitor. The caller re-keys the span
+   on the status string, so this runs on the transition and on nothing else. */
+@keyframes m-badge-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.badge[data-status-change] {
+  animation: m-badge-pop var(--duration-base) var(--motion-spring) backwards;
+}
+
+/* --------------------------------------------------------------------------
+   2. Hover / press — interactive badges only
+
+   Scoped to a badge inside a link or a button, or one that opts in with
+   `data-interactive`. Craft's numbers, reduced to this product's scale: a
+   1.06 scale is a 6% jump on a 24px-tall pill, which reads as a wobble, so the
+   lift is 1px and the scale is the shared `--motion-hover-scale`.
+
+   `translate` and `scale` are separate properties rather than one `transform`,
+   so a badge that also carries a layout transform cannot lose one of them.
+   -------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: no-preference) {
+  a .badge,
+  button .badge,
+  .badge[data-interactive] {
+    transition:
+      translate var(--duration-fast) var(--ease-out),
+      scale var(--duration-fast) var(--ease-out);
+  }
+
+  a:hover .badge,
+  button:hover .badge,
+  .badge[data-interactive]:hover {
+    translate: 0 var(--motion-hover-lift);
+    scale: var(--motion-hover-scale);
+  }
+
+  a:active .badge,
+  button:active .badge,
+  .badge[data-interactive]:active {
+    translate: 0 0;
+    scale: var(--motion-press);
+    transition-duration: var(--duration-instant);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   3. The live indicator
+
+   A running job's badge carries a dot that pulses on `m-live`. It is the only
+   badge animation in the product that runs on a loop, and it is bound to a
+   status the backend actually reports: `badgeClass` adds `badge-live` for
+   `running` and for nothing else. A paused job does not pulse, because a pause
+   is at rest and the pulse would say otherwise.
+   -------------------------------------------------------------------------- */
+.badge-live .state-dot {
+  animation: m-live 1.8s var(--ease-in-out) infinite;
+}
+
+/* --------------------------------------------------------------------------
+   4. Reduced motion and the in-app switch
+
+   `prefers-reduced-motion` is already blanket-killed in `tokens.css`, and the
+   hover block above is inside a `no-preference` query. What is left is the
+   in-app "animations off" switch, which collapses durations rather than
+   removing animations — so the loop has to be stopped explicitly, because a
+   0.01ms infinite animation is a strobe.
+   -------------------------------------------------------------------------- */
+[data-motion='off'] .badge-group > .badge,
+[data-motion='off'] .badge[data-status-change] {
+  animation: none !important;
+}
+
+[data-motion='off'] .badge-live .state-dot {
+  animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .badge-live .state-dot {
+    animation: none !important;
+  }
+}

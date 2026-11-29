@@ -1125,6 +1125,32 @@ export const api = {
 
   glossary: (bookId: number, from: string, to: string) =>
     request<Glossary>(`/api/library/${bookId}/glossary?from=${from}&to=${to}`),
+  /**
+   * Replace a book's glossary for one language pair.
+   *
+   * `PUT /api/library/{id}/glossary` is a **full replace**, not a patch, and it
+   * is guarded by optimistic concurrency: the server compares the `version` in
+   * the body against the stored row and refuses the write when they differ
+   * (`save_glossary` in `app/glossary/service.py`). So the caller must send the
+   * version it read, and must reload on a conflict rather than retrying blind --
+   * a blind retry would overwrite whatever the other writer just saved.
+   *
+   * Both language fields are required by the server; it normalises them itself.
+   */
+  setGlossary: (
+    bookId: number,
+    body: {
+      source_language: string
+      target_language: string
+      version: number
+      terms: GlossaryTerm[]
+    },
+  ) =>
+    request<Glossary>(`/api/library/${bookId}/glossary`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    }),
   proposal: (bookId: number, from: string, to: string, origin: 'preflight' | 'postrun' = 'preflight') =>
     request<GlossaryProposal>(
       `/api/library/${bookId}/glossary/proposal?from=${from}&to=${to}&origin=${origin}`,

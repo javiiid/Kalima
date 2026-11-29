@@ -44,7 +44,7 @@
   font-size: 1rem;
   font-weight: 450;
   line-height: 1.6;
-  accent-color: var(--k-emerald);
+  accent-color: var(--k-brand);
   color-scheme: dark;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
@@ -310,7 +310,7 @@
 
 .k-auth-label-aside a:hover,
 .k-auth-label-aside button:hover {
-  color: var(--k-emerald);
+  color: var(--k-brand);
 }
 
 /* The field itself. One control, one border, one focus ring -- the ring is a
@@ -343,9 +343,9 @@
 
 .k-auth-input:focus-visible {
   outline: none;
-  border-color: var(--k-emerald-line);
+  border-color: var(--k-brand-line);
   background: var(--k-surface-2);
-  box-shadow: 0 0 0 3px var(--k-emerald-soft);
+  box-shadow: 0 0 0 3px var(--k-brand-soft);
 }
 
 .k-auth-input:disabled {
@@ -451,7 +451,7 @@
 .k-auth-strength[data-level='2'] .k-auth-strength-bar:nth-child(-n + 2),
 .k-auth-strength[data-level='3'] .k-auth-strength-bar:nth-child(-n + 3),
 .k-auth-strength[data-level='4'] .k-auth-strength-bar:nth-child(-n + 4) {
-  background: var(--k-emerald);
+  background: var(--k-brand);
 }
 
 .k-auth-strength[data-level='1'] .k-auth-strength-bar:nth-child(-n + 1) {
@@ -508,10 +508,10 @@
   align-items: flex-start;
   gap: 0.5rem;
   padding: 0.7rem 0.85rem;
-  border: 1px solid var(--k-emerald-line);
+  border: 1px solid var(--k-brand-line);
   border-radius: 9px;
-  background: var(--k-emerald-soft);
-  color: var(--k-emerald-bright);
+  background: var(--k-brand-soft);
+  color: var(--k-brand-bright);
   font-size: 0.8125rem;
   line-height: 1.55;
 }
@@ -537,7 +537,13 @@
    label for a spinner in place rather than collapsing to a shorter word.
    -------------------------------------------------------------------------- */
 
-.k-auth-submit {
+/* The selector is `.k-auth .k-auth-submit` rather than `.k-auth-submit` for a
+   specificity reason, not a structural one. `.k-auth button { color: inherit }`
+   above is (0,1,1) and would otherwise win over a bare class (0,1,0), so the
+   label inherited the page's ivory instead of the ink this fill requires. That
+   went unnoticed while the fill was emerald — ivory on emerald passed, so the
+   wrong colour was also a passing one. On orange it is 2.63:1 and fails. */
+.k-auth .k-auth-submit {
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -548,9 +554,12 @@
   margin-top: 0.35rem;
   padding-inline: 1.25rem;
   border: 1px solid transparent;
-  border-radius: 9px;
-  background: var(--k-emerald);
-  color: var(--k-emerald-ink);
+  /* Capsule, matching `.btn` in the app. The auth surface has its own palette
+     (`--k-*`) but it is the same product, so a primary action should not be a
+     different shape depending on which side of the sign-in line you are on. */
+  border-radius: var(--radius-badge);
+  background: var(--k-brand);
+  color: var(--k-brand-ink);
   font-size: 0.9375rem;
   font-weight: 650;
   line-height: 1.2;
@@ -558,22 +567,25 @@
   cursor: pointer;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.26),
-    0 10px 26px -14px rgba(0, 199, 129, 0.6);
+    0 10px 26px -14px rgba(255, 96, 40, 0.6);
   transition:
     background-color 180ms var(--k-ease),
     transform 140ms var(--k-ease),
     box-shadow 180ms var(--k-ease);
 }
 
-.k-auth-submit:hover:not(:disabled) {
-  background: var(--k-emerald-bright);
+/* The ink is restated on hover and active rather than left to inherit: the fill
+   changes on both, and the pair has to hold at every one of the three states. */
+.k-auth .k-auth-submit:hover:not(:disabled) {
+  background: var(--k-brand-bright);
+  color: var(--k-brand-ink);
 }
 
 .k-auth-submit:active:not(:disabled) {
   transform: translateY(1px);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.18),
-    0 6px 16px -12px rgba(0, 199, 129, 0.5);
+    0 6px 16px -12px rgba(255, 96, 40, 0.5);
 }
 
 .k-auth-submit:focus-visible {
@@ -594,8 +606,8 @@
   width: 15px;
   height: 15px;
   flex: none;
-  border: 2px solid rgba(3, 33, 23, 0.28);
-  border-top-color: var(--k-emerald-ink);
+  border: 2px solid rgba(10, 10, 10, 0.28);
+  border-top-color: var(--k-brand-ink);
   border-radius: 50%;
   animation: k-auth-spin 640ms linear infinite;
 }
@@ -648,7 +660,8 @@
   min-height: 46px;
   padding-inline: 0.9rem;
   border: 1px solid var(--k-line-strong);
-  border-radius: 9px;
+  /* Secondary actions follow the same capsule language as the primary one. */
+  border-radius: var(--radius-badge);
   background: transparent;
   color: var(--k-text);
   font-size: 0.875rem;
@@ -712,7 +725,7 @@
 
 .k-auth-alt button:hover,
 .k-auth-alt a:hover {
-  color: var(--k-emerald);
+  color: var(--k-brand);
 }
 
 .k-auth-terms {
@@ -993,14 +1006,14 @@
 }
 
 /* The warm pool behind the card's top edge. This is the landing hero's glow
-   (`rgba(0, 199, 129, 0.13)`) at a lower intensity, because here it is behind
+   (`rgba(255, 96, 40, 0.13)`) at a lower intensity, because here it is behind
    a form rather than behind a headline. */
 .k-auth-ambient-pool-a {
   top: -4rem;
   inset-inline-start: -2rem;
   width: 34rem;
   height: 26rem;
-  background: radial-gradient(closest-side, rgba(0, 199, 129, 0.16), transparent 72%);
+  background: radial-gradient(closest-side, rgba(255, 96, 40, 0.16), transparent 72%);
   animation: k-auth-drift-a 26s var(--k-card-ease) infinite alternate;
 }
 
@@ -1011,7 +1024,7 @@
   inset-inline-end: -3rem;
   width: 30rem;
   height: 24rem;
-  background: radial-gradient(closest-side, rgba(67, 232, 171, 0.1), transparent 72%);
+  background: radial-gradient(closest-side, rgba(255, 122, 71, 0.1), transparent 72%);
   animation: k-auth-drift-b 32s var(--k-card-ease) infinite alternate;
 }
 
@@ -1044,7 +1057,7 @@
   /* The surface is a lifted ink, one step above the page, so the card reads as
      an object on the room rather than a hole in it. */
   background:
-    radial-gradient(120% 90% at 50% -10%, rgba(0, 199, 129, 0.05), transparent 60%),
+    radial-gradient(120% 90% at 50% -10%, rgba(255, 96, 40, 0.05), transparent 60%),
     linear-gradient(180deg, var(--k-surface-2), var(--k-surface));
   box-shadow:
     0 1px 0 rgba(255, 255, 255, 0.045) inset,
@@ -1082,7 +1095,7 @@
   border-radius: inherit;
   background: radial-gradient(
     60% 50% at 50% 0%,
-    rgba(0, 199, 129, 0.22),
+    rgba(255, 96, 40, 0.22),
     transparent 70%
   );
   opacity: 0;
@@ -1130,8 +1143,8 @@
   background: linear-gradient(
     90deg,
     transparent,
-    var(--k-emerald) 45%,
-    var(--k-emerald-bright) 55%,
+    var(--k-brand) 45%,
+    var(--k-brand-bright) 55%,
     transparent
   );
   filter: blur(0.5px);
@@ -1163,8 +1176,8 @@
   background: linear-gradient(
     180deg,
     transparent,
-    var(--k-emerald) 45%,
-    var(--k-emerald-bright) 55%,
+    var(--k-brand) 45%,
+    var(--k-brand-bright) 55%,
     transparent
   );
 }
@@ -1441,7 +1454,7 @@
 
 .k-auth-session-current {
   font-size: 0.75rem;
-  color: var(--k-emerald);
+  color: var(--k-brand);
 }
 
 .k-auth-btn-compact {

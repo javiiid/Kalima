@@ -57,7 +57,7 @@ await build({
 })
 
 const pagesUrl = new URL(`file://${join(outDir, 'pages.js').replace(/\\/g, '/')}`).href
-const { ReaderPage, AccountPage, DashboardPage, WorkspacePage, LibraryPage, AppShell } =
+const { ReaderPage, AccountPage, DashboardPage, WorkspacePage, LibraryPage, NotFoundPage, AppShell } =
   await import(pagesUrl)
 
 /* ------------------------------------------------------------------ */
@@ -169,6 +169,7 @@ const ROUTES = {
   dashboard: ['/', '/', DashboardPage],
   workspace: ['/workspace', '/workspace', WorkspacePage],
   library: ['/library', '/library', LibraryPage],
+  notFound: ['*', '/missing', NotFoundPage],
 }
 
 const rendered = {}
@@ -266,27 +267,36 @@ function specificity(selector) {
   return ids * 10000 + (classes + pseudo) * 100 + elements
 }
 
-function matches(selector, element) {
+function matches(selector, element, ancestors = []) {
+  // A selector is a chain: the rightmost compound matches the element and each
+  // one to its left must match an ancestor in order. The previous version
+  // checked every part against the same element, so a scoped override such as
+  // `.dash-hero .btn-secondary` never matched and the audit measured the base
+  // black label against the black hero, a pairing the browser never renders.
   const cleaned = selector
     .replace(/::[a-z-]+/gi, '')
     .replace(/\[[^\]]*\]/g, '')
     .replace(/:[a-z-]+(\([^)]*\))?/gi, '')
     .trim()
   if (!cleaned) return false
-  for (const part of cleaned.split(/\s+|>/).filter(Boolean)) {
-    if (part === '*') continue
-    const wanted = part.replace(/^\./, '').toLowerCase()
-    if (part.startsWith('.')) {
-      if (!element.classes.includes(wanted)) return false
-    } else if (part === wanted) {
-      // exact tag
-    } else if (['html', 'body'].includes(wanted)) {
-      if (element.tag !== wanted) return false
-    } else {
-      return false
-    }
+  const parts = cleaned.split(/\s+|\s*[>+~]\s*/).filter(Boolean)
+  if (parts.length === 0) return false
+  if (!matchesSimple(parts[parts.length - 1], element)) return false
+  let cursor = ancestors.length - 1
+  for (let i = parts.length - 2; i >= 0; i--) {
+    while (cursor >= 0 && !matchesSimple(parts[i], ancestors[cursor])) cursor--
+    if (cursor < 0) return false
+    cursor--
   }
   return true
+}
+
+function matchesSimple(part, element) {
+  if (part === '*' || part === '') return true
+  const tag = /^([a-z][\w-]*)/i.exec(part)
+  if (tag && element.tag !== tag[1].toLowerCase()) return false
+  const classes = [...part.matchAll(/\.([\w-]+)/g)].map((match) => match[1].toLowerCase())
+  return classes.every((name) => element.classes.includes(name))
 }
 
 function resolveVar(value, seen = new Set()) {
@@ -323,18 +333,17 @@ function splitTopLevel(text) {
 
 /** Resolve a property for one element, letting ancestors cascade. */
 function computedAt(element, ancestors, property) {
-  const chain = [...ancestors, element]
+  // Static measurement, so interactive states are not candidates: a hover
+  // colour is not the colour the reader sees at rest. `:disabled` inside
+  // `:not()` is deliberately left alone.
   let best = null
   for (const rule of RULES) {
+    if (/:{1,2}(hover|active|focus|focus-visible|focus-within|visited)\b/i.test(rule.selector)) continue
     const value = rule.declarations[property]
     if (!value) continue
-    for (let i = chain.length - 1; i >= 0; i--) {
-      if (matches(rule.selector, chain[i])) {
-        const score = specificity(rule.selector) + i
-        if (!best || score >= best.score) best = { score, value }
-        break
-      }
-    }
+    if (!matches(rule.selector, element, ancestors)) continue
+    const score = specificity(rule.selector)
+    if (!best || score >= best.score) best = { score, value }
   }
   return best ? resolveVar(best.value) : null
 }

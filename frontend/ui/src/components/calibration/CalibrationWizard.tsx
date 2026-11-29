@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
+import { motion } from 'motion/react'
 import { api } from '@/lib/api'
 import { fa } from '@/lib/format'
 import { calibrationApi, replaceSample } from '@/lib/calibration'
+import { layoutSpring } from '@/lib/motion.ts'
 import type { Calibration, CalibrationOperation, CalibrationPatch } from '@/lib/calibration'
 import { WIZARD_STEPS, canEnterStep, nextIncompleteStep, roleLabelFor, wizardStepLabel, type WizardStep } from '@/lib/calibrationSteps'
 import { useLanguage } from '@/i18n/useLanguage.ts'
@@ -165,10 +167,27 @@ export function CalibrationWizard({ id }: { id: string }) {
                 aria-pressed={active}
                 onClick={() => goTo(index)}
               >
+                {/*
+                  The active step is marked by one element that travels between
+                  buttons (Craft's `layoutId` pattern, as used in `Tabs` and
+                  `SegmentedControl`), not by a per-button fill. The wizard
+                  already carries a fill, a border and an outline for the active
+                  step; a sliding wash underneath them would be a fourth signal
+                  for one state. So the marker here is the *travel* itself,
+                  which is the part the static states cannot express.
+                */}
+                {active ? (
+                  <motion.span
+                    layoutId="wizard-step-marker"
+                    className="wizard-step-marker"
+                    aria-hidden="true"
+                    transition={layoutSpring}
+                  />
+                ) : null}
                 <span className="wizard-step-num" aria-hidden="true">
                   {fa(index + 1)}
                 </span>
-                {wizardStepLabel(item.id)}
+                <span className="wizard-step-label">{wizardStepLabel(item.id)}</span>
               </button>
             </li>
           )

@@ -19,7 +19,9 @@
  */
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { motion } from 'motion/react'
 import type { StringKey } from '@/i18n/fa.ts'
+import { scrollToSection } from '@/lib/landingScroll.ts'
 import { KalimaMark } from '../AppShell'
 import { ArrowRightIcon, CloseIcon, MenuIcon } from './LandingIcons'
 import { LandingLanguageSwitch } from './LandingLanguageSwitch'
@@ -42,6 +44,18 @@ interface Props {
 export function LandingNav({ t, loggedIn, primaryHref, primaryLabel, sections }: Props) {
   const [scrolled, setScrolled] = useState(false)
   const [open, setOpen] = useState(false)
+  const [active, setActive] = useState('')
+
+  /**
+   * One handler for the desktop links and the mobile sheet.
+   *
+   * `preventDefault` only when the section was actually found: if the id names
+   * nothing (a section that failed to render), the click falls through to the
+   * browser's own anchor behaviour rather than doing nothing at all.
+   */
+  const onSectionClick = (event: React.MouseEvent<HTMLAnchorElement>, id: string) => {
+    if (scrollToSection(id)) event.preventDefault()
+  }
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 12)
@@ -49,6 +63,39 @@ export function LandingNav({ t, loggedIn, primaryHref, primaryLabel, sections }:
     window.addEventListener('scroll', onScroll, { passive: true })
     return () => window.removeEventListener('scroll', onScroll)
   }, [])
+
+  /*
+    Scroll spy, ported from Craft's `layout/Nav.tsx`.
+
+    Craft observes every `section[id]` with a `-40% 0px -55% 0px` rootMargin,
+    which shrinks the viewport to a thin band just above centre. A section is
+    "active" only while it crosses that band, so the marker changes once per
+    section rather than flickering between two during a long scroll.
+
+    The observer is built once and re-armed only when the section list changes.
+    Sections that are not on the page are skipped rather than throwing, because
+    the landing renders conditionally and a missing id is not an error.
+  */
+  useEffect(() => {
+    if (typeof IntersectionObserver === 'undefined') return
+    const ids = sections.map((section) => section.id)
+    const nodes = ids
+      .map((id) => document.getElementById(id))
+      .filter((node): node is HTMLElement => node !== null)
+    if (nodes.length === 0) return
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) setActive(entry.target.id)
+        })
+      },
+      { rootMargin: '-40% 0px -55% 0px' },
+    )
+
+    nodes.forEach((node) => observer.observe(node))
+    return () => observer.disconnect()
+  }, [sections])
 
   // Escape closes the sheet, and the body is locked while it is open so the
   // page behind does not scroll under the menu on a phone.
@@ -77,11 +124,37 @@ export function LandingNav({ t, loggedIn, primaryHref, primaryLabel, sections }:
           </Link>
 
           <nav className="k-nav-links" aria-label={t('landing.nav.brand')}>
-            {sections.map((section) => (
-              <a key={section.id} href={`#${section.id}`} className="k-nav-link">
-                {t(section.label)}
-              </a>
-            ))}
+            {sections.map((section) => {
+              const isActive = active === section.id
+              return (
+                <a
+                  key={section.id}
+                  href={`#${section.id}`}
+                  className="k-nav-link"
+                  onClick={(event) => onSectionClick(event, section.id)}
+                  aria-current={isActive ? 'location' : undefined}
+                >
+                  {/*
+                    The indicator is a single element that moves between links
+                    rather than one per link fading in and out. Craft does this
+                    with `layoutId` in `Nav.tsx`; the library measures the old
+                    and new boxes and springs between them, so the marker reads
+                    as one object sliding down the bar instead of four separate
+                    highlights. `layoutId` is what makes two mounts the same
+                    object -- without it each link animates on its own.
+                  */}
+                  {isActive ? (
+                    <motion.span
+                      layoutId="k-nav-indicator"
+                      className="k-nav-indicator"
+                      aria-hidden="true"
+                      transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                    />
+                  ) : null}
+                  <span className="k-nav-link-label">{t(section.label)}</span>
+                </a>
+              )
+            })}
           </nav>
 
           <div className="k-nav-actions">
@@ -124,7 +197,19 @@ export function LandingNav({ t, loggedIn, primaryHref, primaryLabel, sections }:
                 key={section.id}
                 href={`#${section.id}`}
                 className="k-mobile-link"
-                onClick={() => setOpen(false)}
+                onClick={(event) => {
+                  onSectionClick(event, section.id)
+                  setOpen(false)
+                }}
+                /*
+                  Craft's mobile menu (`Nav.tsx`) gives each row a 50ms
+                  increasing delay, so the sheet reads as a list arriving
+                  rather than a block appearing. It is a CSS animation rather
+                  than a motion component because the sheet itself already
+                  animates in and nesting two entrance systems on one mount is
+                  how a menu ends up arriving twice.
+                */
+                style={{ animationDelay: `${index * 50}ms` }}
               >
                 <span className="k-mobile-index" aria-hidden="true">
                   {String(index + 1).padStart(2, '0')}

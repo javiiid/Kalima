@@ -4,6 +4,8 @@ import { CONVERSION_ACCEPT, CONVERSION_FORMATS, conversionFormatDescription, con
 import { fa, faBytes } from '@/lib/format'
 import { localeTag } from '@/lib/locale.ts'
 import { useLanguage } from '@/i18n/useLanguage.ts'
+import { EmptyState } from '@/components/ui/EmptyState.tsx'
+import { PageHeader } from '@/components/ui/PageHeader.tsx'
 import './conversion.css'
 
 export function ConversionPage() {
@@ -18,14 +20,12 @@ export function ConversionPage() {
 
   return (
     <main className="conversion-page page" dir={dir}>
-      <header className="mb-6 flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <p className="conversion-eyebrow">{t('convert.eyebrow')}</p>
-          <h1 className="text-[length:var(--text-h1)] font-extrabold">{t('convert.title')}</h1>
-          <p className="conversion-muted mt-2">{t('convert.subtitle')}</p>
-        </div>
-        <span className="badge badge-info">{t('convert.noAi')}</span>
-      </header>
+      <PageHeader
+        eyebrow={t('convert.eyebrow')}
+        title={t('convert.title')}
+        subtitle={t('convert.subtitle')}
+        actions={<span className="badge">{t('convert.noAi')}</span>}
+      />
 
       <div className="conversion-switch mb-6" aria-label={t('convert.viewLabel')}>
         <button type="button" aria-pressed={view === 'new'} onClick={() => setView('new')}>{t('convert.tabNew')}</button>
@@ -47,10 +47,16 @@ export function ConversionPage() {
                 onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false) }}
                 onDrop={(event) => { event.preventDefault(); setDragging(false); selectFiles(Array.from(event.dataTransfer.files)) }}
               >
-                <span className="conversion-file-icon" aria-hidden="true">⇄</span>
-                <strong className="block mt-3">{t('convert.drop')}</strong>
+                <span className="conversion-file-icon" aria-hidden="true">
+                  <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                    <path d="M14 2v6h6" />
+                    <path d="M8 13h5M8 17h8" />
+                  </svg>
+                </span>
+                <strong className="conversion-drop-title mt-3">{t('convert.drop')}</strong>
                 <p className="conversion-muted mt-1">{t('convert.dropHint')}</p>
-                <button type="button" className="btn btn-secondary mt-4" disabled={pending} onClick={() => input.current?.click()}>
+                <button type="button" className="btn btn-primary mt-4" disabled={pending} onClick={() => input.current?.click()}>
                   {file ? t('convert.chooseAnother') : t('convert.chooseOne')}
                 </button>
                 <input ref={input} type="file" className="sr-only" tabIndex={-1} aria-label={t('convert.fileAria')} accept={CONVERSION_ACCEPT} disabled={pending}
@@ -120,7 +126,14 @@ export function ConversionPage() {
         </div>
         {view === 'history' && <p className="conversion-muted mb-4">{t('convert.historyNote')}</p>}
         {!visibleEntries.length ? (
-          <div className="surface-card p-8 text-center"><span className="conversion-file-icon" aria-hidden="true">↓</span><p className="font-semibold mt-3">{view === 'history' ? t('convert.emptyHistory') : t('convert.emptyNew')}</p><p className="conversion-muted mt-2">{t('convert.emptyHint')}</p></div>
+          <div className="surface-card conversion-empty">
+            <EmptyState
+              icon={view === 'history' ? 'inbox' : 'spark'}
+              title={view === 'history' ? t('convert.emptyHistory') : t('convert.emptyNew')}
+              body={t('convert.emptyHint')}
+              compact
+            />
+          </div>
         ) : (
           <div className="grid gap-4">
             {visibleEntries.map((entry) => {

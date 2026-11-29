@@ -6,6 +6,7 @@ import type { StringKey } from '@/i18n/fa.ts'
 import { NAV } from './nav'
 import { NavIcon } from './NavIcon'
 import { MobileNav } from './MobileNav'
+import { CursorGlow } from './motion/CursorGlow'
 
 /**
  * The KALIMA mark.
@@ -298,6 +299,12 @@ export function AppShell({ children }: { children: ReactNode }) {
        Growth is now content-driven, so the page is exactly as tall as what it
        holds. */
     <div style={{ background: 'var(--color-background)' }}>
+      {/* The cursor-following light. It sits inside the shell, so it lights the
+          product surfaces (dashboard, library, monitor, reader) and never the
+          standalone landing or auth pages, which have their own fixed ink
+          world. `position: fixed` and `pointer-events: none`, so it cannot
+          scroll the page or intercept a click. */}
+      <CursorGlow />
       {/* Focus is moved by hand instead of following the `#content` hash, so
           the URL does not pick up a fragment on every skip. */}
       <a

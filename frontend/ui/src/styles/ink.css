@@ -27,49 +27,67 @@
 
 :where(.k-landing, .k-auth) {
   /* --- ink ---------------------------------------------------------- */
-  --k-ink: #060807;
-  --k-ink-2: #090c0a;
-  --k-surface: #0f1412;
-  --k-surface-2: #141a17;
-  --k-surface-3: #1a221e;
+  /* Pure black is the brand foundation, so the public surfaces sit on it
+     directly rather than on the old green-tinted near-black. The three surface
+     steps are warm neutrals lifted off the black: 1.12 / 1.19 / 1.30 in
+     relative luminance, which is a visible boundary at each edge without any of
+     them reading as a grey card. */
+  --k-ink: #000000;
+  --k-ink-2: #0a0a0a;
+  --k-surface: #121211;
+  --k-surface-2: #191917;
+  --k-surface-3: #212120;
 
   /* --- hairlines ---------------------------------------------------- */
-  --k-line: rgba(230, 242, 235, 0.1);
-  --k-line-strong: rgba(230, 242, 235, 0.18);
+  /* Warm, to match the ivory text rather than the old green cast. */
+  --k-line: rgba(242, 239, 232, 0.1);
+  --k-line-strong: rgba(242, 239, 232, 0.18);
 
   /* --- type --------------------------------------------------------- */
-  --k-text: #f1f5f2;
-  --k-text-soft: #c8d0cb;
-  --k-muted: #9ba7a0;
-  --k-faint: #7f8c85;
+  /* Ivory is the brand's light colour, so it leads the type ramp. Every step
+     below it still clears AA on the highest surface (#212120), not just on the
+     ground: 14.03 / 10.90 / 7.12 / 4.75. */
+  --k-text: #f2efe8;
+  --k-text-soft: #d8d4cb;
+  --k-muted: #b0aca3;
+  --k-faint: #8f8b82;
 
-  /* --- emerald ------------------------------------------------------ */
-  --k-emerald: #00c781;
-  --k-emerald-bright: #43e8ab;
-  /* The on-primary ink. Never white on emerald: #00c781 is a light colour and
-     white on it measures about 2.1:1. This is the token that exists so a
-     primary button never has to make that mistake. */
-  --k-emerald-ink: #032117;
-  --k-emerald-soft: rgba(0, 199, 129, 0.12);
-  --k-emerald-line: rgba(0, 199, 129, 0.34);
+  /* --- brand -------------------------------------------------------- */
+  /* #FF6028, unmodified. On black it measures 6.96:1, so here it genuinely can
+     carry text as well as a fill — which is why the accent, the links and the
+     focus ring all point straight at it on this surface. */
+  --k-brand: #ff6028;
+  --k-brand-bright: #ff7a47;
+  /* The on-primary ink. Never white on orange: #FF6028 is a light colour and
+     white on it measures about 3.0:1, and ivory on it is worse at 2.63:1. Black
+     is 6.56:1. This is the token that exists so a primary button never has to
+     make that mistake. */
+  --k-brand-ink: #0a0a0a;
+  --k-brand-soft: rgba(255, 96, 40, 0.12);
+  --k-brand-line: rgba(255, 96, 40, 0.34);
 
   /* --- status ------------------------------------------------------- */
+  /* Unchanged. These are semantic, not brand: a warning must not read as a
+     primary action. */
   --k-warn: #e5bd72;
   --k-danger: #ff8f8f;
   --k-danger-soft: rgba(255, 143, 143, 0.1);
   --k-danger-line: rgba(255, 143, 143, 0.4);
 
   /* --- paper (the light counter-surface) ---------------------------- */
-  --k-paper: #f2efe6;
-  --k-paper-2: #e9e5da;
-  --k-paper-line: rgba(14, 24, 18, 0.14);
-  --k-paper-text: #0b1711;
-  --k-paper-muted: #4e5d55;
-  --k-paper-emerald: #076a48;
+  /* The approved ivory, not the old off-white. The brand step on paper is
+     orange-700 (#B03C0C): 5.23:1 here, where #FF6028 would be 2.63:1 and
+     unreadable. */
+  --k-paper: #f2efe8;
+  --k-paper-2: #e7e2d7;
+  --k-paper-line: rgba(10, 10, 10, 0.14);
+  --k-paper-text: #0a0a0a;
+  --k-paper-muted: #5c5c54;
+  --k-paper-brand: #b03c0c;
 
   /* --- focus -------------------------------------------------------- */
-  --k-focus: #7dffd0;
-  --k-focus-paper: #045f3f;
+  --k-focus: #ff6028;
+  --k-focus-paper: #b03c0c;
 
   /* --- type stacks -------------------------------------------------- */
   /* Geist for Latin, Vazirmatn for Persian. Geist has no Arabic-script
@@ -90,5 +108,5 @@
    their own theme. */
 body:has(.k-landing),
 body:has(.k-auth) {
-  background: #060807;
+  background: #000000;
 }

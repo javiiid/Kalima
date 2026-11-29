@@ -56,8 +56,11 @@
 .mode-toggle { display:flex; gap:var(--spacing-1); padding:var(--spacing-1); border:1px solid var(--color-border); border-radius:var(--radius-control); background:var(--color-surface); }
 .wizard-steps { display:flex; list-style:none; gap:var(--spacing-2); padding:var(--spacing-4) 0; margin-block:var(--spacing-3); overflow:auto; }
 .wizard-steps li { flex:none; }
-.wizard-step-btn { display:flex; align-items:center; gap:var(--spacing-2); padding:var(--spacing-2) var(--spacing-3); border:1px solid var(--color-border-strong); border-radius:var(--radius-control); background:var(--color-surface); font-size:var(--text-label); font-weight:600; color:var(--color-text-muted); cursor:pointer; white-space:nowrap; }
-.wizard-step-btn[aria-pressed=true] { background:var(--color-primary-subtle); color:var(--color-text-brand); border-color:var(--color-primary); }
+.wizard-step-btn { position:relative; display:flex; align-items:center; gap:var(--spacing-2); padding:var(--spacing-2) var(--spacing-3); border:1px solid var(--color-border-strong); border-radius:var(--radius-control); background:var(--color-surface); font-size:var(--text-label); font-weight:600; color:var(--color-text-muted); cursor:pointer; white-space:nowrap; }
+/* The traveling marker sits under the label and the number, never over them. */
+.wizard-step-marker { position:absolute; inset:0; z-index:0; border-radius:var(--radius-control); background:var(--color-primary-subtle); pointer-events:none; }
+.wizard-step-num, .wizard-step-label { position:relative; z-index:1; }
+.wizard-step-btn[aria-pressed=true] { background:transparent; color:var(--color-text-brand); border-color:var(--color-primary); }
 .wizard-steps li[aria-current=step] .wizard-step-btn { outline:2px solid var(--color-primary); outline-offset:1px; }
 .wizard-step-num { display:grid; place-items:center; width:24px; height:24px; border:1px solid currentColor; border-radius:50%; font-size:var(--text-caption); }
 .wizard-body { display:grid; gap:var(--spacing-4); }

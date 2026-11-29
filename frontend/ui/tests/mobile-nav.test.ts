@@ -168,15 +168,19 @@ describe('the theme switch is in the bar, and is not a destination', () => {
     )
     /* The thing this assertion exists to protect is that the *rail* has a
      * control of its own, so a desktop never needs the mobile bar for theme,
-     * language or settings.
+     * language or settings. That control is now the account menu, which
+     * carries all three as rows.
      *
      * It is deliberately matched inside `Sidebar()` and not across the whole
-     * file: matching `/<ThemeToggle \/>/` anywhere would be satisfied by the
-     * component's own definition even after the footer stopped rendering it.
+     * file: matching `/<AccountControl \/>/` anywhere would be satisfied by
+     * the import even after the footer stopped rendering it.
      */
     const rail = shell.slice(shell.indexOf('export function Sidebar()'))
-    assert.ok(/<ThemeToggle \/>/.test(rail), 'the rail footer has no theme toggle')
-    assert.ok(/<LanguageToggle \/>/.test(rail), 'the rail footer has no language toggle')
+    assert.ok(/<AccountControl \/>/.test(rail), 'the rail footer has no account control')
+    assert.ok(
+      /from '\.\/sidebar\/AccountMenu'/.test(shell),
+      'AppShell does not import the account control',
+    )
   })
 })
 

@@ -6,7 +6,7 @@
  * expensive to notice, and that a reviewer would otherwise have to re-derive by
  * reading four files:
  *
- *   1. the rail footer carries its own view controls;
+ *   1. the footer is the Account menu, and its rows point at real routes;
  *   2. the stagger stays off the shell chrome;
  *   3. the cursor glow is off for touch and reduced motion, and cannot eat a
  *      pointer event or add scroll extent;
@@ -28,15 +28,17 @@ const glow = read('components/motion/CursorGlow.tsx')
 const motionCss = read('styles/motion.css')
 const settingsTabs = read('components/settings/tabs.ts')
 
-describe('the rail footer', () => {
-  it('carries the rail its own view controls', () => {
-    // The shell keeps the collapsible icon rail, so settings, theme and
-    // language live in the rail footer and a desktop never needs the mobile
-    // bar for them.
+describe('the rail footer is the Account menu', () => {
+  it('renders the account control, and no longer the view-controls pill', () => {
+    // The shell keeps the collapsible icon rail, but its footer is now one
+    // control: the account menu, which carries theme, language and settings as
+    // rows. Collapsed, only the avatar is painted (see tokens.css).
     const rail = shell.slice(shell.indexOf('export function Sidebar()'))
-    assert.ok(/<ThemeToggle \/>/.test(rail), 'the rail footer has no theme toggle')
-    assert.ok(/<LanguageToggle \/>/.test(rail), 'the rail footer has no language toggle')
-    assert.ok(/to="\/settings"/.test(rail), 'the rail footer has no settings link')
+    assert.ok(/<AccountControl \/>/.test(rail), 'the rail footer has no account control')
+    assert.ok(
+      !/<ViewControls compact \/>/.test(rail),
+      'the rail footer still renders the old view-controls pill',
+    )
   })
 
   it('opens a menu, not a generic popover', () => {

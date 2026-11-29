@@ -24,7 +24,11 @@
   gap: var(--spacing-5);
   padding: var(--spacing-5);
   border-radius: var(--radius-panel);
-  background: linear-gradient(to bottom, var(--color-hero-from), var(--color-hero-to));
+  /* A solid fallback for the gradient. The audit resolves solid colours but
+     not images, and forced-colors mode drops the gradient entirely; the ink
+     below must still have its dark ground in both cases. */
+  background-color: var(--color-hero-to);
+  background-image: linear-gradient(to bottom, var(--color-hero-from), var(--color-hero-to));
   color: var(--color-hero-ink);
 }
 
@@ -223,7 +227,7 @@
 }
 
 .acc-jump a:hover {
-  border-color: var(--color-primary);
+  border-color: var(--color-border-neutral);
   color: var(--color-text-primary);
 }
 
@@ -323,7 +327,7 @@
 }
 
 .acc-tile:hover {
-  border-color: var(--color-primary);
+  border-color: var(--color-border-neutral);
 }
 
 .acc-tile:focus-visible {
@@ -477,7 +481,7 @@
   height: 40px;
   border-radius: var(--radius-control);
   background: var(--color-primary);
-  color: var(--color-text-inverse);
+  color: var(--color-primary-ink);
 }
 
 .acc-next-body {
@@ -741,7 +745,9 @@
 .acc-chip[aria-pressed='true'] {
   border-color: var(--color-primary);
   background: var(--color-primary-subtle);
-  color: var(--color-primary);
+  /* Orange-700 on the pale orange wash: the raw fill is only 2.9:1 as
+     text, while this is the token the palette documents for brand copy. */
+  color: var(--color-text-brand);
   font-weight: 700;
 }
 
@@ -894,7 +900,7 @@
 }
 
 .acc-link-action:hover {
-  border-color: var(--color-primary);
+  border-color: var(--color-border-neutral);
 }
 
 .acc-link-action:focus-visible {
@@ -989,5 +995,143 @@
 @media (prefers-reduced-motion: reduce) {
   .acc-goal-fill {
     transition: none;
+  }
+}
+
+/* ==========================================================================
+   Craft surface pass: the account console
+
+   The identity band gets the same warm aura as the other list pages; the
+   figures and the readiness card become surfaces that respond, not flat rows.
+   ========================================================================== */
+
+.acc-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: clamp(1.25rem, 2.6vw, 1.75rem);
+  border: 1px solid color-mix(in oklab, var(--color-hero-ink) 12%, transparent);
+  box-shadow: var(--shadow-raised);
+}
+
+.acc-hero::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-image:
+    linear-gradient(to right, color-mix(in oklab, var(--color-hero-ink) 6%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in oklab, var(--color-hero-ink) 6%, transparent) 1px, transparent 1px);
+  background-size: 44px 44px;
+  mask-image: radial-gradient(ellipse 70% 120% at 15% 0%, black 12%, transparent 68%);
+}
+
+.acc-hero::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset-block-start: -90%;
+  inset-inline-start: -4%;
+  width: 32rem;
+  height: 32rem;
+  border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in oklab, var(--color-primary) 30%, transparent), transparent 62%);
+}
+
+.acc-avatar {
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--color-hero-ink) 22%, transparent), 0 8px 24px rgba(0, 0, 0, 0.28);
+}
+
+.acc-hero-name {
+  font-size: clamp(1.9rem, 1.6rem + 1vw, 2.4rem);
+  letter-spacing: -0.02em;
+}
+
+.acc-tile {
+  border-radius: var(--radius-card);
+  transition:
+    transform var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out);
+}
+
+.acc-tile:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-raised);
+}
+
+.acc-tile-value {
+  font-size: clamp(1.65rem, 1.4rem + 0.8vw, 2rem);
+}
+
+.acc-readiness {
+  position: relative;
+}
+
+.acc-readiness::before {
+  content: '';
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  width: 12rem;
+  height: 12rem;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--color-primary-subtle), transparent 68%);
+  pointer-events: none;
+}
+
+.acc-check-item {
+  transition: border-color var(--duration-fast) var(--ease-out), background var(--duration-fast) var(--ease-out);
+}
+
+.acc-check-item[data-done='false']:hover {
+  border-color: var(--color-border-neutral);
+}
+
+.acc-ring-value {
+  filter: drop-shadow(0 0 6px color-mix(in oklab, var(--color-primary) 35%, transparent));
+}
+
+/* A phone cannot hold the two-column identity band: both columns kept their
+   inline-end alignment and the readiness ring, actions and hint stacked in a
+   narrow strip against the right edge, with the left half of the band empty.
+   Centre the band as one column. */
+@media (max-width: 47.99rem) {
+  .acc-hero {
+    flex-direction: column;
+    align-items: stretch;
+    text-align: center;
+  }
+
+  .acc-hero-main {
+    flex-direction: column;
+    flex-basis: auto;
+    align-items: center;
+    text-align: center;
+  }
+
+  .acc-hero-badges,
+  .acc-hero-actions {
+    justify-content: center;
+  }
+
+  .acc-hero-side {
+    flex-direction: column;
+    align-items: center;
+    margin-inline-start: 0;
+  }
+
+  .acc-hero-hint {
+    text-align: center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .acc-tile,
+  .acc-check-item {
+    transition: none;
+  }
+  .acc-tile:hover {
+    transform: none;
   }
 }

@@ -3,6 +3,8 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { App } from './App'
+import { MotionProvider } from './components/motion/MotionProvider'
+import { ToastProvider } from './components/motion/Toast'
 import { applyStoredTheme } from './hooks/useTheme'
 import { applyStoredAppearance } from './hooks/useDensity'
 import { applyStoredLanguage } from './i18n/state.ts'
@@ -22,6 +24,12 @@ import './styles/fonts-landing.css'
 import './styles/ink.css'
 import './styles/tokens.css'
 import './styles/ui.css'
+// The interaction language: capsules, page entrance, stagger, covers, surfaces.
+// Imported last so its button geometry wins over the component layer's.
+import './styles/motion.css'
+// The rail's own layer: the Sidebar001 port's colours, its resize handle and
+// the live content offset. After motion.css because it owns `.sb-*` outright.
+import './styles/sidebar.css'
 
 // Must run before the first paint, otherwise a dark-mode user sees a white
 // flash while React boots -- and an English user sees an RTL flash.
@@ -52,7 +60,17 @@ createRoot(container).render(
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
         <LanguageProvider>
-          <App />
+          {/* Motion sits inside the router (so `AnimatePresence` can key on
+              the location) and outside the app (so one `MotionConfig` covers
+              every surface, including the standalone landing and auth pages).
+              `ToastProvider` is a sibling of the app rather than a child of the
+              shell, because the landing page has no shell and still needs to
+              be able to report a failed sign-in. */}
+          <MotionProvider>
+            <ToastProvider>
+              <App />
+            </ToastProvider>
+          </MotionProvider>
         </LanguageProvider>
       </BrowserRouter>
     </QueryClientProvider>

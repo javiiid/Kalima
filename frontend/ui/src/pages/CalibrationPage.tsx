@@ -6,6 +6,8 @@ import { useLanguage } from '@/i18n/useLanguage.ts'
 import { useCalibrationMode } from '@/hooks/useCalibrationMode'
 import { CalibrationExpert } from '@/components/calibration/CalibrationExpert'
 import { CalibrationWizard } from '@/components/calibration/CalibrationWizard'
+import { EmptyState } from '@/components/ui/EmptyState.tsx'
+import { PageHeader } from '@/components/ui/PageHeader.tsx'
 import '@/styles/calibration.css'
 
 export function CalibrationPage() {
@@ -25,12 +27,42 @@ export function CalibrationPage() {
   if (!id) {
     return (
       <main className="page" dir={dir}>
-        <p role="alert" className="alert alert-error">
-          {t('cal.notFound')}
-        </p>
-        <Link className="btn btn-secondary mt-4" to="/workspace">
-          {t('cal.backToAdd')}
-        </Link>
+        <PageHeader eyebrow={t('cal.back')} title={t('cal.notFoundTitle')} />
+        <EmptyState
+          icon="spark"
+          title={t('cal.notFound')}
+          body={t('cal.notFoundBody')}
+          action={<Link className="btn btn-primary" to="/workspace">{t('cal.backToAdd')}</Link>}
+        />
+      </main>
+    )
+  }
+
+  if (header.isError) {
+    /* A 404 means the session is unknown or owned by someone else. Without
+       this branch the page kept its chrome, showed "loading" forever and only
+       printed a bare alert underneath -- the whole workshop looked usable but
+       was not. */
+    const missing = (header.error as { status?: number } | null)?.status === 404
+    return (
+      <main className="page" dir={dir}>
+        <PageHeader
+          eyebrow={t('cal.back')}
+          title={missing ? t('cal.notFoundTitle') : t('cal.loadErrorTitle')}
+        />
+        <EmptyState
+          icon="spark"
+          title={missing ? t('cal.notFound') : t('cal.loadError')}
+          body={missing ? t('cal.notFoundBody') : t('cal.loadErrorBody')}
+          action={<Link className="btn btn-primary" to="/workspace">{t('cal.backToAdd')}</Link>}
+          secondary={
+            missing ? undefined : (
+              <button type="button" className="btn btn-secondary" onClick={() => void header.refetch()}>
+                {t('book.retry')}
+              </button>
+            )
+          }
+        />
       </main>
     )
   }

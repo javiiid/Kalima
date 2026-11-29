@@ -1,5 +1,7 @@
 import { useRef } from 'react'
 import type { KeyboardEvent } from 'react'
+import { motion } from 'motion/react'
+import { layoutSpring } from '@/lib/motion.ts'
 
 /**
  * Two to four choices, all visible, one selected.
@@ -111,7 +113,18 @@ export function SegmentedControl<T extends string>({
             onBlur={onBlur}
             data-name={name}
           >
-            {option.label}
+            {/* Same shared-layout thumb as the tab indicator: the selection
+                slides rather than switching, so the eye can follow which way
+                the choice moved. */}
+            {selected ? (
+              <motion.span
+                layoutId={`segmented-thumb-${idBase}`}
+                className="ui-segmented-thumb"
+                aria-hidden="true"
+                transition={layoutSpring}
+              />
+            ) : null}
+            <span className="ui-segmented-label">{option.label}</span>
           </button>
         )
       })}

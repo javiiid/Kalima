@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import { api } from '@/lib/api'
 import type {
   Bookmark,
@@ -51,6 +51,10 @@ import {
   type ReaderMode,
 } from '@/lib/reading.ts'
 import { fa } from '@/lib/format'
+import { EmptyState } from '@/components/ui/EmptyState.tsx'
+import { PageHeader } from '@/components/ui/PageHeader.tsx'
+import { Tooltip } from '@/components/ui/Tooltip.tsx'
+import { useToast } from '@/components/motion/Toast'
 import { useLanguage } from '@/i18n/useLanguage.ts'
 import type { StringKey } from '@/i18n/fa.ts'
 import './reader.css'
@@ -257,18 +261,6 @@ function faVoice(): SpeechSynthesisVoice | null {
   }
 }
 
-/** A transient note, matching the monitor page's toast. */
-function Toast({ message, onDone }: { message: string; onDone: () => void }) {
-  useEffect(() => {
-    const timer = window.setTimeout(onDone, 3000)
-    return () => window.clearTimeout(timer)
-  }, [message, onDone])
-  return (
-    <div role="status" aria-live="polite" className="toast toast-ok">
-      {message}
-    </div>
-  )
-}
 
 export function ReaderPage() {
   const { id = '' } = useParams()
@@ -290,7 +282,7 @@ export function ReaderPage() {
   // shown are filtered to this book by `bookmarksFor`.
   const [marksOverride, setMarksOverride] = useState<Bookmark[] | null>(null)
   const [speaking, setSpeaking] = useState(false)
-  const [toast, setToast] = useState<string | null>(null)
+  const { push: pushToast } = useToast()
   const [jumpTo, setJumpTo] = useState<{ chapter: number; block: number } | null>(null)
   const speakRef = useRef(false)
   const scrollRef = useRef<HTMLDivElement | null>(null)
@@ -321,6 +313,22 @@ export function ReaderPage() {
     enabled: Boolean(id),
   })
 
+  /* The job, for the two language codes the columns view names in its sticky
+     headers. `readerChapters` returns the book's filename but not the pair, and
+     "Source / Translation" tells a translator nothing about which two languages
+     they are looking at. Cached under the same key the monitor uses, so opening
+     a book from the workspace costs no extra request. */
+  const job = useQuery({
+    queryKey: ['job', id],
+    queryFn: () => api.job(id),
+    enabled: Boolean(id),
+    staleTime: 60_000,
+  })
+  const pair = {
+    from: (job.data?.source_language ?? '').toUpperCase(),
+    to: (job.data?.target_language ?? '').toUpperCase(),
+  }
+
   // Read chapters per book (not per chapter): opening a new chapter marks
   // it read here and in localStorage, so the ticks survive a reload.
   const [readByBook, setReadByBook] = useState<Record<string, number[]>>({})
@@ -329,6 +337,10 @@ export function ReaderPage() {
   // the other book's progress and no reset effect is needed.
   const [fracByKey, setFracByKey] = useState<Record<string, number>>({})
   const fracTimer = useRef<number>(0)
+  // The active chapter's button, so a long book can scroll its own rail to
+  // where the reader actually is. Without this, opening chapter 60 of 84
+  // left the rail showing chapters 1-8 and no indication of the current one.
+  const activeChapterRef = useRef<HTMLButtonElement | null>(null)
 
   // Derived, not stored in state via an effect. An effect that sets the chapter
   // on first load costs an extra render, and if it re-runs on a refetch it
@@ -416,7 +428,7 @@ export function ReaderPage() {
     }
     const wasMarked = hasBookmark(allMarks, id, chapterId, block)
     saveMarks(toggleBookmark(allMarks, entry))
-    setToast(wasMarked ? t('reader.mark.removed') : t('reader.mark.saved'))
+    pushToast(wasMarked ? t('reader.mark.removed') : t('reader.mark.saved'), 'ok')
   }
 
   /** Jump to a mark, switching chapter first when it lives in another one. */
@@ -436,7 +448,7 @@ export function ReaderPage() {
 
   const deleteMark = (mark: Bookmark) => {
     saveMarks(removeBookmark(allMarks, id, mark.chapter, mark.block))
-    setToast(t('reader.mark.removed'))
+    pushToast(t('reader.mark.removed'), 'ok')
   }
 
   /** Stop read-aloud and clear the highlight, mirroring `stopSpeak()`. */
@@ -487,11 +499,11 @@ export function ReaderPage() {
       return
     }
     if (!('speechSynthesis' in window)) {
-      setToast(t('reader.speak.unsupported'))
+      pushToast(t('reader.speak.unsupported'), 'error')
       return
     }
     if (!faVoice()) {
-      setToast(t('reader.speak.noVoice'))
+      pushToast(t('reader.speak.noVoice'), 'error')
       return
     }
     const root = scrollRef.current
@@ -599,6 +611,13 @@ export function ReaderPage() {
     }
   }, [chapterId])
 
+  // Keep the rail's own scroll in step with the open chapter. `block: 'nearest'`
+  // is deliberate: it does nothing when the button is already visible, so
+  // clicking a chapter does not jump the list under the pointer.
+  useEffect(() => {
+    activeChapterRef.current?.scrollIntoView({ block: 'nearest' })
+  }, [chapterId])
+
   // Leaving the page must not keep reading.
   useEffect(
     () => () => {
@@ -618,12 +637,41 @@ export function ReaderPage() {
   // without this branch the body would sit on a skeleton forever. The server
   // explains itself in English (its wording is not localized), so show the
   // reader's own sentence instead of leaking that into a Persian page.
-  const bookError = t('reader.unavailable')
+  /* Two different refusals, and they must not read the same. A missing output
+     file is a server problem; a PDF or DOCX translation has no reader by
+     design, because every reader endpoint is guarded on `filetype == 'epub'`.
+     Showing "the file is missing" for the second one sends a reader looking for
+     a bug that is not there. */
+  const filetype = (job.data?.filetype ?? '').toLowerCase()
+  const wrongFormat = filetype !== '' && filetype !== 'epub'
+  const bookError = wrongFormat ? t('reader.noReader') : t('reader.unavailable')
+
+  /* The chapter list is the page's root query. When it fails, the toolbar and
+     the empty chapter rail are lies: settings look live and the body sits on a
+     skeleton until one small alert appears under it. Replace the surface. */
+  if (chapters.isError) {
+    return (
+      <main className="page" dir={dir}>
+        <PageHeader eyebrow={t('nav.library')} title={t('reader.read')} />
+        <EmptyState
+          icon="book"
+          title={t('reader.unavailableTitle')}
+          body={bookError}
+          action={<Link className="btn btn-primary" to="/library">{t('nav.library')}</Link>}
+          secondary={
+            <button type="button" className="btn btn-secondary" onClick={() => void chapters.refetch()}>
+              {t('book.retry')}
+            </button>
+          }
+        />
+      </main>
+    )
+  }
 
   return (
     // The main carries `.page` literally (the gutter owner); the reader theme
     // scope sits on the wrapper so only this page's subtree is restyled.
-    <main className="page" dir={dir}>
+    <main className="page reader-page" dir={dir}>
       <div className={`reader-theme-${theme}`}>
         <header className="mb-5">
           <h1 className="text-[length:var(--text-h1)] font-extrabold tracking-tight">
@@ -635,6 +683,19 @@ export function ReaderPage() {
         {/* ---- chapter list ---- */}
         <nav className="surface-card h-fit p-3" aria-label={t('reader.chapters')}>
           <h2 className="px-2 py-1 text-[length:var(--text-label)] font-bold">{t('reader.chapters')}</h2>
+          {/* Where you are in the book. `items.length` is the server's own
+              count, not an estimate. */}
+          {items.length > 0 && chapterId !== null ? (
+            <p
+              className="px-2 pb-1 text-[length:var(--text-caption)]"
+              style={{ color: 'var(--color-text-muted)' }}
+            >
+              {t('reader.chapterPosition', {
+                index: fa(chapterIndex + 1),
+                total: fa(items.length),
+              })}
+            </p>
+          ) : null}
           {chapters.isError ? null : chapters.isPending ? (
             <div className="skeleton" style={{ height: 120 }} />
           ) : items.length === 0 ? (
@@ -645,6 +706,8 @@ export function ReaderPage() {
                 <li key={chapter.id}>
                   <button
                     type="button"
+                    ref={chapter.id === chapterId ? activeChapterRef : undefined}
+                    aria-current={chapter.id === chapterId ? 'true' : undefined}
                     className="w-full rounded-[var(--radius-control)] px-3 py-2 text-start text-[length:var(--text-small)]"
                     style={{
                       background: chapter.id === chapterId ? 'var(--color-primary-subtle)' : 'transparent',
@@ -790,18 +853,18 @@ export function ReaderPage() {
               <span className="label">{t('reader.theme')}</span>
               <div className="flex gap-1" role="group" aria-label={t('reader.theme')}>
                 {READING_THEMES.map((value) => (
-                  <button
-                    key={value}
-                    type="button"
-                    className={`reader-swatch reader-theme-${value}`}
-                    aria-pressed={theme === value}
-                    aria-label={t(THEME_KEY[value])}
-                    title={t(THEME_KEY[value])}
-                    onClick={() => {
-                      setThemeOverride(value)
-                      void save.mutate(themePatch(value))
-                    }}
-                  />
+                  <Tooltip key={value} label={t(THEME_KEY[value])}>
+                    <button
+                      type="button"
+                      className={`reader-swatch reader-theme-${value}`}
+                      aria-pressed={theme === value}
+                      aria-label={t(THEME_KEY[value])}
+                      onClick={() => {
+                        setThemeOverride(value)
+                        void save.mutate(themePatch(value))
+                      }}
+                    />
+                  </Tooltip>
                 ))}
               </div>
             </div>
@@ -920,6 +983,7 @@ export function ReaderPage() {
                 direction={direction}
                 blocks={blocks.data?.items ?? []}
                 blocksPending={blocks.isPending}
+                pair={pair}
               />
             )}
           </article>
@@ -965,7 +1029,6 @@ export function ReaderPage() {
         </section>
         </div>
 
-        {toast ? <Toast message={toast} onDone={() => setToast(null)} /> : null}
       </div>
     </main>
   )
@@ -1022,10 +1085,12 @@ function ColumnsView({
   blocks,
   direction,
   pending,
+  pair,
 }: {
   blocks: ChapterBlock[]
   direction: string
   pending: boolean
+  pair: { from: string; to: string }
 }) {
   const { t } = useLanguage()
   const [swapped, setSwapped] = useState(false)
@@ -1071,15 +1136,21 @@ function ColumnsView({
     )
   }
 
+  /* The real language codes when the job has them, the generic words when it
+     does not. A stale or missing job payload must not blank the header. */
   const original = {
-    label: t('reader.side.original'),
+    label: pair.from
+      ? `${t('reader.side.original')} · ${pair.from}`
+      : t('reader.side.original'),
     glossSide: 'source' as const,
     col: 'original' as const,
     tone: 'var(--color-text-secondary)',
     htmlOf: (block: ChapterBlock) => block.original_html,
   }
   const translation = {
-    label: t('reader.side.translation'),
+    label: pair.to
+      ? `${t('reader.side.translation')} · ${pair.to}`
+      : t('reader.side.translation'),
     glossSide: 'target' as const,
     col: 'translation' as const,
     tone: 'var(--color-text-primary)',
@@ -1135,19 +1206,29 @@ function ChapterBody({
   direction,
   blocks,
   blocksPending,
+  pair,
 }: {
   content: ChapterContent
   mode: ReaderMode
   direction: string
   blocks: ChapterBlock[]
   blocksPending: boolean
+  /** The job's language codes, for the comparison headers. */
+  pair: { from: string; to: string }
 }) {
   const { t } = useLanguage()
   // Bilingual uses the block list so source and translation sit side by side.
   // The single-language modes use the chapter HTML directly, which is already
   // sanitised on the Python side.
   if (mode === 'columns') {
-    return <ColumnsView blocks={pairedBlocks(blocks)} direction={direction} pending={blocksPending} />
+    return (
+      <ColumnsView
+        blocks={pairedBlocks(blocks)}
+        direction={direction}
+        pending={blocksPending}
+        pair={pair}
+      />
+    )
   }
   if (mode === 'bilingual') {
     if (blocksPending) return <div className="skeleton" style={{ height: 320 }} />

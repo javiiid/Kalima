@@ -141,7 +141,7 @@ function IntakeArt({ t }: { t: T }) {
   return (
     <figure className="k-art-card">
       <div className="k-mini-top">
-        <span className="k-mini-tag is-emerald">
+        <span className="k-mini-tag is-brand">
           <UploadIcon size={11} />
           {t('landing.ui.workspace')}
         </span>
@@ -173,7 +173,7 @@ function CalibrationArt({ t }: { t: T }) {
   return (
     <figure className="k-art-card">
       <div className="k-mini-top">
-        <span className="k-mini-tag is-emerald">{t('landing.cap.cal.kicker')}</span>
+        <span className="k-mini-tag is-brand">{t('landing.cap.cal.kicker')}</span>
         <span className="k-mini-tag">{t('landing.ui.sampleOf', { n: '1', total: '3' })}</span>
       </div>
       <div className="k-wizard-steps">
@@ -220,7 +220,7 @@ function CalibrationArt({ t }: { t: T }) {
           <CheckCircleIcon size={13} />
           {t('landing.ui.allApproved')}
         </span>
-        <span className="k-mini-tag is-emerald">{t('landing.ui.sealProfile')}</span>
+        <span className="k-mini-tag is-brand">{t('landing.ui.sealProfile')}</span>
       </div>
     </figure>
   )
@@ -279,7 +279,7 @@ function ReaderArt({ t }: { t: T }) {
   return (
     <figure className="k-art-card">
       <div className="k-mini-top">
-        <span className="k-mini-tag is-emerald">
+        <span className="k-mini-tag is-brand">
           <DocIcon size={11} />
           {t('landing.ui.reader')}
         </span>

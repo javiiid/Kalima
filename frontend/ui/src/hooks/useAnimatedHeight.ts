@@ -73,7 +73,13 @@ export function useAnimatedHeight<T extends HTMLElement>(
 
     if (from === null || from === to) return
 
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    /* Both motion-off paths count: the OS preference and the in-app switch
+       (`data-motion='off'` in ui.css). Ignoring the latter pinned the card at
+       a stale height for 320ms with overflow hidden, which clipped any error
+       message rendered in that frame. */
+    const reduced =
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
+      document.documentElement.dataset.motion === 'off'
     if (reduced) return
 
     clearTimer()

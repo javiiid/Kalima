@@ -27,7 +27,7 @@
   border-radius: var(--radius-badge);
   background: var(--color-surface-sunken);
   cursor: pointer;
-  transition: background-color 0.15s var(--ease-out), border-color 0.15s var(--ease-out);
+  transition: background-color var(--duration-fast) var(--ease-out), border-color var(--duration-fast) var(--ease-out);
 }
 
 .ui-switch[aria-checked='true'] {
@@ -54,11 +54,14 @@
   border-radius: 50%;
   background: var(--color-surface);
   box-shadow: 0 1px 3px rgba(7, 20, 38, 0.28);
-  transition: inset-inline-start 0.15s var(--ease-out);
+  /* No `inset-inline-start` transition: the travel is a `transform` written by
+     the component's spring. Animating the offset property re-laid-out the
+     button on every frame, which §10.8 forbids and which is why the toggle
+     used to feel soft at the end. */
+  transition: background-color var(--duration-fast) var(--ease-out);
 }
 
 .ui-switch[aria-checked='true'] .ui-switch-knob {
-  inset-inline-start: 20px;
   background: var(--color-surface-inverse);
 }
 
@@ -190,6 +193,8 @@
 }
 
 .ui-segmented-option {
+  position: relative;
+  isolation: isolate;
   padding: var(--spacing-2) var(--spacing-3);
   border: 0;
   border-inline-start: 1px solid var(--color-border);
@@ -200,6 +205,23 @@
   font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
+  transition: color var(--duration-fast) var(--ease-out);
+}
+
+/* The travelling selection. `inset: 0` inside the option, so the shared-layout
+   animation measures the option's own box and the thumb lands exactly on it at
+   any width and in either direction. It sits behind the label. */
+.ui-segmented-thumb {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: calc(var(--radius-control) - 1px);
+  background: var(--color-primary);
+}
+
+.ui-segmented-label {
+  position: relative;
+  z-index: 1;
 }
 
 .ui-segmented-option:first-child {
@@ -207,8 +229,10 @@
 }
 
 .ui-segmented-option[aria-checked='true'] {
-  background: var(--color-primary);
-  color: var(--color-text-inverse);
+  /* The background is the travelling thumb; painting it here as well would
+     leave a solid block behind the thumb as it slides away. */
+  background: transparent;
+  color: var(--color-primary-ink);
 }
 
 .ui-segmented-option:focus-visible {
@@ -265,8 +289,32 @@
   scroll-snap-align: start;
 }
 
-.ui-tab[aria-selected='true'] {
+.ui-tab {
+  position: relative;
+  isolation: isolate;
+}
+
+/* The travelling tab indicator. Same reasoning as the segmented thumb: the
+   shared-layout element measures the tab's box, so it is correct at any width,
+   in RTL, and when the strip scrolls. */
+.ui-tab-indicator {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: var(--radius-control);
   background: var(--color-primary-subtle);
+}
+
+.ui-tab-label {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-2);
+}
+
+.ui-tab[aria-selected='true'] {
+  background: transparent;
   color: var(--color-text-brand);
 }
 
@@ -288,7 +336,9 @@
   }
 
   .ui-tab[aria-selected='true'] {
-    /* The reading-start edge, matching the rail's own active marker. */
+    /* The reading-start edge, matching the rail's own active marker. It is a
+       second signal on top of the indicator: at this width the tab is a full
+       row, and a wash alone is a weak "you are here". */
     box-shadow: inset -2px 0 0 0 var(--color-primary);
   }
 
@@ -358,6 +408,32 @@
   flex: 1 1 12rem;
 }
 
+/* On a phone the one-line label/control grammar stops being a grammar: a
+   language select was 93px wide and wrapped below its label while the 86px
+   date select stayed beside it, so consecutive rows alternated between two
+   layouts. Stack every row and let long controls fill the column. */
+@media (max-width: 47.99rem) {
+  .setting-row {
+    align-items: flex-start;
+  }
+
+  .setting-row-text {
+    flex: 1 1 100%;
+  }
+
+  .setting-row-control {
+    flex: 1 1 100%;
+    justify-content: flex-start;
+  }
+
+  .setting-row-control > .field,
+  .setting-row-control > .ui-select,
+  .setting-row-control > select,
+  .setting-row-control > input:not([type='checkbox']):not([type='radio']) {
+    width: 100%;
+  }
+}
+
 /* --------------------------------------------------------------------------
    Save bar
    -------------------------------------------------------------------------- */
@@ -415,6 +491,34 @@
 [data-motion='off'] .ui-switch-knob {
   transition: none;
 }
+
+/* --------------------------------------------------------------------------
+   The motion preference, applied globally
+
+   `prefers-reduced-motion` is handled in `tokens.css` with a blanket
+   `animation: none; transition: none` on everything. This is the *other*
+   switch: the in-app "animations off" preference (`useDensity`), which sets
+   `data-motion='off'` on <html>.
+
+   Before this rule it reached exactly two selectors — the switch and its knob.
+   Everything else kept animating, so a reader who turned animations off still
+   got the shimmer, the dialog scale, the toast rise and every hover
+   transition. The preference was real in the settings UI and a no-op
+   everywhere else.
+
+   It is a blanket rule for the same reason the reduced-motion one is: a
+   preference that has to be remembered per component is a preference that will
+   be forgotten per component. Durations go to zero rather than `transition:
+   none`, so a state that depends on a transitionend still settles.
+   -------------------------------------------------------------------------- */
+[data-motion='off'] *,
+[data-motion='off'] *::before,
+[data-motion='off'] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
 /* --------------------------------------------------------------------------
    Field
    A labelled control outside a SettingRow (a text input, a webhook URL).
@@ -437,6 +541,18 @@
   font-size: var(--text-caption);
   font-weight: 600;
   color: var(--color-error);
+  /*
+    Craft's `shake` variant (`lib/motion.ts`), as CSS.
+
+    It fires on mount, which is exactly when an error appears -- the element is
+    conditionally rendered, so arriving *is* the event. A 400ms nudge on the
+    message only, never the input: shaking the control moves the text the reader
+    is trying to correct, which is the opposite of help.
+
+    `--motion-shake` is declared in `motion.css`; the reduced-motion blanket in
+    `tokens.css` stops it with no branch here.
+  */
+  animation: m-shake 400ms var(--ease-in-out) backwards;
 }
 
 /* --------------------------------------------------------------------------

@@ -8,6 +8,7 @@ import { roleLabelFor, toneDescription, toneLabel } from '@/lib/calibrationSteps
 import { useLanguage } from '@/i18n/useLanguage.ts'
 import { diffSummary, wordDiff } from '@/lib/slotDiff'
 import { slotSuggestions } from '@/lib/slotSuggest'
+import { Collapse } from '@/components/motion/Collapse'
 import type { Calibration, CalibrationBudget, CalibrationOperation, CalibrationPatch, CalibrationSample, CalibrationTerm, TextSlot } from '@/lib/calibration'
 import '@/styles/calibration.css'
 
@@ -325,7 +326,15 @@ export function ParallelEditor({ sample, sync, disabled, sourceLang, glossary, o
                     ))}
                   </div>
                 )}
-                {showDiff && changed && (
+                {/*
+                  The diff panel is conditionally rendered (`showDiff && changed`),
+                  so it has nothing to animate out -- which is exactly the case
+                  `Collapse` exists for. It mounts and unmounts, and both
+                  directions animate; the always-present `.collapsible` in
+                  `tokens.css` cannot do this because a grid track cannot measure
+                  content that is not in the DOM.
+                */}
+                <Collapse open={showDiff && changed} innerClassName="slot-diff-inner">
                   <div className="slot-diff" aria-hidden="true" dir="auto">
                     {parts.map((part, i) =>
                       part.kind === 'same' ? (
@@ -338,7 +347,7 @@ export function ParallelEditor({ sample, sync, disabled, sourceLang, glossary, o
                       ),
                     )}
                   </div>
-                )}
+                </Collapse>
                 {showDiff && changed && (
                   <p className="sr-only">
                     {t('cal.diffSummary', { n: fa(index + 1), added: fa(added), removed: fa(removed) })}

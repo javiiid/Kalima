@@ -3,7 +3,7 @@ import { MOBILE_NAV } from './nav'
 import type { StringKey } from '@/i18n/fa.ts'
 import { useLanguage } from '@/i18n/useLanguage.ts'
 import { NavIcon } from './NavIcon'
-import { LanguageToggle, ThemeToggle } from './AppShell'
+import { ViewControls } from './sidebar/ViewControls'
 
 /**
  * The bottom bar for narrow screens.
@@ -66,7 +66,19 @@ export function MobileNav() {
       }}
     >
       <div className="flex w-full items-stretch">
-        <ul className="flex flex-1 items-stretch" style={{ minHeight: 'var(--mobile-nav-height)' }}>
+        {/* `min-w-0` on the list is load-bearing and was missing. The list is
+            `flex: 1 1 0%`, but a flex item's default `min-width: auto` means it
+            may not shrink below its widest content — so five 64px columns held
+            their 320px and pushed the chrome slot past the screen edge. Measured
+            on a 390px viewport: the slot ran to 421px and the language toggle
+            was clipped off the right edge with no way to reach it.
+
+            This is the same failure §11.2 records for a grid item holding a
+            filename; a flex item is the other half of it. */}
+        <ul
+          className="flex min-w-0 flex-1 items-stretch"
+          style={{ minHeight: 'var(--mobile-nav-height)' }}
+        >
           {MOBILE_NAV.map(({ to, key, icon, primary: isPrimary }) => (
             <li key={to} className="flex min-w-0 flex-1">
               <NavLink
@@ -92,7 +104,7 @@ export function MobileNav() {
                   return (
                     <>
                       <span
-                        className="grid h-8 w-14 flex-none place-items-center rounded-full transition-[background-color,color,scale] duration-150 ease-[var(--ease-out)] group-active:scale-95"
+                        className="grid h-8 w-14 flex-none place-items-center rounded-full transition-[background-color,color,scale] duration-[var(--duration-fast)] ease-[var(--ease-out)] group-active:scale-95"
                         style={{
                           background: primary
                             ? 'var(--color-nav-primary)'
@@ -115,7 +127,7 @@ export function MobileNav() {
                         <NavIcon name={icon} size={22} strokeWidth={strong ? 2 : 1.75} />
                       </span>
                       <span
-                        className={`whitespace-nowrap text-[length:var(--text-caption)] leading-[1.4] transition-colors duration-150 ease-[var(--ease-out)] ${
+                        className={`whitespace-nowrap text-[length:var(--text-caption)] leading-[1.4] transition-colors duration-[var(--duration-fast)] ease-[var(--ease-out)] ${
                           strong ? 'font-bold' : 'font-medium'
                         }`}
                         style={{
@@ -146,11 +158,13 @@ export function MobileNav() {
             it costs no label — a 44px target at the reading-end, beside the
             labels, not under them. The hairline before it is drawn by
             `.mobile-nav > div > ul + div` in `tokens.css`. */}
-        <div className="flex flex-none items-center ps-[var(--spacing-1)]">
-          <span className="flex items-center gap-[var(--spacing-1)]">
-            <ThemeToggle />
-            <LanguageToggle />
-          </span>
+        <div className="flex flex-none items-center ps-[var(--spacing-1)] pe-[var(--spacing-2)]">
+          {/* The same three controls as the rail footer, in their compact
+              form: one trigger, one panel. It replaces the two loose icon
+              buttons that used to sit here — the theme toggle could not reach
+              the "match system" state, and settings had no entry point at all
+              on a phone. */}
+          <ViewControls compact />
         </div>
       </div>
     </nav>

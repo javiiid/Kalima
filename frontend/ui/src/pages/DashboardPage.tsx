@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useRef } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { api } from '@/lib/api'
@@ -10,6 +10,9 @@ import { ApiStatus } from '@/components/ApiStatus'
 import { AnalyticsPanel } from '@/components/AnalyticsPanel'
 import { BarChart } from '@/components/BarChart'
 import { NavIcon } from '@/components/NavIcon'
+import { useMagnetic } from '@/hooks/useMagnetic'
+import { useCountUp } from '@/hooks/useCountUp'
+import { TiltCard } from '@/components/motion/TiltCard'
 import './dashboard.css'
 
 /**
@@ -84,17 +87,29 @@ const RECENT_LIMIT = 5
  */
 function StatCard({
   label,
-  value,
+  count,
+  pending,
+  failed,
   tone,
   hint,
   to,
 }: {
   label: string
-  value: string
+  /** The real figure. `null`/`undefined` means the summary has not resolved. */
+  count: number | null | undefined
+  pending: boolean
+  failed: boolean
   tone: string
   hint?: string
   to?: string
 }) {
+  // The spring only ever sees a real number; the three states the tile can be
+  // in (loading, failed, reported) are resolved before it, so a count-up can
+  // never run toward a placeholder. `useCountUp` is called unconditionally
+  // because hooks cannot be conditional -- it simply holds at 0 while there is
+  // no target, and the placeholder is what is rendered.
+  const settled = useCountUp(pending || failed ? null : count)
+  const value = pending ? '…' : failed ? '—' : fa(settled)
   const body = (
     <>
       <span className="dash-tile-edge" style={{ background: tone }} aria-hidden="true" />
@@ -103,14 +118,24 @@ function StatCard({
       {hint ? <span className="dash-tile-hint">{hint}</span> : null}
     </>
   )
+  /* The tile is wrapped in the tilt surface rather than given the tilt itself:
+     `TiltCard` renders its own element, and putting it *inside* the link would
+     make the link's hit area the inner box instead of the whole tile. The
+     wrapper is the grid item, so the tile keeps filling its track. */
   if (to) {
     return (
-      <Link to={to} className="dash-tile">
-        {body}
-      </Link>
+      <TiltCard className="dash-tile-tilt" depth={8}>
+        <Link to={to} className="dash-tile">
+          {body}
+        </Link>
+      </TiltCard>
     )
   }
-  return <div className="dash-tile">{body}</div>
+  return (
+    <TiltCard className="dash-tile-tilt" depth={8}>
+      <div className="dash-tile">{body}</div>
+    </TiltCard>
+  )
 }
 
 /**
@@ -279,6 +304,10 @@ export function DashboardPage() {
   const { t, lang, dir } = useLanguage()
   const queryClient = useQueryClient()
   const [search, setSearch] = useState('')
+  // The page's one primary action. Only this gets the magnetic pull; a page
+  // where everything pulls is a page where nothing does.
+  const primaryRef = useRef<HTMLAnchorElement | null>(null)
+  useMagnetic(primaryRef)
   const summary = useQuery({ queryKey: ['summary'], queryFn: api.summary, refetchInterval: 15_000 })
   const jobs = useQuery({
     queryKey: ['jobs'],
@@ -335,11 +364,10 @@ export function DashboardPage() {
     void queryClient.invalidateQueries({ queryKey: ['analytics'] })
   }
 
-  // One tile value, three honest states: the number, an ellipsis while its
-  // query loads, a dash when its query failed. A failed summary must not read
-  // as "zero of everything".
-  const tile = (pending: boolean, failed: boolean, value: number | null | undefined): string =>
-    pending ? '…' : failed ? '—' : fa(value)
+  // The three honest states a tile can be in -- the number, an ellipsis while
+  // its query loads, a dash when its query failed -- now live in `StatCard`
+  // itself, because the count-up has to resolve them before it springs. A
+  // failed summary must not read as "zero of everything".
 
   return (
     <main className="page" dir={dir}>
@@ -367,7 +395,7 @@ export function DashboardPage() {
           </p>
         </div>
         <div className="dash-hero-actions">
-          <Link to="/workspace" className="btn dash-hero-primary">
+          <Link to="/workspace" ref={primaryRef} className="btn dash-hero-primary">
             {t('dashboard.addBook')}
           </Link>
           <button
@@ -404,8 +432,6 @@ export function DashboardPage() {
             </div>
           </div>
         </div>
-      ) : isFirstRun ? (
-        <FirstRunCard />
       ) : (
         <>
           {summary.isError ? (
@@ -420,30 +446,38 @@ export function DashboardPage() {
           {/* The figures. Paused and failed link at `/jobs`, where the rows
               they count live; `/jobs` has no status filter, so no tile invents
               a query string for it. */}
-          <div className="dash-tiles mb-[var(--spacing-4)]">
+          <div className="dash-tiles motion-stagger mb-[var(--spacing-4)]">
             <StatCard
               label={t('dashboard.running')}
-              value={tile(summary.isPending, summary.isError, summary.data?.active_jobs)}
+              count={summary.data?.active_jobs}
+              pending={summary.isPending}
+              failed={summary.isError}
               tone="var(--color-primary)"
               hint={t('dashboard.runningHint')}
               to="/jobs"
             />
             <StatCard
               label={t('dashboard.paused')}
-              value={tile(summary.isPending, summary.isError, summary.data?.paused_jobs)}
+              count={summary.data?.paused_jobs}
+              pending={summary.isPending}
+              failed={summary.isError}
               tone="var(--color-warning)"
               hint={t('dashboard.pausedHint')}
               to="/jobs"
             />
             <StatCard
               label={t('dashboard.completed')}
-              value={tile(summary.isPending, summary.isError, summary.data?.completed_jobs)}
+              count={summary.data?.completed_jobs}
+              pending={summary.isPending}
+              failed={summary.isError}
               tone="var(--color-success)"
               hint={t('dashboard.completedHint', { total: fa(total) })}
             />
             <StatCard
               label={t('dashboard.failed')}
-              value={tile(summary.isPending, summary.isError, summary.data?.failed_jobs)}
+              count={summary.data?.failed_jobs}
+              pending={summary.isPending}
+              failed={summary.isError}
               tone="var(--color-error)"
               hint={t('dashboard.failedHint')}
               to="/jobs"
@@ -452,7 +486,9 @@ export function DashboardPage() {
 
           <div className="dash-layout">
             <div className="dash-main">
-              {jobs.isError ? (
+              {isFirstRun ? (
+                <FirstRunCard />
+              ) : jobs.isError ? (
                 <div role="alert" className="alert alert-error dash-alert dash-section">
                   <span className="dash-alert-text">{t('dashboard.jobsError')}</span>
                   <button type="button" className="btn btn-secondary flex-none" onClick={() => void jobs.refetch()}>
@@ -847,51 +883,35 @@ function FirstRunCard() {
     },
   ]
   return (
-    <section className="surface-card p-[var(--spacing-5)]" aria-labelledby="firstrun-heading">
-      <h2 id="firstrun-heading" className="text-[length:var(--text-h2)] font-extrabold">
-        {t('dashboard.firstRunTitle')}
-      </h2>
-      <ol className="mt-[var(--spacing-4)] grid gap-[var(--spacing-3)]">
+    <section className="firstrun" aria-labelledby="firstrun-heading">
+      <div className="firstrun-head">
+        <p className="firstrun-eyebrow">{t('dashboard.eyebrow')}</p>
+        <h2 id="firstrun-heading" className="firstrun-title">
+          {t('dashboard.firstRunTitle')}
+        </h2>
+      </div>
+      <ol className="firstrun-path">
         {steps.map((step, index) => (
-          <li key={step.to + step.title}>
-            <Link
-              to={step.to}
-              className="flex items-start gap-[var(--spacing-3)] rounded-[var(--radius-control)] border p-[var(--spacing-3)] no-underline transition-colors"
-              style={{ borderColor: 'var(--color-border)' }}
-              onMouseEnter={(event) => {
-                event.currentTarget.style.borderColor = 'var(--color-primary)'
-                event.currentTarget.style.background = 'var(--color-surface-elevated)'
-              }}
-              onMouseLeave={(event) => {
-                event.currentTarget.style.borderColor = 'var(--color-border)'
-                event.currentTarget.style.background = 'transparent'
-              }}
-            >
-              <span
-                className="grid size-8 flex-none place-items-center rounded-full text-[length:var(--text-small)] font-extrabold tabular-nums"
-                style={{ background: 'var(--color-primary-subtle)', color: 'var(--color-text-brand)' }}
-                aria-hidden="true"
-              >
+          <li key={step.to + step.title} className="firstrun-step">
+            <Link to={step.to} className="firstrun-card">
+              <span className="firstrun-index" aria-hidden="true">
                 {fa(index + 1)}
               </span>
-              <span className="min-w-0">
-                <strong
-                  className="block text-[length:var(--text-body)]"
-                  style={{ color: 'var(--color-text-primary)' }}
-                >
-                  {step.title}
-                </strong>
-                <span
-                  className="mt-[var(--spacing-1)] block text-[length:var(--text-small)]"
-                  style={{ color: 'var(--color-text-secondary)' }}
-                >
-                  {step.body}
-                </span>
+              <span className="firstrun-copy">
+                <strong className="firstrun-step-title">{step.title}</strong>
+                <span className="firstrun-step-body">{step.body}</span>
+              </span>
+              <span className="firstrun-arrow" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M5 12h14" />
+                  <path d="m13 6 6 6-6 6" />
+                </svg>
               </span>
             </Link>
           </li>
         ))}
       </ol>
+      <p className="firstrun-foot">{t('dashboard.step1Body')}</p>
     </section>
   )
 }

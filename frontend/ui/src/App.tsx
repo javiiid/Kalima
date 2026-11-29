@@ -5,26 +5,19 @@ import { JobDetailPage } from '@/pages/JobDetailPage'
 import { JobListPage } from '@/pages/JobListPage'
 import { WorkspacePage } from '@/pages/WorkspacePage'
 import { LibraryPage } from '@/pages/LibraryPage'
+import { BookWorkspacePage } from '@/pages/BookWorkspacePage'
 import { ReaderPage } from '@/pages/ReaderPage'
 import { AccountPage } from '@/pages/AccountPage'
 import { SettingsPage } from '@/pages/SettingsPage'
 import { AuthPage } from '@/pages/AuthPage'
 import { LandingPage } from '@/pages/LandingPage'
-import { NotFoundPage } from '@/pages/PendingPage'
+import { NotFoundPage } from '@/pages/NotFoundPage'
 import { ConversionPage } from '@/pages/ConversionPage'
 import { CalibrationPage } from '@/pages/CalibrationPage'
 import { HelpPage } from '@/pages/HelpPage'
 import { HelpArticlePage } from '@/pages/HelpArticlePage'
 import { HelpSearchDialog } from '@/components/help/HelpSearchDialog'
 import { ConversionProvider } from '@/components/conversion/ConversionProvider'
-
-        {/* Phase 4: the bilingual reader. Ported from `app/reader/page.py`
-            (settings, glossary panel, paragraph pairing, columns mode).
-            Chapter images are still backend bytes under
-            `/reader/<id>/asset/<path>` -- in dev the vite proxy's `bypass`
-            lets those through while the SPA shell owns the page; in
-            production one origin serves both. */}
-        <Route path="/reader/:id" element={<ReaderPage />} />
 
 export function App() {
   const { pathname } = useLocation()
@@ -61,6 +54,10 @@ export function App() {
         <Route path="/calibrations/:id" element={<CalibrationPage />} />
         <Route path="/convert" element={<ConversionPage />} />
         <Route path="/library" element={<LibraryPage />} />
+        {/* Phase 3: the book workspace. One book and every translation of it,
+            read from `library_books` + `files` + `jobs` -- there is no
+            `projects` entity behind this and none is invented. */}
+        <Route path="/library/:id" element={<BookWorkspacePage />} />
 
         {/* Phase 5b: the help center. `/help` is the hub (query string
             carries `q`, `cat` and `faq`); every article is a stable

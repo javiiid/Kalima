@@ -64,19 +64,42 @@ const table = readFileSync(
  * The source is read too, for the declarations that survive minification
  * unchanged, and both are checked so neither can drift alone.
  */
-function mediaBody(css: string, query: string): string {
-  const start = css.indexOf(query)
-  assert.notEqual(start, -1, `the stylesheet has no ${query}`)
-  const open = css.indexOf('{', start)
-  let depth = 0
-  for (let i = open; i < css.length; i++) {
-    if (css[i] === '{') depth++
-    if (css[i] === '}') {
-      depth--
-      if (depth === 0) return stripComments(css.slice(open + 1, i))
+function mediaBlocks(css: string, query: string): string[] {
+  // Several unrelated stylesheets use the same breakpoint, and the minifier
+  // emits one block per layer/file. The first @media (width<=39.99rem) in the
+  // bundle may belong to the job list, while the reflow under test lives in
+  // the monitor layer further down, so callers must be able to pick the block
+  // that actually contains the selector they are checking.
+  const bodies: string[] = []
+  let from = 0
+  for (;;) {
+    const start = css.indexOf(query, from)
+    if (start === -1) break
+    const open = css.indexOf('{', start)
+    let depth = 0
+    let end = -1
+    for (let i = open; i < css.length; i++) {
+      if (css[i] === '{') depth++
+      if (css[i] === '}') {
+        depth--
+        if (depth === 0) {
+          end = i
+          break
+        }
+      }
     }
+    if (end === -1) break
+    bodies.push(stripComments(css.slice(open + 1, end)))
+    from = end + 1
   }
-  return ''
+  assert.ok(bodies.length > 0, `the stylesheet has no ${query}`)
+  return bodies
+}
+
+/** Every matching block, joined. Useful when the assertion is about the
+ *  breakpoint as a whole (e.g. the built CSS carries the query at all). */
+function mediaBody(css: string, query: string): string {
+  return mediaBlocks(css, query).join('\n')
 }
 
 /** CSS comments, removed.
@@ -227,8 +250,12 @@ describe('the reflow below sm', () => {
     // `display: none` on a `th` removes it from the tree, and the header cell
     // is the accessible name for that column. The clip technique keeps the
     // content present and the box out of the layout.
-    const body = mediaBody(builtCss, BUILT_QUERY)
+    const bodies = mediaBlocks(builtCss, BUILT_QUERY)
+    const body = bodies.find((block) => block.includes('.vtable')) ?? ''
     assert.ok(/\.vtable thead\s*\{[\s\S]*?position:\s*absolute/.test(body), 'the thead is not clipped away')
+    // Scope to the block that owns the table: other components are allowed to
+    // hide their own non-essential chrome at this breakpoint, but this header
+    // is the accessible name of each field.
     assert.ok(!/display:\s*none/.test(body), 'the narrow rule uses display:none, which drops the header from the tree')
   })
 

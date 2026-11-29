@@ -12,6 +12,7 @@ import {
 } from '@/components/settings/tabs'
 import { SaveBar } from '@/components/ui/SaveBar'
 import { Tabs, panelId, tabId } from '@/components/ui/Tabs'
+import { PageHeader } from '@/components/ui/PageHeader.tsx'
 import { api } from '@/lib/api'
 import { useLanguage } from '@/i18n/useLanguage.ts'
 import {
@@ -293,15 +294,16 @@ export function SettingsPage() {
 
   return (
     <main className="page settings-page">
-      <header className="settings-header">
-        <div>
-          <h1 className="settings-title">{t('settings.title')}</h1>
-          <p className="settings-subtitle">{t('settings.subtitle')}</p>
-        </div>
-        <Link to="/account" className="btn btn-ghost">
-          {t('settings.backToAccount')}
-        </Link>
-      </header>
+      <PageHeader
+        eyebrow={t('settings.eyebrow')}
+        title={t('settings.title')}
+        subtitle={t('settings.subtitle')}
+        actions={
+          <Link to="/account" className="btn btn-secondary">
+            {t('settings.backToAccount')}
+          </Link>
+        }
+      />
 
       {query.isError ? (
         <p className="alert alert-error" role="alert">

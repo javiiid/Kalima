@@ -401,6 +401,10 @@ function BookMenu({ book }: { book: LibraryBook }) {
                   : { top: 0, left: 0, visibility: 'hidden' }
               }
             >
+              <Link to={`/library/${book.id}`} role="menuitem" onClick={close}>
+                <NavIcon name="library" size={16} />
+                {t('book.eyebrow')}
+              </Link>
               {readable ? (
                 <Link to={readable.reader} role="menuitem" onClick={close}>
                   <NavIcon name="reader" size={16} />
@@ -518,7 +522,12 @@ function BookRow({
           </label>
           <BookCover book={book} />
           <div className="min-w-0">
-            <strong className="lib-title">{book.title}</strong>
+            {/* The title is the way into the book workspace. A `<Link>` and
+                not an anchor: `/library/:id` is a React route, so client-side
+                navigation keeps the library's queries warm. */}
+            <Link className="lib-title lib-title-link" to={`/library/${book.id}`}>
+              {book.title}
+            </Link>
             <span className="lib-meta">
               {extensionOf(book)} · {faBytes(book.size_bytes)}
               {book.author ? ` · ${book.author}` : ''} · {faAgo(book.updated_at)}
@@ -872,7 +881,7 @@ export function LibraryPage() {
           {t('library.subtitle')}
         </p>
         <div className="mt-[var(--spacing-5)] flex flex-wrap gap-[var(--spacing-2)]">
-          <Link to="/workspace" className="btn btn-secondary">
+          <Link to="/workspace" className="btn library-hero-primary">
             {t('dashboard.addBook')}
           </Link>
           <Link to="/jobs" className="btn btn-secondary">
@@ -882,23 +891,50 @@ export function LibraryPage() {
       </header>
 
       {isEmptyLibrary ? (
-        <section className="surface-card p-[var(--spacing-5)]">
-          <h2 className="text-[length:var(--text-h3)] font-extrabold">{t('library.emptyTitle')}</h2>
-          <p
-            className="mt-[var(--spacing-2)] text-[length:var(--text-small)]"
-            style={{ color: 'var(--color-text-secondary)' }}
-          >
-            {t('library.emptyBody')}
-          </p>
-          <Link to="/workspace" className="btn btn-primary mt-[var(--spacing-4)]">
-            {t('dashboard.addBook')}
-          </Link>
+        <section className="library-empty" aria-labelledby="library-empty-heading">
+          <div className="library-empty-art" aria-hidden="true">
+            <span className="library-spine" data-hue="ink" />
+            <span className="library-spine" data-hue="primary" />
+            <span className="library-spine" data-hue="paper" />
+            <span className="library-spine" data-hue="muted" />
+            <span className="library-empty-shelf" />
+          </div>
+          <div className="library-empty-copy">
+            <p className="library-empty-eyebrow">{t('library.eyebrow')}</p>
+            <h2 id="library-empty-heading" className="library-empty-title">
+              {t('library.emptyTitle')}
+            </h2>
+            <p className="library-empty-body">{t('library.emptyBody')}</p>
+            <div className="library-empty-actions">
+              <Link to="/workspace" className="btn btn-primary">
+                {t('dashboard.addBook')}
+              </Link>
+              <Link to="/help" className="btn btn-secondary">
+                {t('nav.help')}
+              </Link>
+            </div>
+          </div>
+          <ul className="library-empty-traits">
+            {[
+              [t('library.emptyFeature1Title'), t('library.emptyFeature1Body')],
+              [t('library.emptyFeature2Title'), t('library.emptyFeature2Body')],
+              [t('library.emptyFeature3Title'), t('library.emptyFeature3Body')],
+            ].map(([title, body], index) => (
+              <li key={title} className="library-empty-trait">
+                <span className="library-empty-index" aria-hidden="true">{fa(index + 1)}</span>
+                <span className="min-w-0">
+                  <strong className="library-empty-trait-title">{title}</strong>
+                  <span className="library-empty-trait-body">{body}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
         </section>
       ) : (
         <>
           {/* 1. Four figures. */}
           <section aria-label={t('library.summary')} className="mb-[var(--spacing-6)]">
-            <div className="grid grid-cols-2 gap-[var(--spacing-3)] lg:grid-cols-4">
+            <div className="grid grid-cols-2 gap-[var(--spacing-3)] motion-stagger lg:grid-cols-4">
               <Tile
                 icon="library"
                 label={t('library.inLibrary')}
@@ -1180,7 +1216,7 @@ export function LibraryPage() {
                   : t('library.noBooksInRange')}
               </p>
             ) : (
-              <ul className="grid gap-[var(--spacing-2)]" style={{ opacity: books.isFetching ? 0.6 : 1 }}>
+              <ul className="grid gap-[var(--spacing-2)] motion-stagger" style={{ opacity: books.isFetching ? 0.6 : 1 }}>
                 {items.map((book) => (
                   <BookRow
                     key={book.id}

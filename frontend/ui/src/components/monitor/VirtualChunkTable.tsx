@@ -144,11 +144,13 @@ export function VirtualChunkTable({
       ref={scroller}
       onScroll={onScroll}
       className="vtable-wrap"
-      // Only the windowed rows are in the accessibility tree, and the real
-      // total is announced instead of the handful that happen to be painted.
-      aria-rowcount={rows.length + 1}
     >
-      <table className="vtable">
+      {/* Only the windowed rows are in the accessibility tree, so the table
+          declares the real total. `aria-rowcount` is supported on the native
+          table role -- the element keeps its own semantics rather than being
+          promoted to `grid`, which would promise arrow-key cell navigation
+          this table does not have. */}
+      <table className="vtable" aria-rowcount={rows.length + 1}>
         <thead>
           <tr>
             <th scope="col">{CHUNK_COLUMNS.id.label}</th>

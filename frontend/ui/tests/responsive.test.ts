@@ -121,15 +121,28 @@ describe('the gutter has one owner', () => {
   it('the shell no longer sets a horizontal gutter', () => {
     // It owns the rail offset and the bar's height. The gutter belongs to the
     // page, and `pe-6` here is what made it asymmetric.
-    const content = /<div\s+className="([^"]*me-0[^"]*)"/.exec(shell)?.[1] ?? ''
+    //
+    // The offset follows the rail's own logical edge. The product rail is
+    // `start-0` (inline-start), so the content clears it with `ms`; using `me`
+    // here would leave the content under the rail in both directions. Keep the
+    // pair in one logical axis rather than a physical left/right margin.
+    //
+    // `ms`/`start` is also the RTL contract: inline-start is the physical right
+    // in Persian and the physical left in English, so one rule puts the rail on
+    // the right in Persian and on the left in English with no JS positioning.
+    const content = /<div\s+className="([^"]*ms-0[^"]*)"/.exec(shell)?.[1] ?? ''
     assert.ok(content, 'could not find the content wrapper in AppShell')
     assert.ok(
       !/\b(?:p|px|ps|pe)-/.test(content),
       `AppShell still sets a horizontal gutter -- "${content}"`,
     )
     assert.ok(
-      /lg:me-60/.test(content),
+      /lg:ms-60/.test(content),
       'AppShell no longer offsets for the rail above lg',
+    )
+    assert.ok(
+      !/lg:me-60/.test(content),
+      'AppShell offsets the content on the opposite edge to the rail',
     )
   })
 })

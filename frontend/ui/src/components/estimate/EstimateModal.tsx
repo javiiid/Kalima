@@ -214,6 +214,7 @@ export function EstimateModal({
               تخمین هزینه و زمان
             </h2>
             <p
+              dir="ltr"
               className="mt-1 truncate text-[length:var(--text-small)]"
               style={{ color: 'var(--color-text-muted)' }}
               title={bookTitle}

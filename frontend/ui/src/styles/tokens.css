@@ -2,25 +2,30 @@
    KALIMA — design tokens
    Single source of truth for the React front end.
 
-   Brand palette (given, not derived):
-     Primary Cream        #F1E6B6
-     Secondary Light Aqua #B0E1E4
-     Primary Blue         #4C7C92
+   Brand palette (given, not derived — do not substitute or reinterpret):
+     Pure Black        #000000   the foundation
+     Warm Ivory        #F2EFE8   light surfaces and breathing room
+     Signature Orange  #FF6028   the accent, used sparingly
 
-   Day mode background   #FFFFFF
-   Dark mode background  #071426
-   Dark mode surface     #1F506B
+   Day mode background   #F2EFE8 (ivory), with lighter paper above it
+   Dark mode background  #000000 (pure black), with lifted neutral surfaces
 
    WHY THERE IS A RAMP
    --------------------
-   The brand blue #4C7C92 is 4.56:1 on white. That is fine for a button fill
-   and for large text, but it is *not* body-text colour: at 16px it reads
-   washed out. So this file separates the brand fill from the text-safe shade
-   of the same hue. No new hue is introduced — every step is the brand blue at
-   a different lightness, which is what keeps the palette calm.
+   #FF6028 is 3.02:1 on white and 2.63:1 on ivory. That is fine as a mark or a
+   large fill, but it is *not* a text colour, and it cannot carry white text on
+   itself (white on it is also 3.02:1). So this file separates the brand fill
+   from the text-safe shade of the same hue. No new hue is introduced — every
+   step is the brand orange at a different lightness, which is what keeps the
+   palette calm.
 
-   The same trap exists in dark mode: #B0E1E4 on #1F506B is 6.1:1, good, but
-   aqua as a *background* needs dark ink on it, not white.
+   The consequence that shapes the whole file: a primary button's label is
+   BLACK ink on orange (6.56:1), never white. That is what `--color-primary-ink`
+   exists for. `--color-text-inverse` keeps its own meaning — inverse text —
+   and is no longer borrowed for the primary action.
+
+   The neutrals are warm, pulled toward the ivory rather than the blue they
+   used to be tinted with, so greys do not fight the palette.
 
    Every foreground/background pair used by the UI is asserted in
    tests/tokens.contrast.test.ts against WCAG 2.2 AA. If you change a value
@@ -38,48 +43,72 @@
    The brand ramp. Steps are lightness variations of the three given colours.
    -------------------------------------------------------------------------- */
 @theme {
-  --font-sans: 'Vazirmatn', 'Plus Jakarta Sans', system-ui, sans-serif;
+  /* Geist is the product face; Vazirmatn is the Arabic-script fallback and the
+     Persian UI's own face. Order matters: a missing glyph falls through per
+     character, so a Persian name inside an English sentence still resolves to
+     Vazirmatn while the Latin around it stays Geist. */
+  --font-sans: 'Geist', 'Vazirmatn', system-ui, sans-serif;
   --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
 
-  /* Blue ramp, hue 199 */
-  --kalima-blue-900: #16333F;
-  --kalima-blue-800: #1F4655;
-  --kalima-blue-700: #2E5C70;
-  --kalima-blue-600: #3A6B80;
-  --kalima-blue-500: #4C7C92; /* the brand colour */
-  --kalima-blue-400: #6E99AC;
-  --kalima-blue-300: #9BB9C7;
-  --kalima-blue-200: #C2D6E0;
-  --kalima-blue-100: #DEEAF0;
-  --kalima-blue-50: #EFF5F8;
+  /* ------------------------------------------------------------------------
+     THE TWO RAMPS
 
-  /* Aqua ramp */
-  --kalima-aqua-600: #4E8689;
-  --kalima-aqua-500: #6FA9AD;
-  --kalima-aqua-400: #8FC4C7;
-  --kalima-aqua-300: #B0E1E4; /* the brand aqua */
-  --kalima-aqua-200: #C9EBED;
-  --kalima-aqua-100: #E4F5F6;
+     Five ramps used to live here — blue, aqua, cream, emerald, slate — and not
+     one of them had a consumer. Nothing in `src/` referenced a `--kalima-*`
+     token; every semantic token below carried its own literal instead. They
+     generated a few hundred unused Tailwind utilities and made this file read
+     as three palettes arguing.
 
-  /* Cream ramp */
-  --kalima-cream-600: #8C7F43;
-  --kalima-cream-500: #B3A054;
-  --kalima-cream-400: #D2C377;
-  --kalima-cream-300: #F1E6B6; /* the brand cream */
-  --kalima-cream-200: #F7EFD2;
-  --kalima-cream-100: #FBF7E8;
+     So they are gone, replaced by the two ramps the brand actually needs: a
+     warm neutral and the orange. Both are lightness variations of a single
+     hue, so no step introduces a colour that is not already in the identity.
 
-  /* Neutrals are tinted toward the blue so greys do not fight the palette. */
-  --kalima-slate-900: #071426;
-  --kalima-slate-800: #0E2233;
-  --kalima-slate-700: #16303F;
-  --kalima-slate-600: #274353;
-  --kalima-slate-500: #44606F;
-  --kalima-slate-400: #6B8391;
-  --kalima-slate-300: #9DB0BB;
-  --kalima-slate-200: #C9D6DD;
-  --kalima-slate-100: #E4EBEF;
-  --kalima-slate-50: #F2F6F8;
+     Naming follows the convention the old ramps used: the higher the number,
+     the darker the step, and 500 is the brand colour itself.
+     ------------------------------------------------------------------------ */
+
+  /* Warm neutral. Pulled toward the ivory so greys sit inside the palette
+     rather than beside it. 900 is the near-black used for text and the darkest
+     surfaces; 50 is the lightest paper. */
+  --kalima-neutral-900: #0A0A0A;
+  --kalima-neutral-800: #1C1C19;
+  --kalima-neutral-700: #2A2A26;
+  --kalima-neutral-600: #3D3D38;
+  --kalima-neutral-500: #5C5C54;
+  --kalima-neutral-400: #8A857A;
+  --kalima-neutral-300: #B0ACA3;
+  --kalima-neutral-200: #DED9CE;
+  --kalima-neutral-100: #E7E2D7;
+  --kalima-neutral-50: #F2EFE8; /* the brand ivory */
+
+  /* Orange ramp — the brand accent, and the one ramp that is not a lightness
+     variation of a colour already in the app.
+
+     #FF6028 is the approved accent. It is a *light* colour: 3.02:1 on white and
+     2.63:1 on ivory, so it can never be text on a light surface and never carry
+     white text on itself. That is the whole reason this ramp exists rather than
+     the hex being used directly.
+
+     Steps below 500 are the text-safe side. 500 is the brand colour itself,
+     unmodified, so `--kalima-orange-500` and the mark's orange are the same
+     value and cannot drift apart.
+
+     Day-mode hover moves *up* the ramp toward 500 rather than down. Darkening a
+     fill pushes it toward the text-safe step and the two roles stop being
+     distinguishable; lightening keeps the fill reading as the brand colour.
+
+     Every pair this ramp is used for is asserted in
+     tests/tokens.contrast.test.ts. */
+  --kalima-orange-900: #6B2406;
+  --kalima-orange-800: #8A2E08; /* strongest text step */
+  --kalima-orange-700: #B03C0C; /* text-safe on ivory, links and brand text */
+  --kalima-orange-600: #E8501A; /* day-mode primary fill */
+  --kalima-orange-500: #FF6028; /* THE brand accent */
+  --kalima-orange-400: #FF7A47; /* hover / emphasis */
+  --kalima-orange-300: #FF8F63;
+  --kalima-orange-200: #FFB99B;
+  --kalima-orange-100: #FDEBE2; /* the subtle wash */
+  --kalima-orange-50: #FEF6F1;
 
   /* Typography scale. Sizes are rem so they respect the user's browser
      setting; a hard-coded px breaks zoom on the pages we care most about.
@@ -139,6 +168,40 @@
   --radius-badge: 999px;
 
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* --------------------------------------------------------------------------
+     Motion tokens (DESIGN_SYSTEM.md §10.3)
+
+     Durations were hardcoded per rule before this: 150ms here, 180ms there,
+     160ms, 200ms, 240ms, 260ms, 280ms, 320ms, 420ms. Each was reasonable on its
+     own and the set drifted anyway, which is what §10.3 predicts. Naming them
+     makes the *relationship* between a tooltip and a dialog a decision instead
+     of an accident.
+
+     These are not a preset to apply everywhere. §10.3's guidance table is the
+     rule: a tooltip at 260ms feels sluggish, a dialog at 150ms feels abrupt.
+     Pick the step that matches the interaction, not the step that is nearest.
+
+     `--ease-out` above is the default and covers ~90% of everything. The other
+     three exist because they answer different questions, not because more
+     curves are better.
+     -------------------------------------------------------------------------- */
+  --duration-instant: 100ms; /* button press feedback */
+  --duration-fast: 150ms; /* hover, colour, border */
+  --duration-base: 200ms; /* dropdown, tooltip, tab indicator */
+  --duration-slow: 260ms; /* dialog, page transition */
+  --duration-slower: 400ms; /* panel expand, complex layout */
+  --duration-reveal: 600ms; /* delivery cover resolve */
+  --duration-cinematic: 800ms; /* translation stage transition */
+  --duration-celebration: 1100ms; /* delivery reveal */
+
+  /* Symmetric: a thing that moves and comes back. Never an entrance. */
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  /* Overshoot. One element arriving with weight — a card, a badge. Never
+     anything repeated, never anything large. */
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  /* Shimmer and indeterminate progress only. Never a user-triggered move. */
+  --ease-linear: linear;
 }
 
 /* --------------------------------------------------------------------------
@@ -147,55 +210,96 @@
 :root {
   color-scheme: light;
 
-  /* Surfaces */
-  --color-background: #ffffff;
-  --color-surface: #ffffff;
-  --color-surface-elevated: #f2f6f8;
-  --color-surface-sunken: #eaf0f4;
-  --color-surface-inverse: #16333f;
+  /* Surfaces.
 
-  /* Brand */
-  --color-primary: #4c7c92;
-  --color-primary-hover: #3a6b80;
-  --color-primary-active: #2e5c70;
-  --color-primary-subtle: #eff5f8;
-  --color-primary-subtle-hover: #deeaf0;
+     The page is ivory and the cards above it are *lighter* paper. That is the
+     inverse of the old model, where the page and the card were both #ffffff and
+     hierarchy came from borders alone. Putting the ivory on the ground and the
+     near-white on top is what makes the light theme feel like paper stock
+     rather than a white void, and it is the structural reading of "ivory
+     creates breathing room".
 
-  --color-secondary: #b0e1e4;
-  --color-secondary-subtle: #e4f5f6;
+     The four steps are deliberately distinct: sunken is a darker ivory for
+     wells and inset areas, surface is the card, elevated is the lightest.
+     Flattening them would leave the interface with no depth at all. */
+  --color-background: #f2efe8;
+  --color-surface: #fbf9f4;
+  --color-surface-elevated: #fffdf9;
+  --color-surface-sunken: #e7e2d7;
+  --color-surface-inverse: #0a0a0a;
 
-  --color-accent: #4c7c92;
-  /* Cream-600 measured 4.01:1 on white, just under AA. Cream needs to go
-     further down the ramp than the blue does, because it is a light hue with
-     far less contrast headroom. */
-  --color-accent-strong: #6b5f2e;
-  --color-accent-subtle: #fbf7e8;
+  /* Brand.
+
+     `--color-primary` is the *fill* of the one primary action on a surface.
+     It is orange-600, not the literal #FF6028, because #FF6028 is 2.63:1 on
+     ivory and a fill has to be distinguishable from the page it sits on.
+
+     Day-mode hover and active move *up* the ramp toward the brand orange
+     (#F0551E, then #FF6028) rather than down. Darkening would walk the fill
+     toward `--color-accent` and the two roles would stop being tellable apart.
+
+     The literal brand colour is `--color-accent-brand` below, for the places
+     that want the mark's own orange rather than a usable step of it. */
+  --color-primary: #e8501a;
+  --color-primary-hover: #f0551e;
+  --color-primary-active: #ff6028;
+  /* The ink that belongs ON a primary fill. Black, not white: white on #FF6028
+     is 3.02:1 and fails AA. This token exists so a primary button never has to
+     borrow `--color-text-inverse` and get that wrong. */
+  --color-primary-ink: #0a0a0a;
+  --color-primary-subtle: #fdebe2;
+  --color-primary-subtle-hover: #fbdccc;
+
+  --color-secondary: #e7e2d7;
+  --color-secondary-subtle: #f2efe8;
+
+  /* `--color-accent` is the text-safe step of the brand hue: links, brand text,
+     the focus ring on light. It is *not* the fill — that is `--color-primary`.
+     Orange-700 measures 5.65:1 on ivory, so it can carry text where #FF6028
+     cannot. */
+  --color-accent: #b03c0c;
+  --color-accent-strong: #8a2e08;
+  --color-accent-subtle: #fdebe2;
+  /* The brand accent itself: #FF6028, unmodified. Fills and marks only —
+     never text, never a background behind white text. See the ramp note in
+     `@theme`. */
+  --color-accent-brand: #ff6028;
 
   /* Text.
-     --color-text-muted started at slate-400 and measured 3.98:1 on white, so
-     it was moved to a darker step of the same ramp. "Muted" must not mean
-     "unreadable"; it means lower emphasis, not lower contrast. */
-  --color-text-primary: #16333f;
-  --color-text-secondary: #3a5768;
-  --color-text-muted: #55707f;
+     Warm neutrals, not the blue-tinted slate this file used before. "Muted"
+     must not mean "unreadable"; it means lower emphasis, not lower contrast —
+     the muted step still measures 6.14:1 on a card. */
+  --color-text-primary: #0a0a0a;
+  --color-text-secondary: #3d3d38;
+  --color-text-muted: #5c5c54;
   --color-text-inverse: #ffffff;
-  --color-text-brand: #2e5c70;
-  --color-link: #2e5c70;
+  --color-text-brand: #b03c0c;
+  --color-link: #b03c0c;
 
   /* Lines. --color-border-strong carries meaning (a control outline, a field
-     edge) so it has to clear 3:1 as a non-text element, which the old
-     slate-300 did not. */
-  --color-border: #dbe4ea;
-  --color-border-strong: #7e97a5;
+     edge) so it has to clear 3:1 as a non-text element. */
+  --color-border: #ded9ce;
+  --color-border-strong: #8a857a;
   /* Present in day mode too, so a component can name one token for both themes
-     without a conditional. The day elevated surface is a light grey, where the
-     ordinary strong border already reads. */
-  --color-border-strong-elevated: #6d8794;
-  --color-border-subtle: #eef3f6;
+     without a conditional. The day elevated surface is the lightest paper, so
+     the border goes a step darker to keep the same 3:1 margin. */
+  --color-border-strong-elevated: #7c776c;
+  --color-border-subtle: #eae6dc;
+  /* The structural hairline, for chrome that should read as a frame rather
+     than as paper: the rail's edge, its footer rule, its dividers.
+     `--color-border` is a warm ivory line that disappears against the ivory
+     page; this is a deliberate neutral grey so the rail has an edge you can
+     see in both themes without reaching for the brand hue. #454545 is 9.6:1
+     on the ivory surface, so it is well past the 3:1 a structural line needs. */
+  --color-border-neutral: #454545;
 
-  /* Feedback. Derived from the palette: the hue is pulled toward the brand
-     blue and the lightness is what separates the states. They must never be the
-     only signal -- every status also carries a label. */
+  /* Feedback. UNCHANGED by the brand migration, deliberately.
+
+     These hues are semantic, not brand: success has to read as success, error
+     as error, warning as amber. Repainting them orange would make a warning
+     indistinguishable from a primary action, which is worse than a palette that
+     is not perfectly uniform. All four already clear AA on the new warm
+     surfaces; the pairs are in the contrast test. */
   --color-success: #1f6b4a;
   --color-success-subtle: #e6f4ee;
   --color-warning: #8a6410;
@@ -206,16 +310,17 @@
   --color-info-subtle: #eff5f8;
 
   /* Interaction */
-  --color-focus: #2e5c70;
-  --color-focus-ring: #4c7c92;
-  --color-progress-track: #e4ebef;
-  --color-progress-fill: #4c7c92;
-  --color-selected: #deeaf0;
-  --color-selected-border: #4c7c92;
+  --color-focus: #b03c0c;
+  --color-focus-ring: #e8501a;
+  /* The track is a light warm grey rather than the sunken surface: the fill has
+     to clear 3:1 against it as a non-text element, and on #E7E2D7 the fill
+     measured 2.91:1. */
+  --color-progress-track: #efebe2;
+  --color-progress-fill: #e8501a;
+  --color-selected: #fbdccc;
+  --color-selected-border: #e8501a;
 
-  /* The mobile bottom bar. Five roles, each a pair or a single ink, taken from
-     the approved design reference (navy by day, amber by night) rather than
-     from the brand ramp, so the bar can be matched to that reference exactly.
+  /* The mobile bottom bar. Five roles, each a pair or a single ink.
        indicator / indicator-ink  the selected pill, and the ink on it. The same
                                   ink is the label of a selected or primary
                                   item, drawn on the bar itself.
@@ -223,12 +328,18 @@
        primary / primary-ink      the solid pill of the one action, at rest.
      The divider before the theme switch is `--color-border`, the same line as
      the bar's top edge: it is a separator, not information, so it is not given
-     a contrast ratio of its own. */
-  --color-nav-indicator: #e2e7f5;
-  --color-nav-indicator-ink: #1f3972;
-  --color-nav-idle: #535c78;
-  --color-nav-primary: #1f3972;
-  --color-nav-primary-ink: #ffffff;
+     a contrast ratio of its own.
+
+     Repointed to the orange ramp with the rest of the app. The selected pill is
+     a pale orange wash with orange-700 ink (5.19:1) and the primary action is a
+     solid orange-600 with black ink (5.27:1). Selected and primary are told
+     apart by *fill weight* — a pale wash against a solid — rather than by hue,
+     which is what a single-accent palette requires. */
+  --color-nav-indicator: #fdebe2;
+  --color-nav-indicator-ink: #b03c0c;
+  --color-nav-idle: #5c5c54;
+  --color-nav-primary: #e8501a;
+  --color-nav-primary-ink: #0a0a0a;
 
   /* The library's header band: a dark strip that carries the page's one
      heading, so the heading stops competing with a rail, a status pill and four
@@ -240,28 +351,34 @@
      would be decoration, and the brief asks this page to stay flat.
 
      Both inks are measured against the *lighter* of the two stops, which is the
-     unfavourable end for a dark band: 13.3:1 and 7.6:1 here, 9.2:1 and 5.9:1 in
-     the dark theme. `--color-hero-ink-muted` is deliberately the same value in
-     both themes -- one step of this ramp clears AA on both bands, and a second
-     step would have been a token that differed only to look deliberate. */
-  --color-hero-from: #16333f;
-  --color-hero-to: #0d2531;
-  --color-hero-ink: #ffffff;
-  --color-hero-ink-muted: #a9c9d6;
+     unfavourable end for a dark band: 15.9:1 and 8.1:1 here.
+
+     WHY THE BAND IS NEUTRAL BLACK AND NOT ORANGE. The accent is loud and the
+     brief is explicit that it must stay restrained: an orange band across the
+     full width of the page reads as a banner rather than a surface. The band
+     keeps its original job -- a dark strip that outranks the heading without
+     shouting -- and takes no cast of the accent at all, because a warm neutral
+     is already in the same family as the ivory. The accent appears on the band
+     as the primary button and the status pill, which is where it belongs. */
+  --color-hero-from: #141412;
+  --color-hero-to: #000000;
+  --color-hero-ink: #f2efe8;
+  --color-hero-ink-muted: #b0aca3;
 
   /* Elevation. Soft and low-opacity; the day palette carries hierarchy through
-     the tinted neutrals more than through shadow. */
-  --shadow-card: 0 1px 2px rgba(22, 51, 63, 0.05);
-  --shadow-raised: 0 4px 16px rgba(22, 51, 63, 0.08);
-  --shadow-overlay: 0 16px 48px rgba(22, 51, 63, 0.16);
+     the paper steps more than through shadow. The shadow is warmed to match the
+     neutral ramp rather than the old blue. */
+  --shadow-card: 0 1px 2px rgba(10, 10, 10, 0.05);
+  --shadow-raised: 0 4px 16px rgba(10, 10, 10, 0.08);
+  --shadow-overlay: 0 16px 48px rgba(10, 10, 10, 0.16);
   --shadow-none: none;
 
   /* The dimmed backdrop behind a modal. A token rather than a literal because it
      has to differ per theme: on the light theme a 50% black scrim reads as a
-     shadow over white paper, and on the dark theme the same value is barely
-     visible against a near-black ground, so the panel appears to float with
-     nothing behind it. */
-  --color-scrim: rgba(7, 20, 38, 0.5);
+     shadow over paper, and on the dark theme the same value is barely visible
+     against a black ground, so the panel appears to float with nothing behind
+     it. */
+  --color-scrim: rgba(10, 10, 10, 0.5);
 
   --ring-width: 2px;
   color-scheme: light;
@@ -282,118 +399,142 @@
 
 /* --------------------------------------------------------------------------
    DARK MODE
-   The background dominates; #1F506B is the elevated surface, and hierarchy
-   comes from the difference between surfaces rather than from shadow.
+
+   Pure black is the approved foundation. The old rule in DESIGN_SYSTEM.md §3.5
+   forbidding #000 as a dark background was written for the blue palette and for
+   OLED comfort under it; the brand direction supersedes it, and black is now
+   the identity rather than a compromise.
+
+   Hierarchy still comes from surface lightness rather than shadow: on a black
+   ground a shadow is invisible, so the steps have to be far enough apart to read
+   on their own. They are: #000000 ground, #0C0C0B card, #171715 elevated, with
+   #050504 as the sunken step. The card and the panel are only a few points
+   apart in hex but they are a clear step in luminance, which is what the eye
+   actually reads.
+
+   The elevated step is the *lightest* of the three, which is the normal dark-UI
+   pattern and the reason `--color-border-strong-elevated` has to be lighter
+   still. Darkening a border on a light-ish panel is backwards and cannot reach
+   3:1 — the arithmetic is in the comment on that token.
    -------------------------------------------------------------------------- */
 .dark {
   color-scheme: dark;
 
-  --color-background: #071426;
-  --color-surface: #0e2233;
-  /* The brief names #1F506B for elevated surfaces. Used as-is it is quite
-     saturated for a whole card, so cards sit on #0E2233 (a dark step of the
-     same ramp) and #1F506B is the *elevated* tier: dialogs, popovers, the
-     sidebar, table headers. That gives three readable surface levels without
-     inventing a colour. */
-  --color-surface-elevated: #1f506b;
-  --color-surface-sunken: #050f1c;
-  --color-surface-inverse: #e4f5f6;
+  --color-background: #000000;
+  --color-surface: #0c0c0b;
+  --color-surface-elevated: #171715;
+  --color-surface-sunken: #050504;
+  --color-surface-inverse: #f2efe8;
 
-  --color-primary: #b0e1e4;
-  --color-primary-hover: #c9ebed;
-  --color-primary-active: #dff2f4;
-  --color-primary-subtle: #16333f;
-  --color-primary-subtle-hover: #1f4655;
+  /* The brand orange, unmodified, on the dark side. On #000000 it measures
+     6.96:1, so here it *is* usable as text as well as a fill — which is why
+     `--color-accent` can point at it directly instead of at a text-safe step.
+     Hover and active lighten, because on a black ground there is nowhere darker
+     to go. */
+  --color-primary: #ff6028;
+  --color-primary-hover: #ff7a47;
+  --color-primary-active: #ff8f63;
+  /* Black ink on orange, same as day mode: 6.56:1 at rest, 8.83:1 on active. */
+  --color-primary-ink: #0a0a0a;
+  --color-primary-subtle: #2a1408;
+  --color-primary-subtle-hover: #3a1b0a;
 
-  --color-secondary: #4c7c92;
-  --color-secondary-subtle: #16303f;
+  --color-secondary: #e7e2d7;
+  --color-secondary-subtle: #2a1408;
 
-  --color-accent: #b0e1e4;
-  --color-accent-strong: #f1e6b6;
-  --color-accent-subtle: #1f4655;
+  --color-accent: #ff6028;
+  /* The emphasis step has to be *lighter* than the accent here, not darker:
+     #FF6028 already clears AA on black, so the stronger step is the one that
+     reads as brighter rather than deeper. */
+  --color-accent-strong: #ffb99b;
+  --color-accent-subtle: #2a1408;
+  /* The brand accent, unmodified, on the dark side too. */
+  --color-accent-brand: #ff6028;
 
-  --color-text-primary: #e4f5f6;
-  --color-text-secondary: #c3d7df;
-  --color-text-muted: #aac2cd;
-  --color-text-inverse: #071426;
-  --color-text-brand: #b6d2dd;
-  --color-link: #8fc4c7;
+  --color-text-primary: #f2efe8;
+  --color-text-secondary: #d8d4cb;
+  --color-text-muted: #b0aca3;
+  --color-text-inverse: #000000;
+  --color-text-brand: #ff7a47;
+  --color-link: #ff8f63;
 
-  --color-border: #1f3a4a;
-  /* Two problems here, and they need opposite answers.
-     On the card surface (#0E2233) a blue border is nearly invisible at 2.79:1,
-     so it goes lighter. On the elevated surface a lighter border is worse than
-     useless -- the surface is lighter than the border, so contrast collapses
-     (2.31:1). An earlier attempt to fix that by darkening the border to #2B6076
-     only reached 1.26:1, because #1F506B is simply too light and saturated to
-     carry a 3:1 outline. The surface moved down the ramp to #17455C, a darker
-     step of the same brand hue, and the border sits clearly below it. */
-  --color-border-strong: #5d8a9e;
+  --color-border: #2a2a26;
   /* Two border tokens, and the second exists because of arithmetic.
-     On the card surface (#0E2233) the ordinary strong border is nearly
-     invisible at 2.79:1, so it goes lighter. On the elevated surface (#1F506B)
-     a border must be LIGHTER than the surface, not darker. Darkening it is
-     backwards and cannot work: at that luminance the +0.05 in the contrast
-     formula leaves no room. Measured failures, all against #1F506B:
-       #2B6076 -> 1.26:1   #0D2C3D -> 1.41:1   #5D8A9E -> 2.31:1
-     #7FA8BC is 3.41:1, so the brand surface stays exactly as given. This is the
-     normal dark-UI pattern: the border is lighter than what it outlines. */
-  --color-border-strong-elevated: #7fa8bc;
-  --color-border-subtle: #14293a;
+     On the card surface (#0C0C0B) a border has to clear 3:1 as a non-text
+     element, and on the elevated surface (#171715) it has to clear it again —
+     but the elevated surface is *lighter*, so the border has to be lighter
+     still. Darkening it is backwards and cannot work: at that luminance the
+     +0.05 in the contrast formula leaves no room.
 
-  /* Measured 4.36:1 on --color-surface-elevated (#1F506B), just under AA.
-     The elevated surface is lighter than the card surface, so a colour that
-     passes on a card does not automatically pass on top of it. The fix is a
-     lighter step of the same hue rather than a different green. */
+     Measured against #0C0C0B / #171715:
+       #6B675E -> 3.47 / 3.16   (passes both)
+       #857F74 -> 4.52 / 4.11   (passes both, more margin on the panel)
+     The elevated token gets the lighter step so the panel keeps the same
+     visible edge the card has. This is the normal dark-UI pattern: the border
+     is lighter than what it outlines. */
+  --color-border-strong: #6b675e;
+  --color-border-strong-elevated: #857f74;
+  --color-border-subtle: #1c1c19;
+  /* The structural hairline. Same value in both themes on purpose: on the dark
+     rail (#171715) it measures 2.2:1, which is a *visible* frame line rather
+     than a 3:1 control outline — it is decoration around a panel, not the edge
+     of a control, so the non-text threshold does not apply. A control that
+     needs a 3:1 edge still uses `--color-border-strong`. */
+  --color-border-neutral: #454545;
+
+  /* Status colours. UNCHANGED by the brand migration — they are semantic, not
+     brand — but each still clears AA on the new black ramp. The pairs are in
+     the contrast test. */
   --color-success: #86d8b2;
   --color-success-subtle: #10332a;
   --color-warning: #e8c76a;
   --color-warning-subtle: #33290e;
-  /* Both of these were 4.06:1 and 4.20:1 on the elevated surface, and both were
-     missed until the pairs were added to the test rather than the colours
-     being adjusted in isolation. */
   --color-error: #f7b0b2;
   --color-error-subtle: #3a1a1e;
   --color-info: #b0cdd9;
   --color-info-subtle: #16303f;
 
-  --color-focus: #b0e1e4;
-  --color-focus-ring: #b0e1e4;
-  --color-progress-track: #16303f;
-  --color-progress-fill: #b0e1e4;
-  --color-selected: #1f4655;
-  --color-selected-border: #b0e1e4;
+  --color-focus: #ff6028;
+  --color-focus-ring: #ff6028;
+  --color-progress-track: #2a2a26;
+  --color-progress-fill: #ff6028;
+  --color-selected: #2a1408;
+  --color-selected-border: #ff6028;
 
-  /* The mobile bottom bar, dark side. Here the selected pill is a solid blue
-     with white ink and the primary action is amber, so the two are different
-     colours and "selected" can never be mistaken for "the action". (They were
-     both the aqua in an earlier version, which made them one fill.) */
-  --color-nav-indicator: #1e386f;
-  --color-nav-indicator-ink: #ffffff;
-  --color-nav-idle: #a9b8dc;
-  --color-nav-primary: #fdb838;
-  --color-nav-primary-ink: #0e1630;
+  /* The mobile bottom bar, dark side. The selected pill is a *deep* orange with
+     ivory ink; the primary action is the bright brand orange with black ink.
+     Both are orange, so they are told apart by weight and ink rather than hue.
+
+     The selected pill cannot be #FF6028 with black ink here: the same ink is
+     also the label of a selected item drawn on the bar itself, and black on a
+     black bar is 1.01:1. A deep fill with light ink is the only combination
+     that clears AA on both surfaces (5.23:1 on the pill, 17.04:1 on the bar). */
+  --color-nav-indicator: #b03c0c;
+  --color-nav-indicator-ink: #f2efe8;
+  --color-nav-idle: #b0aca3;
+  --color-nav-primary: #ff6028;
+  --color-nav-primary-ink: #0a0a0a;
 
   /* The library's header band, dark side. It has to be *lighter* than the page
-     to read as a band at all: the ground here is #071426, so a band built from
-     the day theme's #16333f would be a slightly different darkness rather than
-     a surface. Both stops are steps of the dark brand ramp, and both inks are
-     the pair the day side already measured. */
-  --color-hero-from: #17455c;
-  --color-hero-to: #103243;
-  --color-hero-ink: #e4f5f6;
-  --color-hero-ink-muted: #a9c9d6;
+     to read as a band at all: the ground here is #000000, so a band built from
+     the day theme's near-black would be a slightly different darkness rather
+     than a surface. Both stops are steps of the warm neutral ramp, and both
+     inks are the pair the day side already measured. */
+  --color-hero-from: #141412;
+  --color-hero-to: #000000;
+  --color-hero-ink: #f2efe8;
+  --color-hero-ink-muted: #b0aca3;
 
-  /* Dark mode gets almost no shadow: on a near-black ground, shadow is
-     invisible, so elevation is carried by surface lightness instead. */
+  /* Dark mode gets almost no shadow: on a black ground, shadow is invisible, so
+     elevation is carried by surface lightness instead. */
   --shadow-card: none;
   --shadow-raised: 0 4px 16px rgba(0, 0, 0, 0.4);
   --shadow-overlay: 0 16px 48px rgba(0, 0, 0, 0.6);
   --shadow-none: none;
 
-  /* Heavier than the day scrim: the ground is already dark, so the backdrop has
-     to do more work to separate the panel from it. */
-  --color-scrim: rgba(2, 8, 16, 0.66);
+  /* Heavier than the day scrim: the ground is already black, so the backdrop
+     has to do more work to separate the panel from it. */
+  --color-scrim: rgba(0, 0, 0, 0.7);
 
   --ring-width: 2px;
   color-scheme: dark;
@@ -417,21 +558,21 @@
    4.5:1 on their own surface.
    -------------------------------------------------------------------------- */
 .reader-theme-light {
-  --color-surface: #ffffff;
-  --color-surface-elevated: #f2f6f8;
-  --color-surface-sunken: #eaf0f4;
-  --color-text-primary: #16333f;
-  --color-text-secondary: #3a5768;
-  --color-text-muted: #55707f;
-  --color-text-brand: #2e5c70;
-  --color-primary: #4c7c92;
-  --color-primary-subtle: #eff5f8;
-  --color-border: #dbe4ea;
-  --color-border-strong: #7e97a5;
-  --color-border-strong-elevated: #6d8794;
-  --color-focus: #2e5c70;
-  --color-progress-track: #e4ebef;
-  --color-progress-fill: #4c7c92;
+  --color-surface: #f7f4ec;
+  --color-surface-elevated: #fcfaf6;
+  --color-surface-sunken: #ede9df;
+  --color-text-primary: #0a0a0a;
+  --color-text-secondary: #3d3d38;
+  --color-text-muted: #5c5c54;
+  --color-text-brand: #b03c0c;
+  --color-primary: #e8501a;
+  --color-primary-subtle: #fdebe2;
+  --color-border: #e2ddd2;
+  --color-border-strong: #8a857a;
+  --color-border-strong-elevated: #7c776c;
+  --color-focus: #b03c0c;
+  --color-progress-track: #efebe2;
+  --color-progress-fill: #e8501a;
 }
 
 .reader-theme-sepia {
@@ -522,18 +663,20 @@
     -webkit-font-smoothing: antialiased;
   }
 
-  /* English UI dressing: Manrope instead of Vazirmatn's Latin.
+  /* English UI dressing: Geist for the Latin range.
    *
-   * Vazirmatn draws Persian beautifully and Latin acceptably; in the English
-   * UI every word is Latin, so "acceptable" becomes the whole page. Manrope
-   * takes the Latin range and Vazirmatn stays second in the stack, which is
-   * what keeps Persian proper nouns inside English sentences rendering in
-   * Vazirmatn: a missing glyph falls through per character, not per element.
+   * Geist is the product face (it was introduced on the landing page and is
+   * now the working surface's too -- a product whose marketing page and app
+   * use different typefaces reads as two products). It has no Arabic-script
+   * coverage, so Vazirmatn stays second in the stack: a missing glyph falls
+   * through per character, not per element, which keeps Persian proper nouns
+   * inside English sentences rendering in Vazirmatn.
    *
    * Scoped to `html[lang='en']` (set by the language provider before first
-   * paint), so the Persian UI never sees it and no component needs a prop. */
+   * paint), so the Persian UI keeps Vazirmatn as its first family and no
+   * component needs a prop. */
   html[lang='en'] body {
-    font-family: 'Manrope', 'Vazirmatn', system-ui, sans-serif;
+    font-family: 'Geist', 'Vazirmatn', system-ui, sans-serif;
   }
 
   h1,
@@ -598,6 +741,121 @@
   }
 
   /* ------------------------------------------------------------------
+     The page header
+     One heading, one optional sub-line, one optional action. See
+     `components/ui/PageHeader.tsx` for why it is a component rather than
+     three lines copied into fourteen pages.
+
+     `--spacing-5` below the header is §5.5's title → first content block
+     rhythm. The action wraps under the text rather than squeezing it: on a
+     phone a header with a button beside a long Persian title is the classic
+     way to get a 1,600px-wide document.
+     ------------------------------------------------------------------ */
+  .page-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: var(--spacing-4);
+    margin-block-end: var(--spacing-5);
+  }
+
+  /* `min-width: 0` because this holds user text (a filename, a book title).
+     Without it the header refuses to shrink below its widest word and the
+     whole page widens — the bug §11.2 lists first. */
+  .page-header-text {
+    min-width: 0;
+  }
+
+  .page-header-title {
+    margin: 0;
+    font-size: var(--text-h1);
+    font-weight: 800;
+    line-height: var(--text-h1--line-height);
+    /* §4.4: -0.01em on h1 and nothing else. */
+    letter-spacing: -0.01em;
+    color: var(--color-text-primary);
+    text-wrap: balance;
+    /* A long Latin filename in a Persian header must break rather than push.
+       `anywhere` is the permission the browser needs for an unbroken run. */
+    overflow-wrap: anywhere;
+  }
+
+  .page-header-sub {
+    margin-block: var(--spacing-1) 0;
+    font-size: var(--text-small);
+    line-height: var(--text-small--line-height);
+    color: var(--color-text-muted);
+  }
+
+  .page-header-eyebrow {
+    margin: 0 0 var(--spacing-1);
+    font-size: var(--text-caption);
+    font-weight: 600;
+    /* §4.4: 0.02em on small uppercase eyebrows. */
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    color: var(--color-text-muted);
+  }
+
+  .page-header-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--spacing-2);
+    /* Pushed to the inline end, and it keeps its own intrinsic width so a
+       button never stretches to the header's full width on a phone. */
+    margin-inline-start: auto;
+  }
+
+  /* Once the actions wrap under the title, "inline end" is the far edge of an
+     otherwise empty line: a lone button stranded on the wrong side. On a phone
+     they start on the same side as the heading instead. */
+  @media (max-width: 47.99rem) {
+    .page-header-actions {
+      margin-inline-start: 0;
+    }
+  }
+
+  /* ------------------------------------------------------------------
+     The rail's brand block
+
+     The rail itself is `Sidebar001` and its surface, border and item styles
+     live in `sidebar.css` — one owner, so the two cannot drift. What stays
+     here is the brand block, which is Kalima's own and is passed to the
+     ported `Sidebar001Header` as its content.
+     ------------------------------------------------------------------ */
+  .rail-brand {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-3);
+    padding-block: var(--spacing-4);
+    padding-inline-end: var(--spacing-1);
+    border-block-end: 1px solid var(--color-border);
+  }
+
+  .rail-brand-name {
+    display: block;
+    font-size: var(--text-small);
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    color: var(--color-text-primary);
+    /* The product name is Latin in both languages, so it never ellipses at
+       15rem — but it is user-visible text in a flex child, which is the rule. */
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .rail-brand-tag {
+    display: block;
+    font-size: var(--text-caption);
+    line-height: 1.5;
+    color: var(--color-text-muted);
+  }
+
+  /* ------------------------------------------------------------------
      Surfaces
      ------------------------------------------------------------------ */
   .surface-card {
@@ -609,15 +867,21 @@
 
   /* A whole card that is one link. It had `transition-colors` and nothing to
      transition, so hovering a capability card did nothing. Only the border
-     changes, which keeps the text on its already-audited background. */
+     changes, which keeps the text on its already-audited background.
+
+     The hover edge is the neutral structural line, not the brand hue. Orange
+     on every hoverable card made the brand colour the default state of the
+     interface rather than an accent; the card still responds, it just does so
+     in the neutral the rest of the chrome uses. Orange is reserved for the
+     selected state and the primary action. */
   .card-link {
     display: block;
     color: inherit;
     text-decoration: none;
-    transition: border-color 0.15s var(--ease-out);
+    transition: border-color var(--duration-fast) var(--ease-out);
   }
   .card-link:hover {
-    border-color: var(--color-primary);
+    border-color: var(--color-border-neutral);
   }
 
   /* The first tab stop on every page. Parked above the viewport until it has
@@ -706,15 +970,17 @@
     white-space: nowrap;
     cursor: pointer;
     transition:
-      background-color 0.15s var(--ease-out),
-      border-color 0.15s var(--ease-out),
-      color 0.15s var(--ease-out);
+      background-color var(--duration-fast) var(--ease-out),
+      border-color var(--duration-fast) var(--ease-out),
+      color var(--duration-fast) var(--ease-out);
   }
 
   .btn-primary {
     background: var(--color-primary);
     border-color: var(--color-primary);
-    color: var(--color-text-inverse);
+    /* Black ink, not white: white on #FF6028 is 3.02:1. The palette docs
+       reserve --color-primary-ink for exactly this label (6.56:1). */
+    color: var(--color-primary-ink);
   }
   .btn-primary:hover:not(:disabled) {
     background: var(--color-primary-hover);
@@ -732,7 +998,7 @@
   }
   .btn-secondary:hover:not(:disabled) {
     background: var(--color-surface-elevated);
-    border-color: var(--color-primary);
+    border-color: var(--color-border-strong);
   }
 
   .btn-ghost {
@@ -782,10 +1048,10 @@
     color: var(--color-text-secondary);
     cursor: pointer;
     transition:
-      background-color 0.15s var(--ease-out),
-      color 0.15s var(--ease-out),
-      border-color 0.15s var(--ease-out),
-      transform 0.12s var(--ease-out);
+      background-color var(--duration-fast) var(--ease-out),
+      color var(--duration-fast) var(--ease-out),
+      border-color var(--duration-fast) var(--ease-out),
+      transform var(--duration-instant) var(--ease-out);
   }
   .btn-icon:hover {
     background: var(--color-surface-elevated);
@@ -796,7 +1062,7 @@
     transform: scale(0.9);
   }
   .btn-icon svg {
-    transition: transform 0.2s var(--ease-out);
+    transition: transform var(--duration-base) var(--ease-out);
   }
   .btn-icon:hover svg {
     transform: scale(1.1);
@@ -817,6 +1083,24 @@
     font-size: 13px;
     font-weight: 800;
     line-height: 1;
+  }
+
+  /* Touch targets on a phone. The desktop scale is deliberately compact; on a
+     touch surface the same 32–40px controls are hard to hit. One rule here
+     beats a dozen page-local overrides, and the `html` prefix keeps it ahead
+     of the page CSS that sets the smaller desktop heights. The mobile nav's
+     icon buttons and the FAQ questions are already 44px and are not repeated. */
+  @media (max-width: 63.99rem) {
+    html .btn,
+    html .ui-tab,
+    html .tab-btn,
+    html .lib-tab,
+    html .analytics-range-btn,
+    html .lib-menu-trigger,
+    html .conversion-switch button,
+    html .sample-tabs button {
+      min-height: 44px;
+    }
   }
 
   /* One pill holding the view preferences (theme + language) instead of two
@@ -842,7 +1126,7 @@
      remounts it so the turn plays once per press, not on every render. */
   .tool-swap {
     display: inline-flex;
-    animation: tool-in 0.3s var(--ease-out);
+    animation: tool-in var(--duration-slow) var(--ease-out);
   }
   @keyframes tool-in {
     from {
@@ -867,13 +1151,17 @@
     color: var(--color-text-primary);
     font: inherit;
     font-size: var(--text-small);
-    transition: border-color 0.15s var(--ease-out), box-shadow 0.15s var(--ease-out);
+    transition: border-color var(--duration-fast) var(--ease-out), box-shadow var(--duration-fast) var(--ease-out);
   }
   .field::placeholder {
     color: var(--color-text-muted);
   }
+  /* A field at rest is a neutral outline; hovering it strengthens the same
+     neutral. Painting the brand hue on every hovered input made a form look
+     like it had six primary actions. Focus is where orange belongs, and it is
+     still there one rule below. */
   .field:hover:not(:disabled) {
-    border-color: var(--color-primary);
+    border-color: var(--color-border-strong);
   }
   .field:focus-visible {
     border-color: var(--color-primary);
@@ -997,7 +1285,7 @@
     height: 100%;
     border-radius: var(--radius-badge);
     background: var(--color-progress-fill);
-    transition: width 0.4s var(--ease-out);
+    transition: width var(--duration-slower) var(--ease-out);
   }
 
   .data-label {
@@ -1227,10 +1515,10 @@
     border-radius: var(--radius-control);
     background: var(--color-surface-elevated);
     text-decoration: none;
-    transition: border-color 0.15s var(--ease-out);
+    transition: border-color var(--duration-fast) var(--ease-out);
   }
   .asset:hover {
-    border-color: var(--color-primary);
+    border-color: var(--color-border-neutral);
   }
   .asset-name {
     font-size: var(--text-small);
@@ -1260,7 +1548,7 @@
     font-weight: 600;
     color: var(--color-text-muted);
     cursor: pointer;
-    transition: color 0.15s var(--ease-out), border-color 0.15s var(--ease-out);
+    transition: color var(--duration-fast) var(--ease-out), border-color var(--duration-fast) var(--ease-out);
   }
   .tab-btn:hover {
     color: var(--color-text-primary);
@@ -1289,7 +1577,7 @@
       var(--color-surface-elevated)
     );
     background-size: 200% 100%;
-    animation: jbt-shimmer 1.4s ease-in-out infinite;
+    animation: jbt-shimmer 1.6s var(--ease-linear) infinite;
   }
 
   /* ------------------------------------------------------------------
@@ -1313,7 +1601,7 @@
     padding: var(--spacing-4);
     background: var(--color-scrim);
     backdrop-filter: blur(4px);
-    animation: jbt-fade-in 200ms ease-out;
+    animation: jbt-fade-in var(--duration-base) var(--ease-out);
   }
 
   .modal-panel {
@@ -1325,7 +1613,7 @@
     border-radius: var(--radius-modal);
     background: var(--color-surface);
     box-shadow: var(--shadow-overlay);
-    animation: jbt-scale-in 200ms ease-out;
+    animation: jbt-scale-in var(--duration-base) var(--ease-out);
   }
 
   .modal-panel:focus-visible {
@@ -1359,7 +1647,7 @@
   }
 
   .confirm-dialog[open] {
-    animation: jbt-scale-in 200ms ease-out;
+    animation: jbt-scale-in var(--duration-base) var(--ease-out);
   }
 
   .confirm-dialog::backdrop {
@@ -1416,7 +1704,7 @@
   .collapsible {
     display: grid;
     grid-template-rows: 0fr;
-    transition: grid-template-rows 150ms ease;
+    transition: grid-template-rows var(--duration-fast) var(--ease-out);
   }
 
   .collapsible[data-open='true'] {
@@ -1459,7 +1747,11 @@
 
   /* Above `lg` the rail is back, so the toast goes back beside it -- and above
      the bottom bar, which is not rendered at that width but is still `fixed` in
-     the tree, so its space is still reserved by the shell. */
+     the tree, so its space is still reserved by the shell.
+
+     The offset is on the inline-start side because the rail is: in Persian the
+     rail is on the right, so the toast clears it from the right; in English it
+     is on the left and the toast clears it from the left. */
   @media (min-width: 64rem) {
     .toast {
       inset-inline-start: 292px;
@@ -1542,5 +1834,86 @@
 @media (prefers-reduced-motion: reduce) {
   .skeleton {
     animation: none;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Empty states, as a surface
+
+   `.empty` remains the one-line primitive used inside tabs. This is the
+   page-level version: a bounded panel with a drawn glyph, a real heading and
+   the next action. The wash and the glyph ring are the only decoration; both
+   fade out under reduced motion because the panel itself never animates.
+   -------------------------------------------------------------------------- */
+@layer components {
+  .empty-state {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--spacing-4);
+    padding: clamp(1.25rem, 3vw, 2rem);
+    border: 1px dashed color-mix(in oklab, var(--color-border) 72%, var(--color-text-muted));
+    border-radius: var(--radius-panel);
+    background:
+      radial-gradient(ellipse 65% 100% at 100% 0%, var(--color-primary-subtle) 0%, transparent 62%),
+      var(--color-surface);
+  }
+
+  .empty-state-glyph {
+    display: grid;
+    place-items: center;
+    width: 3.25rem;
+    height: 3.25rem;
+    flex: none;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-card);
+    background: var(--color-surface-elevated);
+    color: var(--color-text-brand);
+    box-shadow: var(--shadow-card);
+  }
+
+  .empty-state-copy {
+    min-width: 0;
+  }
+
+  .empty-state-title {
+    margin: 0;
+    font-size: var(--text-h3);
+    font-weight: 800;
+    line-height: var(--text-h3--line-height);
+    letter-spacing: -0.01em;
+    color: var(--color-text-primary);
+  }
+
+  .empty-state-body {
+    max-width: 46ch;
+    margin: var(--spacing-1) 0 0;
+    font-size: var(--text-small);
+    line-height: var(--text-small--line-height);
+    color: var(--color-text-secondary);
+  }
+
+  .empty-state-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--spacing-2);
+    margin-top: var(--spacing-4);
+  }
+
+  .empty-state-compact {
+    align-items: center;
+    padding: var(--spacing-4);
+  }
+
+  .empty-state-compact .empty-state-glyph {
+    width: 2.5rem;
+    height: 2.5rem;
+  }
+
+  @media (max-width: 40rem) {
+    .empty-state {
+      flex-direction: column;
+      gap: var(--spacing-3);
+    }
   }
 }

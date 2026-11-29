@@ -1,0 +1,276 @@
+/* --------------------------------------------------------------------------
+   The monitor list
+
+   One row per job. The craft surface is the elevation and the 2px status edge,
+   not a card per record: the monitor is where a professional scans tens of
+   jobs, and a grid of posters is slower to scan than a list.
+   -------------------------------------------------------------------------- */
+.job-list {
+  display: grid;
+  gap: var(--spacing-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.jobs-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--spacing-2);
+  margin-bottom: var(--spacing-4);
+}
+
+@media (min-width: 48rem) {
+  .jobs-stats {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.jobs-stat {
+  position: relative;
+  display: grid;
+  gap: var(--spacing-1);
+  overflow: hidden;
+  padding: var(--spacing-3) var(--spacing-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+}
+
+.jobs-stat::after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: 2px;
+  background: var(--color-border-strong);
+}
+
+.jobs-stat[data-tone='primary']::after { background: var(--color-primary); }
+.jobs-stat[data-tone='success']::after { background: var(--color-success); }
+.jobs-stat[data-tone='error']::after { background: var(--color-error); }
+
+.jobs-stat-label {
+  font-size: var(--text-caption);
+  line-height: var(--text-caption--line-height);
+  color: var(--color-text-muted);
+}
+
+.jobs-stat-value {
+  font-size: var(--text-h2);
+  font-weight: 800;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-primary);
+}
+
+.job-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--spacing-3) var(--spacing-4);
+  align-items: center;
+  min-width: 0;
+  overflow: hidden;
+  padding: var(--spacing-4) var(--spacing-4) var(--spacing-4) var(--spacing-5);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  color: inherit;
+  text-decoration: none;
+  box-shadow: var(--shadow-card);
+  transition:
+    transform var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out);
+}
+
+.job-row-status {
+  position: absolute;
+  inset-block: var(--spacing-3);
+  inset-inline-start: 0;
+  width: 2px;
+  border-radius: 0 2px 2px 0;
+  background: var(--color-border-strong);
+}
+
+.job-row[data-status='running'] .job-row-status,
+.job-row[data-status='queued'] .job-row-status,
+.job-row[data-status='stopping'] .job-row-status { background: var(--color-primary); }
+.job-row[data-status='completed'] .job-row-status { background: var(--color-success); }
+.job-row[data-status='failed'] .job-row-status { background: var(--color-error); }
+.job-row[data-status='paused'] .job-row-status { background: var(--color-warning); }
+
+.job-row:hover {
+  transform: translateY(-1px);
+  border-color: color-mix(in oklab, var(--color-primary) 42%, var(--color-border));
+  box-shadow: var(--shadow-raised);
+}
+
+.job-row-main {
+  display: grid;
+  gap: var(--spacing-1);
+  min-width: 0;
+}
+
+.job-row-titleline {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
+  min-width: 0;
+}
+
+.job-row-name {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-body);
+  font-weight: 700;
+  color: var(--color-text-primary);
+}
+
+.job-row-meta {
+  overflow-wrap: anywhere;
+  font-size: var(--text-caption);
+  line-height: var(--text-caption--line-height);
+  color: var(--color-text-muted);
+}
+
+.job-row-progress {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
+  max-width: 34rem;
+  margin-top: var(--spacing-1);
+}
+
+.job-row-percent {
+  flex: none;
+  min-width: 2.4rem;
+  font-size: var(--text-caption);
+  color: var(--color-text-muted);
+}
+
+.job-row-error {
+  margin: var(--spacing-1) 0 0;
+  font-size: var(--text-caption);
+  line-height: var(--text-caption--line-height);
+  color: var(--color-error);
+}
+
+.job-row-side {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-3);
+}
+
+.job-row-time {
+  font-size: var(--text-caption);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-muted);
+}
+
+.job-row-go {
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: 50%;
+  color: var(--color-text-muted);
+  transition:
+    transform var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out);
+}
+
+[dir='rtl'] .job-row-go svg { transform: scaleX(-1); }
+
+.job-row:hover .job-row-go {
+  border-color: var(--color-primary);
+  color: var(--color-text-brand);
+  transform: translateX(2px);
+}
+
+[dir='rtl'] .job-row:hover .job-row-go { transform: translateX(-2px); }
+
+@media (max-width: 47.99rem) {
+  .job-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .job-row-side {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    padding-top: var(--spacing-2);
+    border-top: 1px solid var(--color-border);
+  }
+
+  .job-row-go {
+    margin-inline-start: auto;
+  }
+}
+
+/* ---- the empty monitor ---- */
+.jobs-empty {
+  display: grid;
+  gap: var(--spacing-4);
+}
+
+.jobs-steps {
+  display: grid;
+  gap: var(--spacing-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 48rem) {
+  .jobs-steps {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.jobs-step {
+  display: grid;
+  gap: var(--spacing-1);
+  padding: var(--spacing-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+
+.jobs-step-index {
+  font-size: var(--text-caption);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--color-text-brand);
+  font-variant-numeric: tabular-nums;
+}
+
+.jobs-step-title {
+  font-size: var(--text-small);
+  font-weight: 800;
+  color: var(--color-text-primary);
+}
+
+.jobs-step-body {
+  font-size: var(--text-caption);
+  line-height: var(--text-caption--line-height);
+  color: var(--color-text-secondary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .job-row,
+  .job-row-go {
+    transition: none;
+  }
+  .job-row:hover,
+  .job-row:hover .job-row-go,
+  [dir='rtl'] .job-row:hover .job-row-go {
+    transform: none;
+  }
+}

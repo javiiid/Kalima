@@ -1,0 +1,267 @@
+/* --------------------------------------------------------------------------
+   Intake
+
+   The page is a sequence, not a form: upload, settle the profile, queue, read.
+   The flow strip states that sequence once at the top; the drop zone is the
+   only primary target on the page and everything else recedes behind it.
+   -------------------------------------------------------------------------- */
+
+.intake-flow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-2) var(--spacing-4);
+  margin: 0 0 var(--spacing-5);
+  padding: 0 0 var(--spacing-4);
+  border-bottom: 1px solid var(--color-border);
+  list-style: none;
+}
+
+.intake-flow-step {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
+  min-width: 0;
+  color: var(--color-text-muted);
+}
+
+.intake-flow-step:not(:last-child)::after {
+  content: '';
+  width: clamp(1rem, 4vw, 3.5rem);
+  height: 1px;
+  margin-inline-start: var(--spacing-2);
+  background: var(--color-border);
+}
+
+.intake-flow-index {
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  flex: none;
+  border: 1px solid var(--color-border);
+  border-radius: 50%;
+  font-size: var(--text-caption);
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.intake-flow-label {
+  font-size: var(--text-caption);
+  line-height: var(--text-caption--line-height);
+  white-space: nowrap;
+}
+
+.intake-flow-step[data-state='current'] {
+  color: var(--color-text-primary);
+  font-weight: 700;
+}
+
+.intake-flow-step[data-state='current'] .intake-flow-index {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-primary-ink);
+  box-shadow: 0 0 0 4px var(--color-primary-subtle);
+}
+
+@media (max-width: 39.99rem) {
+  .intake-flow {
+    gap: var(--spacing-2);
+  }
+
+  .intake-flow-step:not(:last-child)::after {
+    display: none;
+  }
+
+  .intake-flow-label {
+    font-size: var(--text-caption);
+  }
+}
+
+/* ---- the drop zone ---- */
+.drop-zone {
+  position: relative;
+  overflow: hidden;
+  padding: clamp(1.75rem, 5vw, 3.25rem) var(--spacing-5);
+  border-style: dashed;
+  background:
+    radial-gradient(ellipse 60% 90% at 50% 0%, var(--color-primary-subtle) 0%, transparent 65%),
+    var(--color-surface);
+  transition:
+    border-color var(--duration-fast) var(--ease-out),
+    background var(--duration-fast) var(--ease-out),
+    transform var(--duration-base) var(--ease-out);
+}
+
+.drop-zone[data-dragging='true'] {
+  transform: scale(1.004);
+  border-style: solid;
+  box-shadow: 0 0 0 4px var(--color-primary-subtle);
+}
+
+.drop-glyph {
+  display: grid;
+  place-items: center;
+  width: 3.75rem;
+  height: 3.75rem;
+  margin-bottom: var(--spacing-3);
+  border: 1px solid color-mix(in oklab, var(--color-primary) 30%, var(--color-border));
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
+  color: var(--color-text-brand);
+  box-shadow: var(--shadow-card);
+}
+
+.drop-title {
+  font-size: var(--text-h3);
+  font-weight: 800;
+  line-height: var(--text-h3--line-height);
+  letter-spacing: -0.01em;
+  color: var(--color-text-primary);
+}
+
+.drop-hint {
+  max-width: 42ch;
+  margin-top: var(--spacing-1);
+  font-size: var(--text-caption);
+  line-height: var(--text-caption--line-height);
+  color: var(--color-text-muted);
+}
+
+.drop-formats {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--spacing-1);
+  margin-top: var(--spacing-3);
+}
+
+.drop-formats > span {
+  padding: 2px var(--spacing-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+/* ---- panels ---- */
+.intake-panel {
+  transition: border-color var(--duration-fast) var(--ease-out);
+}
+
+.intake-panel:hover {
+  border-color: color-mix(in oklab, var(--color-border) 55%, var(--color-text-muted));
+}
+
+.panel-title {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
+  font-size: var(--text-h3);
+  font-weight: 800;
+  line-height: var(--text-h3--line-height);
+  letter-spacing: -0.01em;
+  color: var(--color-text-primary);
+}
+
+.panel-step {
+  display: inline-grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  flex: none;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-elevated);
+  border: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- the guide ---- */
+.intake-guide {
+  position: relative;
+  overflow: hidden;
+}
+
+.intake-guide::before {
+  content: '';
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 0;
+  height: 2px;
+  background: linear-gradient(to right, var(--color-primary), transparent 80%);
+}
+
+.intake-guide-eyebrow {
+  margin: 0;
+  font-size: var(--text-caption);
+  line-height: var(--text-caption--line-height);
+  color: var(--color-text-brand);
+  font-weight: 600;
+}
+
+.intake-guide-step {
+  display: flex;
+  gap: var(--spacing-3);
+  padding-top: var(--spacing-3);
+  border-top: 1px solid var(--color-border);
+}
+
+.intake-guide-step:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.intake-guide-index {
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  flex: none;
+  border-radius: var(--radius-control);
+  background: var(--color-primary-subtle);
+  color: var(--color-text-brand);
+  font-size: var(--text-caption);
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.intake-guide-title {
+  display: block;
+  font-size: var(--text-label);
+  font-weight: 700;
+  color: var(--color-text-primary);
+}
+
+.intake-guide-body {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--text-caption);
+  line-height: var(--text-caption--line-height);
+  color: var(--color-text-secondary);
+}
+
+@media (min-width: 64rem) {
+  .intake-guide {
+    position: sticky;
+    top: var(--spacing-6);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drop-zone,
+  .intake-panel {
+    transition: none;
+  }
+  .drop-zone[data-dragging='true'] {
+    transform: none;
+  }
+}

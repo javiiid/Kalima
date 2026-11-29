@@ -1,0 +1,217 @@
+/* --------------------------------------------------------------------------
+   THE DELIVERY REVEAL
+
+   DESIGN_SYSTEM.md §10.6: the completed translation gets a memorable but
+   tasteful moment. Total ~1100ms, and it must not block interaction -- the
+   actions are clickable from the instant they are visible, so nothing here is
+   `pointer-events: none` and no animation gates a button.
+
+   The copy says "Your book is ready" with the title, not "Job completed". The
+   difference is the whole point of the surface: a person receives a book, they
+   do not close a ticket.
+   -------------------------------------------------------------------------- */
+
+.deliver {
+  position: relative;
+  display: grid;
+  gap: var(--spacing-5);
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  padding: var(--spacing-6);
+  border: 1px solid var(--color-border-neutral);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
+  overflow: hidden;
+}
+
+@media (min-width: 48rem) {
+  .deliver {
+    grid-template-columns: 200px minmax(0, 1fr);
+    gap: var(--spacing-6);
+  }
+}
+
+/* One emerald wash, slightly stronger than the processing card's: this is the
+   one moment in the flow that earns it. Still a gradient, not a glow. */
+.deliver::before {
+  content: '';
+  position: absolute;
+  inset-block-start: -50%;
+  inset-inline-start: 30%;
+  width: 30rem;
+  height: 30rem;
+  transform: translateX(-50%);
+  background: radial-gradient(circle, var(--color-primary-subtle) 0%, transparent 60%);
+  opacity: 0.9;
+  pointer-events: none;
+}
+
+/* ---- the resolved cover ---------------------------------------------- */
+
+.deliver-cover {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+}
+
+.deliver-cover svg {
+  display: block;
+  width: 100%;
+  max-width: 200px;
+  height: auto;
+  overflow: visible;
+  /* The cover resolves: opacity 0 -> 1, scale .94 -> 1, 600ms, spring. */
+  animation: deliver-cover var(--duration-reveal) var(--ease-spring) both;
+}
+
+@keyframes deliver-cover {
+  from { opacity: 0; transform: scale(0.94); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+.deliver-cover-body {
+  fill: var(--color-surface-elevated);
+  stroke: var(--color-primary);
+  stroke-width: 1.5;
+}
+
+.deliver-cover-line {
+  fill: var(--color-primary);
+  opacity: 0.7;
+}
+
+.deliver-cover-spine {
+  stroke: var(--color-primary);
+  stroke-width: 2;
+  opacity: 0.5;
+}
+
+/* The success mark, drawn rather than swapped in. `stroke-dashoffset` is the
+   pattern already used in `pages/account.css`, so it stays consistent. */
+.deliver-check {
+  fill: none;
+  stroke: var(--color-primary);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  /*
+    The dash geometry and the draw animation now come from the shared
+    `motion-draw` primitive in `motion.css` §13. Only the delay is local: the
+    mark lands after the cover has resolved, not with it.
+  */
+  animation-delay: 0.35s;
+}
+
+/* ---- the copy -------------------------------------------------------- */
+
+.deliver-body {
+  position: relative;
+  display: grid;
+  gap: var(--spacing-3);
+  min-width: 0;
+}
+
+.deliver-eyebrow {
+  font-size: var(--text-caption);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-text-brand);
+}
+
+.deliver-title {
+  margin: 0;
+  font-size: var(--text-h2);
+  font-weight: 800;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  color: var(--color-text-primary);
+}
+
+/* The book's own title, which is data: it can be 150 characters of Latin in an
+   RTL page, so it wraps rather than widening the card. `dir` is set on the
+   element in the component, not here. */
+.deliver-book {
+  margin: 0;
+  font-size: var(--text-small);
+  line-height: 1.6;
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.deliver-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.deliver-fact {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.deliver-fact-label {
+  font-size: var(--text-caption);
+  color: var(--color-text-muted);
+}
+
+.deliver-fact-value {
+  font-size: var(--text-small);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-primary);
+}
+
+/* ---- the actions ----------------------------------------------------- */
+
+/* Staggered 60ms apart, and clickable from the moment they are visible. */
+.deliver-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-2);
+  margin-block-start: var(--spacing-1);
+}
+
+.deliver-actions > * {
+  animation: deliver-action var(--duration-slow) var(--ease-out) both;
+}
+
+.deliver-actions > *:nth-child(1) { animation-delay: 0.42s; }
+.deliver-actions > *:nth-child(2) { animation-delay: 0.48s; }
+.deliver-actions > *:nth-child(3) { animation-delay: 0.54s; }
+.deliver-actions > *:nth-child(4) { animation-delay: 0.6s; }
+
+@keyframes deliver-action {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* ---- reduced motion -------------------------------------------------- */
+
+/* Everything appears immediately, with no stagger and no draw. The actions are
+   not hidden behind an animation that no longer runs. */
+@media (prefers-reduced-motion: reduce) {
+  .deliver::before {
+    opacity: 0.55;
+  }
+
+  .deliver-cover svg,
+  .deliver-check,
+  .deliver-actions > * {
+    animation: none !important;
+  }
+
+  .deliver-check {
+    stroke-dashoffset: 0;
+  }
+
+  .deliver-actions > * {
+    opacity: 1;
+    transform: none;
+  }
+}

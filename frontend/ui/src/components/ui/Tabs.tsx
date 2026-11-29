@@ -1,5 +1,7 @@
 import { Fragment, useRef } from 'react'
 import type { KeyboardEvent, ReactNode } from 'react'
+import { motion } from 'motion/react'
+import { layoutSpring } from '@/lib/motion.ts'
 
 /**
  * A tablist with the full WAI-ARIA keyboard contract.
@@ -124,8 +126,24 @@ export function Tabs<K extends string>({ idBase, items, active, onChange, label 
               className="ui-tab"
               onClick={() => onChange(item.key)}
             >
-              {item.icon}
-              {item.label}
+              {/* The indicator is a shared-layout element, so it *travels*
+                  between tabs instead of blinking out of one and into the
+                  next. It is the Craft reference's `layoutId` pattern; the
+                  `idBase` keeps two tab lists on one page from claiming the
+                  same id, which would make the indicator fly across the
+                  screen between them. */}
+              {selected ? (
+                <motion.span
+                  layoutId={`tab-indicator-${idBase}`}
+                  className="ui-tab-indicator"
+                  aria-hidden="true"
+                  transition={layoutSpring}
+                />
+              ) : null}
+              <span className="ui-tab-label">
+                {item.icon}
+                {item.label}
+              </span>
             </button>
           </Fragment>
         )

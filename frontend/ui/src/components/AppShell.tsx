@@ -6,6 +6,8 @@ import type { StringKey } from '@/i18n/fa.ts'
 import { NAV } from './nav'
 import { NavIcon } from './NavIcon'
 import { MobileNav } from './MobileNav'
+import { AccountControl } from './sidebar/AccountMenu'
+import { CursorGlow } from './motion/CursorGlow'
 
 /**
  * The KALIMA mark.
@@ -48,169 +50,36 @@ export function KalimaMark({
 }
 
 /**
- * The theme switch.
- *
- * It lives here, in the chrome that is on every page, rather than being copied
- * into individual pages. It used to appear on both the dashboard and the account
- * page, which meant two places to keep in step and no way to switch theme from
- * anywhere else -- the reader, the library and the workspace had no control at
- * all.
- */
-export function ThemeToggle() {
-  const { theme, toggle } = useTheme()
-  const { t } = useLanguage()
-  const dark = theme === 'dark'
-  return (
-    <button
-      type="button"
-      onClick={toggle}
-      aria-pressed={dark}
-      /* The accessible name is fixed and `aria-pressed` carries the state.
-         The name used to flip with the theme as well, so a screen reader in
-         dark mode heard "turn on light mode, pressed" -- a label and a state
-         that contradict each other. The tooltip may still name the action. */
-      aria-label={t('shell.darkMode')}
-      title={dark ? t('shell.darkModeOn') : t('shell.darkModeOff')}
-      className="btn-icon"
-    >
-      <span key={dark ? 'dark' : 'light'} className="tool-swap">
-        <ThemeIcon dark={dark} />
-      </span>
-    </button>
-  )
-}
-
-/**
- * The language switch.
- *
- * Beside the theme switch in every chrome that carries one, for the same
- * reason: a preference that is only reachable from one page is not
- * reachable. The button names the *other* language in its own script --
- * "EN" here, "فا" there -- so it is readable whichever side you are on.
- */
-export function LanguageToggle() {
-  const { lang, setLang, t } = useLanguage()
-  const english = lang === 'en'
-  return (
-    <button
-      type="button"
-      onClick={() => setLang(english ? 'fa' : 'en')}
-      aria-pressed={english}
-      aria-label={t('shell.language')}
-      title={t(english ? 'shell.languageToFa' : 'shell.languageToEn')}
-      className="btn-icon btn-lang"
-    >
-      <GlobeIcon />
-      <span aria-hidden="true">{english ? 'فا' : 'EN'}</span>
-    </button>
-  )
-}
-
-/**
- * A globe on the same 24px / 1.75 stroke as `NavIcon`, so the language pill
- * reads as one of the set rather than as text in a box -- which is what the
- * bare "EN"/"فا" square was.
- */
-function GlobeIcon() {
-  return (
-    <svg
-      width={16}
-      height={16}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={1.75}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      focusable="false"
-    >
-      <circle cx="12" cy="12" r="10" />
-      <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
-      <path d="M2 12h20" />
-    </svg>
-  )
-}
-
-/**
- * Sun in the light theme, moon in the dark one: the icon shows the theme that
- * is on. That is what `aria-pressed` reports, so the picture and the state agree
- * (the reverse -- showing where the press goes -- put a sun on a button that
- * says "dark mode: on").
- *
- * Drawn on the same 24px / 1.75 stroke as `NavIcon`. The glyphs it replaces
- * (U+2600, U+25D0) are text characters, so each platform drew them from a
- * different font -- an emoji-style sun on phones, a hairline half-circle on
- * Windows -- and neither matched the rail's outline icons.
- */
-function GearIcon() {
-  return (
-    <svg
-      width={18}
-      height={18}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={1.75}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      focusable="false"
-    >
-      <path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z" />
-      <path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.11-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.55-1.11 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34H9a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06-.06a1.7 1.7 0 0 0-.34 1.87V9a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z" />
-    </svg>
-  )
-}
-
-function ThemeIcon({ dark }: { dark: boolean }) {
-  return (
-    <svg
-      width={18}
-      height={18}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={1.75}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      focusable="false"
-    >
-      {!dark ? (
-        <>
-          <circle cx="12" cy="12" r="4" />
-          <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
-        </>
-      ) : (
-        <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
-      )}
-    </svg>
-  )
-}
-
-/**
- * The theme control, for the places that have a header of their own.
- *
- * The desktop rail carries one in its footer and `MobileNav` carries one in the
- * bar's chrome slot, so on every page at every width there is a way to reach
- * dark mode. `/account` states it as a preference too, so it is findable as one.
- */
-export function ThemeToggleOnNarrow() {
-  return <ThemeToggle />
-}
-
-/**
  * The rail.
  *
- * It was a floating rounded card with a 20px radius, a gradient logo tile and a
- * hover colour on every item. The brief asks for a flat, geometric, technical
- * surface with no decorative gradient, so this is now a full-height column
- * separated by a single border: no shadow, no rounded outer shape, and the
- * active item is marked by an inset edge rather than a filled pill.
+ * ## Which edge, and why it is the inline-start one
  *
- * In RTL the active edge belongs on the right, where the reading direction
- * starts. `insetInlineStart` handles that without a second rule.
+ * The rail is anchored to the **inline-start** edge, not the inline-end one.
+ * That is the whole RTL contract in one decision:
+ *
+ *     Persian (dir=rtl) → inline-start is the physical RIGHT
+ *     English (dir=ltr) → inline-start is the physical LEFT
+ *
+ * The previous version anchored it to `end-0` and cleared it with `lg:me-60`,
+ * which is the inline-*end* edge — the exact inverse. In Persian the rail sat
+ * on the left and the content cleared the right, so the two swapped sides and
+ * the rail ended up on the wrong side of the reading direction. Nothing about
+ * `dir` was broken; the rail was simply pinned to the wrong logical edge.
+ *
+ * Everything below therefore uses `start-0` / `ms-*` / `border-e`, and there is
+ * no physical `left`/`right` anywhere in this component. `dir` is flipped on
+ * `<html>` by `LanguageProvider`, so switching language re-resolves the
+ * logical properties on the next paint — no reload, no JS positioning.
+ *
+ * ## Geometry
+ *
+ * Craft's `DashboardPreview` sidebar is the reference: a flat full-height
+ * column, one hairline on its free edge, a padded list of rows with a 3-unit
+ * gap and a 2-unit vertical pad, 14px glyphs at a 3-unit gap, 14px labels, and
+ * a footer control pinned to the bottom. The numbers here are that layout
+ * translated to Kalima's spacing scale — the rail is 15rem (`lg:ms-60` clears
+ * it), the rows are `px-3 py-2` with `gap-2.5`, and the active row is a filled
+ * wash with a hairline rather than Craft's violet tint.
  *
  * It is `hidden` below `lg`, where `MobileNav` takes over. Both are in the DOM
  * at every width and the inactive one is `display: none`, which is what a screen
@@ -221,13 +90,13 @@ export function Sidebar() {
   const { t } = useLanguage()
   return (
     <aside
-      className="fixed inset-y-0 end-0 z-40 hidden w-60 flex-col border-s bg-[var(--color-surface)] pe-4 ps-3 lg:flex"
-      style={{ borderColor: 'var(--color-border)' }}
+      className="fixed inset-y-0 start-0 z-40 hidden w-60 flex-col border-e bg-[var(--color-surface)] pe-3 ps-4 lg:flex"
+      style={{ borderColor: 'var(--color-border-neutral)' }}
       aria-label={t('shell.mainNav')}
     >
       <div
-        className="flex items-center gap-[var(--spacing-3)] py-4 pe-1"
-        style={{ borderBottom: '1px solid var(--color-border)' }}
+        className="flex items-center gap-[var(--spacing-3)] py-4 ps-1"
+        style={{ borderBottom: '1px solid var(--color-border-neutral)' }}
       >
         <KalimaMark size={34} />
         <span className="min-w-0">
@@ -235,50 +104,75 @@ export function Sidebar() {
             KALIMA
           </strong>
           <small className="block text-[length:var(--text-caption)]" style={{ color: 'var(--color-text-muted)' }}>
-            Word by word, book by book
+            {t('shell.tagline')}
           </small>
         </span>
       </div>
 
-      <nav className="grid gap-0.5 py-3">
-        {NAV.map(({ to, key, icon }) => (
-          <NavLink
-            key={to}
-            to={to}
-            className="relative flex items-center gap-2.5 rounded-[var(--radius-control)] px-3 py-2.5 text-[length:var(--text-label)] font-semibold"
-            style={({ isActive }) => ({
-              color: isActive ? 'var(--color-text-brand)' : 'var(--color-text-secondary)',
-              background: isActive ? 'var(--color-primary-subtle)' : 'transparent',
-              // An inset edge on the reading-start side, instead of a filled
-              // pill or a gradient underline.
-              boxShadow: isActive ? 'inset -2px 0 0 0 var(--color-primary)' : 'none',
-            })}
-          >
-            <span className="flex flex-none items-center justify-center" aria-hidden="true">
-              <NavIcon name={icon} size={18} />
-            </span>
-            {t(`nav.${key}` as StringKey)}
-          </NavLink>
-        ))}
+      {/*
+        The destinations, with Craft's stagger-children entrance.
+
+        `motion-stagger` is the container: it is the parent that owns the
+        timing, and each `<li>` is a child that arrives in reading order. The
+        mechanism is the CSS one in `motion.css` §4 (an `m-rise` keyframe with
+        an `nth-child` delay capped at eight steps), not a JS variant, because
+        a CSS animation runs once on mount and does not replay when React
+        re-renders the list — which is exactly the "avoid unwanted repeated
+        animations" requirement. `key` is the route, so a route change re-orders
+        nothing and the animation does not restart.
+
+        The `<ul>`/`<li>` is load-bearing: a stagger needs a container whose
+        direct children are the animated elements, and a wrapper between them
+        silently does nothing. It also gives the list a real list role.
+      */}
+      <nav className="py-3" aria-label={t('shell.mainNav')}>
+        <ul className="motion-stagger grid list-none gap-0.5 p-0">
+          {NAV.map(({ to, key, icon }) => (
+            <li key={to}>
+              <NavLink
+                to={to}
+                className="rail-link relative flex items-center gap-2.5 rounded-[var(--radius-control)] border px-3 py-2.5 text-[length:var(--text-label)] font-semibold"
+                style={({ isActive }) => ({
+                  color: isActive ? 'var(--color-text-brand)' : 'var(--color-text-secondary)',
+                  background: isActive ? 'var(--color-primary-subtle)' : 'transparent',
+                  /*
+                    Craft's active item is `bg-violet-500/15 text-violet-300
+                    border border-violet-500/20` — a filled wash plus a full
+                    1px border in the same hue. That is what this is, in
+                    Kalima's tokens.
+
+                    It is a real `border`, not a `box-shadow` edge, for a
+                    direction reason: `box-shadow` offsets are *physical*
+                    (`inset 2px 0 0` is the left edge in both directions), so
+                    an edge bar drawn that way sits on the wrong side in RTL.
+                    A border is drawn on all four sides and has no direction
+                    to get wrong. The base `border` is transparent, so the row
+                    does not shift by 1px when it becomes active.
+                  */
+                  borderColor: isActive ? 'var(--color-primary-subtle-hover)' : 'transparent',
+                })}
+              >
+                <span className="flex flex-none items-center justify-center" aria-hidden="true">
+                  <NavIcon name={icon} size={18} />
+                </span>
+                {t(`nav.${key}` as StringKey)}
+              </NavLink>
+            </li>
+          ))}
+        </ul>
       </nav>
 
-      {/* View preferences sit at the bottom of the rail, centered -- clear
-          of the navigation above and easy to find in one fixed spot. */}
-      <div className="mt-auto flex justify-center pb-3">
-        <span className="tool-cluster">
-          <NavLink
-            to="/settings"
-            aria-label={t('nav.settings')}
-            title={t('nav.settings')}
-            className="btn-icon"
-          >
-            <GearIcon />
-          </NavLink>
-          <span className="tool-divider" aria-hidden="true" />
-          <ThemeToggle />
-          <span className="tool-divider" aria-hidden="true" />
-          <LanguageToggle />
-        </span>
+      {/*
+        The footer is now one control: Account, opening Craft's account menu.
+
+        It replaces the `ViewControls` pill that used to sit here. Nothing it
+        carried is lost — theme, language and settings are rows inside the
+        menu, which is where the reference puts them — and the mobile bar keeps
+        its own `ViewControls` trigger, because an eight-row menu is not a
+        bottom-bar control.
+      */}
+      <div className="mt-auto pb-3">
+        <AccountControl />
       </div>
     </aside>
   )
@@ -298,6 +192,12 @@ export function AppShell({ children }: { children: ReactNode }) {
        Growth is now content-driven, so the page is exactly as tall as what it
        holds. */
     <div style={{ background: 'var(--color-background)' }}>
+      {/* The cursor-following light. It sits inside the shell, so it lights the
+          product surfaces (dashboard, library, monitor, reader) and never the
+          standalone landing or auth pages, which have their own fixed ink
+          world. `position: fixed` and `pointer-events: none`, so it cannot
+          scroll the page or intercept a click. */}
+      <CursorGlow />
       {/* Focus is moved by hand instead of following the `#content` hash, so
           the URL does not pick up a fragment on every skip. */}
       <a
@@ -318,12 +218,17 @@ export function AppShell({ children }: { children: ReactNode }) {
         `.page` -- it used to be `pe-6` here, so the horizontal padding lived in
         this file while the vertical lived in each page, and only on one side.
 
-        `lg:me-60` clears the rail and `lg:pb-0` gives the bar's space back once
+        `lg:ms-60` clears the rail and `lg:pb-0` gives the bar's space back once
         the bar is not rendered. Without it every desktop page carries dead
         space at the bottom for a bar that is not there.
+
+        `ms-60` and not `me-60`: the rail is on the inline-start edge, so the
+        content is pushed away from that same edge. `me` here was the pair to
+        the old `end-0` rail and is what left the content on the wrong side of
+        it once the rail moved. One logical axis, one owner.
       */}
       <div
-        className="me-0 pb-[calc(var(--mobile-nav-height)+env(safe-area-inset-bottom,0px))] focus:outline-none lg:me-60 lg:pb-0"
+        className="ms-0 pb-[calc(var(--mobile-nav-height)+env(safe-area-inset-bottom,0px))] focus:outline-none lg:ms-60 lg:pb-0"
         id="content"
         tabIndex={-1}
       >

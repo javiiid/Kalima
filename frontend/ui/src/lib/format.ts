@@ -205,8 +205,16 @@ export function serverError(text: string): string {
 /** Kept as a function of the tone so callers never concatenate class names.
  *  Accepts a plain string: the backend may add a status the `JobStatus`
  *  union does not know yet, and that must render a neutral badge rather than
- *  an `undefined` class. */
-export const badgeClass = (status: string): string => TONE_CLASS[BADGE_TONE[status as JobStatus] ?? 'neutral']
+ *  an `undefined` class.
+ *
+ *  `badge-live` is added for `running` and nothing else. It is the only badge
+ *  class that carries motion (`motion.css` §16), and it is bound to a status
+ *  the backend really reports rather than to a timer: a badge that pulses
+ *  because a component decided to pulse is a badge showing fake progress. */
+export const badgeClass = (status: string): string => {
+  const base = TONE_CLASS[BADGE_TONE[status as JobStatus] ?? 'neutral']
+  return status === 'running' ? `${base} badge-live` : base
+}
 
 const faNumber = new Intl.NumberFormat('fa-IR')
 const enNumber = new Intl.NumberFormat('en-US')

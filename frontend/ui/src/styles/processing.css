@@ -1,0 +1,376 @@
+/* --------------------------------------------------------------------------
+   THE SIGNATURE PROCESSING SURFACE
+
+   DESIGN_SYSTEM.md §10.5 specifies a five-beat narrative for the translation
+   run. This backend backs three of them, so three are drawn: waiting,
+   translating, finishing. There is no "understanding" event and no QA pass in
+   this flow at all -- `quality_report` is rejected by `CalibrationService.create`
+   -- so a review beat would be a picture of work that never happens.
+
+   Everything here is CSS transitions and keyframes on `transform` and
+   `opacity` only. No animation library, no canvas, no JS timing loop: the
+   illustration cannot drift out of step with the numbers because the numbers
+   are rendered from the same `ProcessingStage` object that picks the beat.
+
+   Colours come from tokens in both themes. Nothing here carries a hex.
+   -------------------------------------------------------------------------- */
+
+.proc {
+  position: relative;
+  display: grid;
+  gap: var(--spacing-5);
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  padding: var(--spacing-6);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
+  overflow: hidden;
+}
+
+/* A single restrained emerald wash behind the illustration. It is a radial
+   gradient at 8% opacity, not a glow: enough to lift the book off the card,
+   not enough to read as decoration. */
+.proc::before {
+  content: '';
+  position: absolute;
+  inset-block-start: -40%;
+  inset-inline-start: 50%;
+  width: 34rem;
+  height: 34rem;
+  transform: translateX(-50%);
+  background: radial-gradient(
+    circle,
+    var(--color-primary-subtle) 0%,
+    transparent 62%
+  );
+  opacity: 0.85;
+  pointer-events: none;
+}
+
+@media (min-width: 48rem) {
+  .proc {
+    grid-template-columns: 260px minmax(0, 1fr);
+    gap: var(--spacing-6);
+  }
+}
+
+/* ---- the illustration ------------------------------------------------ */
+
+.proc-art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+}
+
+.proc-art svg {
+  display: block;
+  width: 100%;
+  max-width: 260px;
+  height: auto;
+  overflow: visible;
+}
+
+/* In RTL the source page belongs on the reading-start side, which is the right.
+   Mirroring the diagram is correct here because every element inside it is an
+   abstract bar rather than text that could end up reversed. */
+.proc-art.is-rtl svg {
+  transform: scaleX(-1);
+}
+
+.proc-page {
+  fill: var(--color-surface-elevated);
+  stroke: var(--color-border);
+  stroke-width: 1;
+}
+
+.proc-page-edge {
+  fill: none;
+  stroke: var(--color-border-subtle);
+  stroke-width: 1;
+}
+
+.proc-line {
+  fill: var(--color-border-strong);
+  opacity: 0.55;
+}
+
+/* The target page's lines are the emerald ones: they are the translated text,
+   and they are the only place the accent appears in the illustration. */
+.proc-line-target {
+  fill: var(--color-primary);
+  opacity: 0.75;
+}
+
+.proc-scan {
+  fill: var(--color-primary);
+  opacity: 0;
+}
+
+.proc-particle {
+  fill: var(--color-primary);
+  opacity: 0;
+}
+
+.proc-spine {
+  stroke: var(--color-border-strong);
+  stroke-width: 1;
+  opacity: 0.4;
+}
+
+/* ---- beat: waiting --------------------------------------------------- */
+
+/* A slow page flutter. 2.4s `--ease-in-out`, 1-2px: the design system's own
+   number for "a book at rest, breathing". */
+.proc[data-stage='waiting'] .proc-page,
+.proc[data-stage='preparing'] .proc-page {
+  animation: proc-flutter 2.4s var(--ease-in-out) infinite;
+}
+
+.proc[data-stage='waiting'] .proc-page-target,
+.proc[data-stage='preparing'] .proc-page-target {
+  animation-delay: 240ms;
+}
+
+/* ---- beat: preparing (running, no chunk total yet) ------------------- */
+
+/* A scanning band over the source page. This is the one beat that can be
+   ambient without lying, because it claims nothing about counts. */
+.proc[data-stage='preparing'] .proc-scan {
+  animation: proc-scan 1.8s var(--ease-in-out) infinite;
+}
+
+/* ---- beat: translating ----------------------------------------------- */
+
+.proc[data-stage='translating'] .proc-particle {
+  animation: proc-travel 1.2s var(--ease-out) infinite;
+}
+
+/* Staggered 80ms apart, as specified. Seven particles, inside the 6-12 range.
+
+   The delay comes from `--i`, which the component sets on each element from
+   its index in the map. It used to be `:nth-child(1..7)`, and that matched
+   nothing: `nth-child` counts *all* siblings, and the particles are the 19th
+   to 25th children of the `<svg>` (five page rects, twelve text rects, the
+   scan band, then the particles). Every particle therefore ran at 0ms and the
+   stream moved as one block instead of a flow. `nth-of-type` would have
+   worked for the circles, but it silently breaks again the moment a `<circle>`
+   is added before them -- an index in the markup is the honest source. */
+.proc[data-stage='translating'] .proc-particle {
+  animation-delay: calc(var(--i, 0) * 80ms);
+}
+
+/* The target lines resolve in as the particles land, so the emerald text is
+   never fully present before anything has been translated. Same `--i` rule,
+   and for the same reason: the six target rects are rects 11-16 of the SVG,
+   so the old `:nth-of-type(2..5)` delays never applied to any of them. */
+.proc[data-stage='translating'] .proc-line-target {
+  animation: proc-resolve 1.2s var(--ease-out) infinite;
+  animation-delay: calc(var(--i, 0) * 80ms);
+}
+
+/* ---- beat: finishing / paused ---------------------------------------- */
+
+/* Pages settle toward the centre and the pair reads as one book. 400ms
+   `--ease-out`: a complex layout move, not a loop. */
+.proc[data-stage='finishing'] .proc-page-source,
+.proc[data-stage='paused'] .proc-page-source {
+  animation: proc-settle-left var(--duration-slower) var(--ease-out) both;
+}
+
+.proc[data-stage='finishing'] .proc-page-target,
+.proc[data-stage='paused'] .proc-page-target {
+  animation: proc-settle-right var(--duration-slower) var(--ease-out) both;
+}
+
+/* ---- keyframes ------------------------------------------------------- */
+
+@keyframes proc-flutter {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-2px); }
+}
+
+@keyframes proc-scan {
+  0% { transform: translateY(0); opacity: 0; }
+  12% { opacity: 0.16; }
+  88% { opacity: 0.16; }
+  100% { transform: translateY(104px); opacity: 0; }
+}
+
+@keyframes proc-travel {
+  0% { transform: translateX(0); opacity: 0; }
+  15% { opacity: 0.9; }
+  85% { opacity: 0.9; }
+  100% { transform: translateX(44px); opacity: 0; }
+}
+
+@keyframes proc-resolve {
+  0%, 20% { opacity: 0.12; }
+  60%, 100% { opacity: 0.75; }
+}
+
+@keyframes proc-settle-left {
+  from { transform: translateX(0); }
+  to { transform: translateX(30px); }
+}
+
+@keyframes proc-settle-right {
+  from { transform: translateX(0); }
+  to { transform: translateX(-30px); }
+}
+
+/* ---- the copy beside the illustration -------------------------------- */
+
+.proc-body {
+  position: relative;
+  display: grid;
+  gap: var(--spacing-3);
+  min-width: 0;
+}
+
+.proc-eyebrow {
+  font-size: var(--text-caption);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.proc-title {
+  margin: 0;
+  font-size: var(--text-h2);
+  font-weight: 800;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  color: var(--color-text-primary);
+}
+
+.proc-note {
+  margin: 0;
+  font-size: var(--text-small);
+  line-height: 1.6;
+  color: var(--color-text-secondary);
+  /* A long filename or a server message must not widen the card. */
+  overflow-wrap: anywhere;
+}
+
+/* ---- real numbers ---------------------------------------------------- */
+
+.proc-figures {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--spacing-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.proc-figure {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.proc-figure-label {
+  font-size: var(--text-caption);
+  color: var(--color-text-muted);
+}
+
+.proc-figure-value {
+  font-size: var(--text-body);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-primary);
+}
+
+/* The bar. Determinate only: when the server has not counted chunks there is
+   no bar at all, because a bar at 0% reads as "not started" and a bar at an
+   arbitrary width reads as a guess. */
+.proc-track {
+  position: relative;
+  height: 6px;
+  width: 100%;
+  border-radius: 999px;
+  background: var(--color-progress-track, var(--color-surface-elevated));
+  overflow: hidden;
+}
+
+.proc-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--color-primary);
+  transition: width var(--duration-slower) var(--ease-out);
+}
+
+/* Indeterminate: a short emerald segment sweeping the track. Linear, because
+   it is not a user-triggered move and must not read as progress. */
+.proc-track.is-indeterminate .proc-fill {
+  width: 34%;
+  animation: proc-sweep 1.6s var(--ease-linear) infinite;
+}
+
+@keyframes proc-sweep {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(300%); }
+}
+
+/* ---- terminal states ------------------------------------------------- */
+
+.proc[data-stage='failed'],
+.proc[data-stage='cancelled'] {
+  border-color: var(--color-error);
+}
+
+.proc[data-stage='failed'] .proc-title,
+.proc[data-stage='cancelled'] .proc-title {
+  color: var(--color-error);
+}
+
+.proc[data-stage='paused'] {
+  border-color: var(--color-warning);
+}
+
+.proc[data-stage='paused'] .proc-title {
+  color: var(--color-warning);
+}
+
+/* ---- reduced motion -------------------------------------------------- */
+
+/* Not a faster animation: no animation. The illustration becomes a static
+   picture of a book and the real numeric progress stays exactly as it is,
+   because that part was never decoration. */
+@media (prefers-reduced-motion: reduce) {
+  .proc::before {
+    opacity: 0.5;
+  }
+
+  .proc-page,
+  .proc-page-source,
+  .proc-page-target,
+  .proc-line-target,
+  .proc-scan,
+  .proc-particle,
+  .proc-fill {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  /* The particles exist only to show travel, so with motion off they are
+     removed rather than frozen mid-flight. */
+  .proc-particle,
+  .proc-scan {
+    display: none;
+  }
+
+  .proc-line-target {
+    opacity: 0.75;
+  }
+
+  /* The indeterminate sweep is pure motion with no information in it. */
+  .proc-track.is-indeterminate .proc-fill {
+    width: 100%;
+    opacity: 0.35;
+  }
+}

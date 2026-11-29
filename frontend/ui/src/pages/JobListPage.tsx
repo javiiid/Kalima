@@ -1,8 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { api } from '@/lib/api'
-import { badgeClass, fa, faDate, faDuration, serverError, statusLabel } from '@/lib/format'
+import { badgeClass, fa, faDuration, serverError, statusLabel } from '@/lib/format'
 import { useLanguage } from '@/i18n/useLanguage.ts'
+import { EmptyState } from '@/components/ui/EmptyState.tsx'
+import { PageHeader } from '@/components/ui/PageHeader.tsx'
+import { Counter } from '@/components/motion/Counter.tsx'
+import './jobs.css'
 
 /**
  * The job list.
@@ -10,6 +14,10 @@ import { useLanguage } from '@/i18n/useLanguage.ts'
  * Extracted from the dashboard, which was mixing "recent jobs" into the
  * overview page. Polls only while something is actually running: a finished
  * job never changes, so there is nothing to poll for.
+ *
+ * The list is a row per job, not a card per job. At ten jobs a card grid is a
+ * wall; at a hundred it is unusable. The row keeps the Craft treatment --
+ * hairline, radius, hover lift -- without turning each record into a poster.
  */
 export function JobListPage() {
   const { t, dir, lang } = useLanguage()
@@ -26,141 +34,174 @@ export function JobListPage() {
 
   const items = jobs.data?.items ?? []
   const running = items.filter((job) => job.status === 'running').length
+  const completed = items.filter((job) => job.status === 'completed').length
+  const failed = items.filter((job) => job.status === 'failed').length
 
   return (
     <main className="page" dir={dir}>
-      <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-[length:var(--text-h1)] font-extrabold tracking-tight">
-            {t('monitor.title')}
-          </h1>
-          <p
-            className="mt-1 text-[length:var(--text-small)]"
-            style={{ color: 'var(--color-text-muted)' }}
-          >
-            {jobs.isPending
-              ? t('jobs.loading')
-              : `${t('jobs.count', { n: fa(items.length) })}${running ? ` · ${t('jobs.runningNow', { r: fa(running) })}` : ''}`}
-          </p>
-        </div>
-        <Link to="/workspace" className="btn btn-primary">
-          {t('dashboard.addBook')}
-        </Link>
-      </header>
+      <PageHeader
+        eyebrow={t('dashboard.eyebrow')}
+        title={t('monitor.title')}
+        subtitle={
+          jobs.isPending
+            ? t('jobs.loading')
+            : `${t('jobs.count', { n: fa(items.length) })}${running ? ` · ${t('jobs.runningNow', { r: fa(running) })}` : ''}`
+        }
+        actions={
+          <>
+            <Link to="/workspace" className="btn btn-primary">
+              {t('dashboard.addBook')}
+            </Link>
+          </>
+        }
+      />
 
       {jobs.isError ? (
-        <p role="alert" className="alert alert-error">
-          {t('dashboard.jobsError')}
-        </p>
+        <EmptyState
+          icon="spark"
+          title={t('dashboard.jobsError')}
+          body={t('jobs.errorBody')}
+          action={
+            <button type="button" className="btn btn-primary" onClick={() => void jobs.refetch()}>
+              {t('dashboard.retry')}
+            </button>
+          }
+        />
       ) : jobs.isPending ? (
-        <ul className="grid gap-2">
+        <ul className="job-list" aria-hidden="true">
           {Array.from({ length: 5 }, (_, index) => (
             <li key={index}>
-              <div className="skeleton" style={{ height: 68 }} />
+              <div className="skeleton" style={{ height: 84 }} />
             </li>
           ))}
         </ul>
       ) : items.length === 0 ? (
-        <p className="empty">{t('dashboard.noJobs')}</p>
+        <section className="jobs-empty" aria-labelledby="jobs-empty-heading">
+          <EmptyState
+            icon="monitor"
+            title={t('jobs.emptyTitle')}
+            body={t('jobs.emptyBody')}
+            action={
+              <Link to="/workspace" className="btn btn-primary">
+                {t('dashboard.addBook')}
+              </Link>
+            }
+            secondary={
+              <Link to="/help" className="btn btn-secondary">
+                {t('nav.help')}
+              </Link>
+            }
+          />
+          <ol className="jobs-steps">
+            {[
+              ['01', t('dashboard.step1Title'), t('dashboard.step1Body')],
+              ['02', t('dashboard.step2Title'), t('dashboard.step2Body')],
+              ['03', t('dashboard.step3Title'), t('dashboard.step3Body')],
+            ].map(([index, title, body]) => (
+              <li key={index} className="jobs-step">
+                <span className="jobs-step-index" aria-hidden="true">{index}</span>
+                <strong className="jobs-step-title">{title}</strong>
+                <span className="jobs-step-body">{body}</span>
+              </li>
+            ))}
+          </ol>
+        </section>
       ) : (
-        <ul className="grid gap-2">
-          {items.map((job) => {
-            const percent = job.progress.total
-              ? Math.round((job.progress.completed / job.progress.total) * 100)
-              : 0
-            return (
-              <li key={job.id}>
-                <Link
-                  to={`/jobs/${job.id}`}
-                  className="surface-card block p-4 transition-colors"
-                  onMouseEnter={(event) => {
-                    event.currentTarget.style.borderColor = 'var(--color-primary)'
-                  }}
-                  onMouseLeave={(event) => {
-                    event.currentTarget.style.borderColor = 'var(--color-border)'
-                  }}
-                >
-                  {/* Stacked below `lg`, one line above it.
+        <>
+          <div className="jobs-stats motion-stagger">
+            <div className="jobs-stat">
+              <span className="jobs-stat-label">{t('jobs.total')}</span>
+              <strong className="jobs-stat-value">
+                <Counter value={items.length} format={(n) => fa(Math.round(n))} />
+              </strong>
+            </div>
+            <div className="jobs-stat" data-tone="primary">
+              <span className="jobs-stat-label">{t('dashboard.running')}</span>
+              <strong className="jobs-stat-value">
+                <Counter value={running} format={(n) => fa(Math.round(n))} />
+              </strong>
+            </div>
+            <div className="jobs-stat" data-tone="success">
+              <span className="jobs-stat-label">{t('dashboard.completed')}</span>
+              <strong className="jobs-stat-value">
+                <Counter value={completed} format={(n) => fa(Math.round(n))} />
+              </strong>
+            </div>
+            <div className="jobs-stat" data-tone="error">
+              <span className="jobs-stat-label">{t('dashboard.failed')}</span>
+              <strong className="jobs-stat-value">
+                <Counter value={failed} format={(n) => fa(Math.round(n))} />
+              </strong>
+            </div>
+          </div>
 
-                      As a `flex-wrap` row the title took the full width and the
-                      badge and the counter dropped to the second line at the far
-                      edge, leaving a gap the width of the title beside them --
-                      the same "too little here, too much there" the dashboard
-                      had. A grid gives each its own row on a phone and puts
-                      them back on one line on a desktop. */}
-                  <div className="grid gap-[var(--spacing-2)] lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center lg:gap-3">
-                    <div className="min-w-0">
-                      <span className="flex min-w-0 items-center gap-[var(--spacing-2)]">
+          <ul className="job-list motion-stagger">
+            {items.map((job) => {
+              const percent = job.progress.total
+                ? Math.round((job.progress.completed / job.progress.total) * 100)
+                : 0
+              return (
+                <li key={job.id}>
+                  <Link to={`/jobs/${job.id}`} className="job-row" data-status={job.status}>
+                    <span className="job-row-status" aria-hidden="true" />
+                    <div className="job-row-main">
+                      <div className="job-row-titleline">
                         <span className="badge flex-none">{job.filetype}</span>
-                        <strong className="block min-w-0 flex-1 truncate text-[length:var(--text-body)]">
+                        <strong dir="ltr" title={job.filename} className="job-row-name">
                           {job.filename}
                         </strong>
+                      </div>
+                      <span className="job-row-meta">
+                        {job.source_language} → {job.target_language}
+                        {job.model ? ` · ${job.model}` : ''}
+                        {job.progress.total
+                          ? ` · ${fa(job.progress.completed)}/${fa(job.progress.total)}`
+                          : ` · ${faDuration(job.eta_seconds)}`}
                       </span>
-                      <span
-                        className="mt-[var(--spacing-1)] block break-words text-[length:var(--text-caption)]"
-                        style={{ color: 'var(--color-text-muted)' }}
-                      >
-                        {job.source_language} → {job.target_language} · {job.model} ·{' '}
-                        {faDate(job.created_at)}
-                      </span>
+                      {job.progress.total > 0 ? (
+                        <div className="job-row-progress">
+                          <div
+                            className="progress-track min-w-0 flex-1"
+                            role="progressbar"
+                            aria-valuemin={0}
+                            aria-valuemax={100}
+                            aria-valuenow={percent}
+                            aria-label={t('jobs.progressAria', { name: job.filename })}
+                          >
+                            <div className="progress-fill" style={{ width: `${percent}%` }} />
+                          </div>
+                          <span className="job-row-percent tabular-nums">
+                            {fa(percent)}{lang === 'en' ? '%' : '٪'}
+                          </span>
+                        </div>
+                      ) : null}
+                      {job.error ? (
+                        <p className="job-row-error">{serverError(job.error)}</p>
+                      ) : null}
                     </div>
-                    {/* The badge sits above the counter, stacked, in one wrapper:
-                        badge first, count beneath it. They travel as one unit
-                        so they can never separate onto opposite ends of a row. */}
-                    <span className="flex flex-col items-center gap-[var(--spacing-1)]">
-                      <span className={badgeClass(job.status)}>{statusLabel(job.status)}</span>
-                      <span
-                        className="text-[length:var(--text-label)] tabular-nums"
-                        style={{ color: 'var(--color-text-muted)' }}
-                      >
+                    <div className="job-row-side">
+                      {/* Re-keyed on the status so the badge pops when the job
+                          moves between states, and only then. */}
+                      <span key={job.status} data-status-change className={badgeClass(job.status)}>{statusLabel(job.status)}</span>
+                      <span className="job-row-time">
                         {job.progress.total
                           ? `${fa(job.progress.completed)}/${fa(job.progress.total)}`
                           : faDuration(job.eta_seconds)}
                       </span>
-                    </span>
-                  </div>
-
-                  {job.progress.total > 0 ? (
-                    /* The bar and its percentage are one unit: a 12px gap
-                       between them on a 361px line is a third of the content
-                       width spent on air. The gap drops to the smallest token
-                       below `lg`. */
-                    <div className="mt-3 flex items-center gap-[var(--spacing-2)] lg:gap-3">
-                      <div
-                        className="progress-track min-w-0 flex-1"
-                        role="progressbar"
-                        aria-valuemin={0}
-                        aria-valuemax={100}
-                        aria-valuenow={percent}
-                        aria-label={t('jobs.progressAria', { name: job.filename })}
-                      >
-                        <div className="progress-fill" style={{ width: `${percent}%` }} />
-                      </div>
-                      <span
-                        className="flex-none text-[length:var(--text-caption)] tabular-nums"
-                        style={{ color: 'var(--color-text-muted)' }}
-                      >
-                        {fa(percent)}{lang === 'en' ? '%' : '٪'}
+                      <span className="job-row-go" aria-hidden="true">
+                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M5 12h14" />
+                          <path d="m13 6 6 6-6 6" />
+                        </svg>
                       </span>
                     </div>
-                  ) : null}
-
-                  {job.error ? (
-                    <p
-                      className="mt-2 text-[length:var(--text-caption)]"
-                      style={{ color: 'var(--color-error)' }}
-                    >
-                      {serverError(job.error)}
-                    </p>
-                  ) : null}
-                </Link>
-              </li>
-            )
-          })}
-        </ul>
+                  </Link>
+                </li>
+              )
+            })}
+          </ul>
+        </>
       )}
     </main>
   )
 }
-
-// Re-exported so the tone map stays discoverable from one place.

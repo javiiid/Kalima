@@ -71,6 +71,10 @@ tmp/
 # the tree is not silently ignored.
 /.tmp-*
 
+# Throwaway Playwright UI probes at the repo root: .rail-check*.py scripts and
+# their .png screenshots. Anchored like /.tmp-*, for the same reason.
+/.rail-check*
+
 # ============================================================
 # Job State / Progress
 # ============================================================

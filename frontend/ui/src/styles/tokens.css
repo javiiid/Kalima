@@ -402,6 +402,22 @@
    padding that pages happen to have at their foot. */
 :root {
   --mobile-nav-height: 4rem;
+
+  /* The bar is an island, not a strip: it floats `--mobile-nav-offset` inside
+     the viewport's inline edges and above the bottom edge (plus the notch's
+     safe area). So the space the shell has to reserve is height + the gap
+     above it + the gap below it -- not the height alone. One composed token
+     for that, because the shell's padding and the bar's own footprint are the
+     same number and the two must never drift.
+
+     `max-width` is what makes it an island on a tablet: below `lg` the bar is
+     the only navigation, and a 1,000px-wide capsule is a strip again. Capped
+     and centred, it reads as one floating object at every width. */
+  --mobile-nav-offset: var(--spacing-3);
+  --mobile-nav-reserve: calc(
+    var(--mobile-nav-height) + var(--mobile-nav-offset) * 2 + env(safe-area-inset-bottom, 0px)
+  );
+  --mobile-nav-max-width: 34rem;
 }
 
 /* --------------------------------------------------------------------------
@@ -718,6 +734,43 @@
 }
 
 @layer components {
+  /* ------------------------------------------------------------------
+     The mobile island
+     ------------------------------------------------------------------
+     The bar used to be welded to three edges: full width, flat, one top
+     border. That is the right shape for a strip, and the wrong one for a
+     surface that is the *only* navigation on a phone -- it read as part of
+     the page frame rather than as a control.
+
+     As a capsule off all three edges it becomes one object with its own
+     edge, sitting above the page. It is on `--color-surface-elevated` (the
+     same step the rail's panels use) so it is lighter than the page in the
+     day theme and raised above black at night, with the overlay shadow for
+     the last bit of separation.
+
+     `margin-inline: auto` plus the max width is the tablet case: a 1,000px
+     capsule is a strip again, so it stops growing and centres instead.
+     Bottom offset and inline inset both come from `--mobile-nav-offset`, and
+     `--mobile-nav-reserve` composes them for the shell -- one number for the
+     bar's footprint, so the reserved space cannot drift from the bar. */
+  .mobile-nav {
+    inset-inline: var(--mobile-nav-offset);
+    inset-block-end: calc(var(--mobile-nav-offset) + env(safe-area-inset-bottom, 0px));
+    max-width: var(--mobile-nav-max-width);
+    margin-inline: auto;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-badge);
+    background: var(--color-surface-elevated);
+    box-shadow: var(--shadow-overlay);
+  }
+
+  /* Room for the capsule's curve. The outer caps are 32px radius, and an item
+     flush against the edge would have the top of its selection pill cut off by
+     the curve; four pixels of inset puts the whole pill inside the shape. */
+  .mobile-nav > div {
+    padding-inline: var(--spacing-1);
+  }
+
   /* The mobile theme switch is chrome, not a sixth destination. Keep the
      existing shared control semantics, but remove its desktop button chrome
      inside the flat mobile bar and preserve a 44px touch target. */

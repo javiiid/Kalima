@@ -235,14 +235,55 @@ describe('both navigations are in the tree, one of them hidden', () => {
     assert.ok(/lg:hidden/.test(bar), 'the bar is not hidden above lg')
   })
 
-  it('the shell reserves the bar height, and only below lg', () => {
+  it('the shell reserves the whole island, and only below lg', () => {
     // A fixed bar over the last row of a form is the failure this guards. The
-    // padding reads the same token the bar uses, so the two cannot drift, and
+    // bar floats now, so its footprint is not its height: it is the height plus
+    // the gap below it plus the gap above it. That sum is one composed token,
+    // so the padding and the bar's own position read the same numbers, and
     // `lg:pb-0` gives the space back where the bar is not rendered.
     const shell = readFileSync(new URL('../src/components/AppShell.tsx', import.meta.url), 'utf8')
     assert.ok(
-      /pb-\[calc\(var\(--mobile-nav-height\)[^\]]*\][^\n]*lg:pb-0/.test(shell),
-      'the shell does not reserve the bar height, or does not release it at lg',
+      /pb-\[var\(--mobile-nav-reserve\)\][^\n]*lg:pb-0/.test(shell),
+      'the shell does not reserve the bar, or does not release it at lg',
+    )
+
+    const css = readFileSync(new URL('../src/styles/tokens.css', import.meta.url), 'utf8')
+    assert.ok(
+      /--mobile-nav-reserve:\s*calc\(\s*var\(--mobile-nav-height\)/.test(css),
+      'the reserve token does not start from the bar height',
+    )
+    assert.ok(
+      /--mobile-nav-reserve:[\s\S]{0,160}var\(--mobile-nav-offset\) \* 2/.test(css),
+      'the reserve token leaves no gap above and below the island',
+    )
+    assert.ok(
+      /--mobile-nav-reserve:[\s\S]{0,220}env\(safe-area-inset-bottom/.test(css),
+      'the reserve token ignores the notch',
+    )
+  })
+
+  it('floats as an island instead of spanning the screen', () => {
+    // The shape is the request: inset from the inline edges, lifted off the
+    // bottom edge (plus the safe area), capped and centred on a tablet so it
+    // stays one object rather than becoming a 1,000px strip again.
+    const css = readFileSync(new URL('../src/styles/tokens.css', import.meta.url), 'utf8')
+    const rule = /\.mobile-nav\s*\{([^}]*)\}/.exec(css)?.[1] ?? ''
+    assert.ok(rule, 'the mobile bar has no rule of its own')
+    assert.ok(/inset-inline:\s*var\(--mobile-nav-offset\)/.test(rule), 'the bar spans the screen edge to edge')
+    assert.ok(
+      /inset-block-end:\s*calc\(var\(--mobile-nav-offset\) \+ env\(safe-area-inset-bottom/.test(rule),
+      'the bar sits on the bottom edge, or ignores the notch',
+    )
+    assert.ok(/max-width:\s*var\(--mobile-nav-max-width\)/.test(rule), 'the bar has no tablet width cap')
+    assert.ok(/margin-inline:\s*auto/.test(rule), 'the capped bar is not centred')
+    assert.ok(/border-radius:\s*var\(--radius-badge\)/.test(rule), 'the bar is not a capsule')
+
+    // And the bar's own markup no longer carries a second copy of that
+    // geometry: an inline `bottom-0`/`inset-x-0` would beat the class.
+    const bar = readFileSync(new URL('../src/components/MobileNav.tsx', import.meta.url), 'utf8')
+    assert.ok(
+      !/className="mobile-nav[^"]*\b(?:inset-x-0|bottom-0)\b/.test(bar),
+      'the bar still carries edge-to-edge positioning utilities',
     )
   })
 

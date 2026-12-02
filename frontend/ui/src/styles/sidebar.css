@@ -590,8 +590,14 @@
   inset-inline: auto;
   inset-inline-end: 0;
   width: min(17rem, calc(100vw - var(--spacing-4) * 2));
-  max-height: calc(100dvh - var(--mobile-nav-height) - var(--spacing-5));
-  inset-block-end: calc(100% + var(--spacing-2));
+  /* `--mobile-nav-reserve`, not the height alone: the bar now floats off the
+     bottom edge, so the panel has that gap to clear as well. */
+  max-height: calc(100dvh - var(--mobile-nav-reserve) - var(--spacing-5));
+  /* Not `100% + --spacing-2`: the trigger now sits 11px inside the island, so
+     that distance measured from the trigger's top left the panel 3px *over*
+     the capsule's edge. 20px clears the island's top by the same 8px gap the
+     panel used to have from the flat bar. */
+  inset-block-end: calc(100% + var(--spacing-5));
   overflow-y: auto;
   overscroll-behavior: contain;
 }

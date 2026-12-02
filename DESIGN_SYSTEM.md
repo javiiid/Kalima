@@ -469,7 +469,8 @@ Public surfaces use `--k-radius: 14px`.
 |---|---|
 | Desktop rail width | 15rem (`lg:me-60` offset) |
 | Rail breakpoint | `lg` = 64rem (1024px) |
-| Mobile bottom bar height | `--mobile-nav-height: 4rem` |
+| Mobile bottom bar height | `--mobile-nav-height: 4rem`, floating `--mobile-nav-offset: 0.75rem` off the edges |
+| Reserved below the page | `--mobile-nav-reserve` = height + 2 Ã— offset + safe area |
 | Content max width (settings) | 76rem |
 | Landing container | `--k-max: 1200px`, gutter `clamp(1.25rem, 4vw, 3rem)` |
 | Toast inset | `--spacing-4` below `lg`, rail-clearing above |
@@ -844,14 +845,22 @@ be a page with no data model behind it.
 
 ### 7.4 Mobile navigation `[SHIPPED]`
 
-- Fixed bottom bar, `--mobile-nav-height` (4rem), five destinations.
+- Floating island: a capsule (`--radius-badge`) inset `--mobile-nav-offset`
+  (0.75rem) from the inline edges and lifted the same distance off the bottom
+  edge, plus the notch's safe area. `--color-surface-elevated` with
+  `--shadow-overlay`, so it reads as one object above the page rather than as
+  part of the page frame.
+- Capped at `--mobile-nav-max-width` (34rem) and centred: a tablet gets the same
+  one island instead of a 1,000px strip.
+- Five destinations inside it, `--mobile-nav-height` (4rem) tall.
 - Selected item: pill indicator (`--color-nav-indicator`) with
   `--color-nav-indicator-ink`.
 - The primary action (`/workspace`) keeps a faint indicator at rest.
 - Theme toggle lives in the bar's **chrome slot**, a sibling of the `<ul>`, never
   a sixth `MOBILE_NAV` entry.
-- The shell reserves the bar's height as bottom padding, read from the same
-  token — one number, so they cannot drift.
+- The shell reserves `--mobile-nav-reserve` as bottom padding: the height plus
+  the gap above and below the island. One composed token, so the padding and the
+  bar's own position cannot drift apart.
 
 ### 7.5 Global search and command palette
 
@@ -1349,7 +1358,8 @@ content.
 - Touch targets ≥ 44×44 CSS px.
 - Hover states must have a non-hover equivalent — a phone has no hover.
 - Motion is shorter (100–180ms) and never blocks scroll.
-- The bottom bar's height is reserved by the shell, so nothing hides behind it.
+- The bottom island's footprint (`--mobile-nav-reserve`) is reserved by the
+  shell, so nothing hides behind it.
 
 **The three mobile bugs already paid for — do not reintroduce them:**
 1. `min-w-0` missing on a grid item → a 150-character filename widened the page

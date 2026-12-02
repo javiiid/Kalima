@@ -241,9 +241,13 @@ describe('a book and a job row do not leave a gap beside the title', () => {
 
 describe('the bottom bar and the page gutter agree', () => {
   it('the shell reserves the bar height and releases it above lg', () => {
+    // The bar floats, so the reserved space is the composed `--mobile-nav-reserve`
+    // (height + the gap above and below the island + the safe area), not the
+    // height alone. The token's own composition is asserted in
+    // `tests/mobile-nav.test.ts`.
     assert.ok(
-      /pb-\[calc\(var\(--mobile-nav-height\)[^\]]*\][^\n]*lg:pb-0/.test(shell),
-      'the shell does not reserve the bar height, or does not release it at lg',
+      /pb-\[var\(--mobile-nav-reserve\)\][^\n]*lg:pb-0/.test(shell),
+      'the shell does not reserve the bar, or does not release it at lg',
     )
   })
 

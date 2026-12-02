@@ -11,31 +11,39 @@ import { ViewControls } from './sidebar/ViewControls'
  * ## The shape it follows
  *
  * Five destinations, each an icon in a 56x32 rounded pill over a one-word label.
+ * The pill is 56px where the column has room for it and the column width where
+ * it does not, so the island never has a pill spilling over its own curve.
  * There are three looks, and none of them is told apart by colour alone:
  *
  *  - idle: no pill, a quiet ink, a medium-weight label;
- *  - selected: the pill (pale by day, a solid blue by night), the strong ink and
- *    a bold label;
- *  - the primary action: a solid pill at rest, navy by day and amber by night,
- *    so the one thing worth doing is findable without being on it. When it is
- *    also the current page it keeps that fill and gains a ring. It cannot swap
- *    to the selection pill the way the others do, because a swap is invisible
- *    wherever the two fills are close, and a ring is not.
+ *  - selected: the pill (a pale wash by day, a deep orange by night), the strong
+ *    ink and a bold label;
+ *  - the primary action: a solid pill at rest, so the one thing worth doing is
+ *    findable without being on it. When it is also the current page it keeps
+ *    that fill and gains a ring. It cannot swap to the selection pill the way
+ *    the others do, because a swap is invisible wherever the two fills are
+ *    close, and a ring is not.
  *
  * Weight is the second cue on purpose. Idle and selected labels were 1.39:1
  * apart in colour by day, which is no cue at all; 500 against 700 is one.
  *
- * ## What it deliberately does not do
+ * ## Why it floats
  *
- * It does not float. The rail is a flat column separated by a single border, and
- * this is the same surface on the other edge -- no rounded outer shape, no
- * shadow, no gradient. A floating pill on mobile would make the phone layout
- * look like a different product from the desktop one, and the brief asks for a
- * flat, geometric surface. (The ring on a selected primary is `box-shadow` with
- * no blur: an outline, used because `outline` is the focus ring's job.)
+ * It used to be welded to three edges: full width, flat, a single top border.
+ * That is the shape of a page frame, and on a phone this bar is the *only*
+ * navigation -- it read as part of the page rather than as a control. It is now
+ * an island: a capsule inset from the inline edges and lifted off the bottom
+ * one, on `--color-surface-elevated` with the overlay shadow, capped at
+ * `--mobile-nav-max-width` and centred so a tablet gets one floating object
+ * instead of a 1,000px strip.
  *
- * It is `fixed`, so `AppShell` reserves its height. A bar that covers the last
- * field of a form is worse than no bar.
+ * The geometry is in `tokens.css` under `.mobile-nav`, not inline here, because
+ * `--mobile-nav-reserve` composes the same offsets into the space `AppShell`
+ * leaves below the page. A bar that covers the last field of a form is worse
+ * than no bar, and two copies of the arithmetic would eventually disagree.
+ *
+ * (The ring on a selected primary is `box-shadow` with no blur: an outline,
+ * used because `outline` is the focus ring's job.)
  *
  * ## Why the labels are short
  *
@@ -54,16 +62,12 @@ export function MobileNav() {
   return (
     <nav
       aria-label={t('shell.mainNav')}
-      /* `inset-x-0`, not `inset-inline-0`: the latter is not a utility, so it
-         generated nothing and left a `fixed` bar with no width. */
-      className="mobile-nav fixed inset-x-0 bottom-0 z-40 border-t lg:hidden"
-      style={{
-        background: 'var(--color-surface)',
-        borderColor: 'var(--color-border)',
-        /* The home indicator lives here on a notched phone, so the labels are
-           lifted clear of it rather than sitting on top of it. */
-        paddingBottom: 'env(safe-area-inset-bottom, 0px)',
-      }}
+      /* The geometry lives in `tokens.css` under `.mobile-nav`, not here: the
+         island's inset, bottom offset, cap radius, surface and shadow are one
+         rule, and `--mobile-nav-reserve` reads the same offsets for the space
+         the shell leaves below the page. Inline values here would be a second
+         copy of that arithmetic. */
+      className="mobile-nav fixed z-40 lg:hidden"
     >
       <div className="flex w-full items-stretch">
         {/* `min-w-0` on the list is load-bearing and was missing. The list is
@@ -104,7 +108,13 @@ export function MobileNav() {
                   return (
                     <>
                       <span
-                        className="grid h-8 w-14 flex-none place-items-center rounded-full transition-[background-color,color,scale] duration-[var(--duration-fast)] ease-[var(--ease-out)] group-active:scale-95"
+                        /* `min(3.5rem, 100%)` rather than a flat `w-14`: inside
+                           the island the column is narrower than it was on a
+                           full-bleed bar, and a 56px pill in a 50px column
+                           would overhang the capsule's curve. It is 56px where
+                           there is room and the column width where there is
+                           not. */
+                        className="grid h-8 w-[min(3.5rem,100%)] flex-none place-items-center rounded-full transition-[background-color,color,scale] duration-[var(--duration-fast)] ease-[var(--ease-out)] group-active:scale-95"
                         style={{
                           background: primary
                             ? 'var(--color-nav-primary)'
@@ -120,7 +130,7 @@ export function MobileNav() {
                              own surface, then two of the pill's colour. */
                           boxShadow:
                             primary && isActive
-                              ? '0 0 0 1px var(--color-surface), 0 0 0 3px var(--color-nav-primary)'
+                              ? '0 0 0 1px var(--color-surface-elevated), 0 0 0 3px var(--color-nav-primary)'
                               : 'none',
                         }}
                       >

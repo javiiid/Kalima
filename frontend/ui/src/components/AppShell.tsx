@@ -303,7 +303,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         carries dead space at the bottom for a bar that is not there.
       */}
       <div
-        className="app-content pb-[calc(var(--mobile-nav-height)+env(safe-area-inset-bottom,0px))] focus:outline-none lg:pb-0"
+        className="app-content pb-[var(--mobile-nav-reserve)] focus:outline-none lg:pb-0"
         id="content"
         tabIndex={-1}
       >

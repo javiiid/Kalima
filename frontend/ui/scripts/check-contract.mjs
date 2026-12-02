@@ -47,6 +47,41 @@ check('backend is up', health.status === 200, `status ${health.status}`)
 check('has status and message', typeof health.body?.status === 'string' && typeof health.body?.message === 'string')
 
 console.log()
+console.log('=== /api/account/portal — capabilities, no server backup ===')
+console.log('-'.repeat(66))
+const portal = await get('/api/account/portal')
+check('responds', portal.status === 200, `status ${portal.status}`)
+check('has a capabilities object', portal.body?.capabilities && typeof portal.body.capabilities === 'object')
+check('ledger capability is a boolean', typeof portal.body?.capabilities?.ledger === 'boolean',
+  String(portal.body?.capabilities?.ledger))
+check('overview carries no server-wide backup facts',
+  portal.body?.overview && !('backup' in portal.body.overview))
+
+console.log()
+console.log('=== /api/account/ledger — cursor page ===')
+console.log('-'.repeat(66))
+const ledger = await get('/api/account/ledger?limit=5')
+check('responds', ledger.status === 200, `status ${ledger.status}`)
+check('items is a list', Array.isArray(ledger.body?.items), `${ledger.body?.items?.length ?? 'none'} row(s)`)
+check('next_cursor key is present', ledger.body != null && 'next_cursor' in ledger.body)
+if (Array.isArray(ledger.body?.items) && ledger.body.items.length > 0) {
+  const row = ledger.body.items[0]
+  for (const field of ['id', 'kind', 'reference_id', 'credits', 'status', 'created_at']) {
+    check(`ledger.${field} is present`, field in row, row[field] === undefined ? 'undefined' : typeof row[field])
+  }
+}
+
+console.log()
+console.log('=== /api/account/usage — provider-call totals ===')
+console.log('-'.repeat(66))
+const usageRes = await get('/api/account/usage?group=day')
+check('responds', usageRes.status === 200, `status ${usageRes.status}`)
+check('has_data is a boolean', typeof usageRes.body?.has_data === 'boolean', String(usageRes.body?.has_data))
+check('totals is an object with calls', typeof usageRes.body?.totals?.calls === 'number',
+  String(usageRes.body?.totals?.calls))
+check('items is a list', Array.isArray(usageRes.body?.items), `${usageRes.body?.items?.length ?? 'none'} bucket(s)`)
+
+console.log()
 console.log('=== /api/jobs — the Job shape JobDetailPage reads ===')
 console.log('-'.repeat(66))
 const jobs = await get('/api/jobs')

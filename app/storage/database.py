@@ -35,7 +35,7 @@ def resolve_db_path() -> Path:
 DB_PATH = resolve_db_path()
 # Bump when the schema or any _migrate_* changes: a bump takes exactly one
 # timestamped backup BEFORE migrating. See backup_database().
-SCHEMA_VERSION = 8
+SCHEMA_VERSION = 9
 BACKUP_KEEP = 5
 BACKUP_MAX_AGE_SECONDS = 86400
 # Credits a brand-new account starts with. The account portal shows a balance
@@ -145,6 +145,8 @@ class Database:
             self._migrate_user_scope(connection)
             self._migrate_translation_memory(connection)
             self._seed_defaults(connection)
+            self._migrate_account_indexes(connection)
+            self._seed_opening_balances(connection)
             connection.execute(
                 "INSERT INTO settings(key, value_json, updated_at) VALUES ('schema_version', ?, ?)"
                 " ON CONFLICT(key) DO UPDATE SET value_json=excluded.value_json, updated_at=excluded.updated_at",
@@ -693,6 +695,79 @@ class Database:
         connection.executemany("INSERT OR IGNORE INTO translation_profiles(user_id, name, system_prompt, temperature, preserve_html, preserve_quotes, created_at, updated_at) VALUES (?, ?, ?, ?, 1, 1, ?, ?)", [(owner, name, prompt, temperature, timestamp, timestamp) for name, prompt, temperature in defaults])
 
     @staticmethod
+    def _migrate_account_indexes(connection):
+        """Indexes the account portal reads on, plus the idempotency table.
+
+        The billing, key and order tables were created with only their primary
+        keys, so every portal read full-scanned a table that only grows. These
+        ``CREATE INDEX IF NOT EXISTS`` statements are additive and safe to run
+        on an existing install; the schema bump takes a timestamped backup
+        first. See the migration runbook in ``docs/ACCOUNT_PORTAL_EXECUTION_PLAN.md``.
+        """
+        statements = (
+            "CREATE INDEX IF NOT EXISTS idx_billing_transactions_account ON billing_transactions(account_id)",
+            "CREATE INDEX IF NOT EXISTS idx_account_api_keys_account ON account_api_keys(account_id)",
+            "CREATE INDEX IF NOT EXISTS idx_translation_orders_account_status ON translation_orders(account_id, status)",
+            # The startup prune (``DELETE WHERE started_at < ?``) and the
+            # admin "all users" analytics read filter on started_at alone; the
+            # existing api_calls indexes all have started_at as a second column
+            # and cannot serve them.
+            "CREATE INDEX IF NOT EXISTS idx_api_calls_started_at ON api_calls(started_at)",
+            "CREATE INDEX IF NOT EXISTS idx_files_job_id ON files(job_id)",
+        )
+        for statement in statements:
+            try:
+                connection.execute(statement)
+            except Exception:  # noqa: BLE001 - optional index on a partial schema
+                pass
+        connection.execute(
+            "CREATE TABLE IF NOT EXISTS idempotency_keys ("
+            "account_id INTEGER NOT NULL, scope TEXT NOT NULL, key TEXT NOT NULL,"
+            " response_json TEXT NOT NULL, created_at TEXT NOT NULL,"
+            " PRIMARY KEY(account_id, scope, key))"
+        )
+        # A retried job start must not debit the same reservation twice. Only
+        # ``translation`` rows are unique per reference: a calibration session
+        # legitimately settles several provider calls under one session id, so
+        # it is deliberately excluded. The index is best-effort because a live
+        # database could already hold duplicate rows; the charge path also
+        # checks for an existing row before debiting.
+        try:
+            connection.execute(
+                "CREATE UNIQUE INDEX IF NOT EXISTS idx_billing_translation_unique"
+                " ON billing_transactions(account_id, reference_id)"
+                " WHERE status='committed' AND kind='translation' AND reference_id!=''"
+            )
+        except Exception:  # noqa: BLE001 - pre-existing duplicates; charge still guards
+            pass
+
+    @staticmethod
+    def _seed_opening_balances(connection):
+        """Insert an ``opening`` ledger row so balance == opening + Σ credits.
+
+        Accounts created before the ledger existed (and the seeded legacy
+        account) carry a balance with no matching row, so the portal would show
+        an unexplained gap. One opening row per account closes it. Idempotent:
+        skipped once an account has an opening row.
+        """
+        rows = connection.execute(
+            "SELECT a.id AS id, a.credit_balance AS balance,"
+            " COALESCE((SELECT SUM(t.credits) FROM billing_transactions t"
+            "   WHERE t.account_id=a.id AND t.kind!='opening'),0) AS spent"
+            " FROM accounts a"
+            " WHERE NOT EXISTS (SELECT 1 FROM billing_transactions o"
+            "   WHERE o.account_id=a.id AND o.kind='opening')"
+        ).fetchall()
+        timestamp = datetime.now(UTC).isoformat()
+        for row in rows:
+            opening = int(row["balance"] or 0) - int(row["spent"] or 0)
+            connection.execute(
+                "INSERT INTO billing_transactions(account_id,kind,reference_id,amount_usd,credits,status,created_at)"
+                " VALUES (?, 'opening', '', 0, ?, 'committed', ?)",
+                (int(row["id"]), opening, timestamp),
+            )
+
+    @staticmethod
     def _migrate_job_events(connection):
         """Add ``category`` to pre-v7 databases and backfill existing rows.
 
@@ -782,6 +857,47 @@ class Database:
         cutoff = (datetime.now(UTC) - timedelta(days=days)).isoformat()
         with self._lock, self.connect() as connection:
             cursor = connection.execute("DELETE FROM api_calls WHERE started_at < ?", (cutoff,))
+            return cursor.rowcount or 0
+
+    def prune_auth_attempts(self, retention_days: int) -> int:
+        """Drop old login/OAuth attempt rows. Returns the count deleted.
+
+        ``auth_attempts`` is append-only and every failed login writes a row,
+        so without a retention it grows forever. The rate limiter only reads a
+        recent window, so old rows are dead weight.
+        """
+        try:
+            days = max(1, int(retention_days))
+        except (TypeError, ValueError):
+            return 0
+        cutoff = (datetime.now(UTC) - timedelta(days=days)).isoformat()
+        with self._lock, self.connect() as connection:
+            try:
+                cursor = connection.execute(
+                    "DELETE FROM auth_attempts WHERE created_at < ?", (cutoff,)
+                )
+            except sqlite3.OperationalError:
+                return 0
+            return cursor.rowcount or 0
+
+    def prune_oauth_states(self, max_age_seconds: int = 3600) -> int:
+        """Delete abandoned OAuth state rows older than ``max_age_seconds``.
+
+        A state is single-use and short-lived; a row left behind means the user
+        abandoned the flow. Returns the count deleted.
+        """
+        try:
+            seconds = max(60, int(max_age_seconds))
+        except (TypeError, ValueError):
+            seconds = 3600
+        cutoff = (datetime.now(UTC) - timedelta(seconds=seconds)).isoformat()
+        with self._lock, self.connect() as connection:
+            try:
+                cursor = connection.execute(
+                    "DELETE FROM oauth_states WHERE created_at < ?", (cutoff,)
+                )
+            except sqlite3.OperationalError:
+                return 0
             return cursor.rowcount or 0
 
     def execute(self, sql: str, params: tuple = (), *, many: list[tuple] | None = None) -> int:

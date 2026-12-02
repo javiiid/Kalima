@@ -1,9 +1,15 @@
 """Per-call provider usage ledger.
 
-Every ``chat.completions.create`` goes through ``GatedClient`` in
-``app/core/provider_gate.py``. That single choke point is where a call's real
-token usage and wall-clock duration are known, so it is where the ledger row is
-written -- one row per call, not one aggregate per job.
+Web translation jobs route every ``chat.completions.create`` through
+``GatedClient`` in ``app/core/provider_gate.py``. That single choke point is
+where a call's real token usage and wall-clock duration are known, so it is
+where the ledger row is written -- one row per call, not one aggregate per job.
+
+Scope (Phase 0, decision D-05): only the web translation path is gated. The
+calibration workshop, the glossary-proposal call and the CLI build a plain
+``OpenAI`` client, so their calls are **not** rows here. The portal's usage view
+therefore covers web translation calls only and says so in the UI; it must not
+be read as a complete provider bill.
 
 The caller's identity (user, job, chunk, stage, attempt) is not passed through
 every layer of the pipeline. Instead the job runner binds it to the threads it

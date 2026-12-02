@@ -627,6 +627,13 @@
   font-weight: 600;
 }
 
+/* The ledger table can be wider than a phone; scroll it inside its own box
+   rather than letting it push the whole page sideways (WCAG 1.4.10). */
+.acc-ledger-wrap {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
 /* --------------------------------------------------------------------------
    Small readouts
    -------------------------------------------------------------------------- */

@@ -4,6 +4,17 @@ Every public function takes a ``user_id`` (default 1 keeps the old local
 tests and the single-user fallback working). The account row is the billing
 owner; domain tables are filtered by the same user id, never by "the first
 row in the table".
+
+Account ↔ user contract (Phase 0, decision D-03)
+------------------------------------------------
+``accounts.user_id`` is a strict one-to-one link to ``users.id`` and is
+enforced by the partial unique index ``idx_accounts_user_id``. The financial
+tables (``billing_transactions``, ``translation_orders``, ``business_requests``,
+``account_api_keys``) therefore carry only ``account_id``: a user reaches their
+rows by resolving ``account_id(user_id)`` first, and every query filters on that
+resolved id. This is the documented product contract until a real team/workspace
+model adds ``user_id`` to those tables. The client never supplies an
+``account_id`` or ``user_id`` -- it is always derived from the server session.
 """
 from __future__ import annotations
 
@@ -50,6 +61,13 @@ def ensure_account(user_id: int = 1) -> dict:
         " VALUES (?,?,?,'fa','free',?,?,?)",
         (uid, str(display)[:100], str(email)[:180], FREE_CREDITS, timestamp, timestamp),
     )
+    # E-1: the starting balance must have a ledger row, or the portal's
+    # "opening + Σ credits == balance" invariant is broken from day one.
+    db.execute(
+        "INSERT INTO billing_transactions(account_id,kind,reference_id,amount_usd,credits,status,created_at)"
+        " VALUES (?, 'opening', '', 0, ?, 'committed', ?)",
+        (account_id, FREE_CREDITS, timestamp),
+    )
     return db.fetch_one("SELECT * FROM accounts WHERE id=?", (account_id,)) or {}
 
 
@@ -70,21 +88,118 @@ def account_overview(user_id: int = 1) -> dict:
         "api_keys": (db.fetch_one("SELECT COUNT(*) AS count FROM account_api_keys WHERE account_id=? AND revoked_at IS NULL", (aid,)) or {"count": 0})["count"],
         "open_orders": (db.fetch_one("SELECT COUNT(*) AS count FROM translation_orders WHERE account_id=? AND status NOT IN ('completed','cancelled')", (aid,)) or {"count": 0})["count"],
     }
-    recent_transactions = db.fetch_all(
-        "SELECT id,kind,reference_id,amount_usd,credits,status,created_at"
-        " FROM billing_transactions WHERE account_id=? ORDER BY id DESC LIMIT 8",
-        (aid,),
-    )
+    # D-01/E-5: no server-wide backup facts in a per-user portal. The admin
+    # download route stays; the portal must not imply the user owns a backup.
+    # The transaction list moved to the paginated `/api/account/ledger`; keeping
+    # a second, unpaginated copy here would only bloat the portal payload.
+    return {"account": account, "plan": PLANS.get(account.get("plan", "free"), PLANS["free"]), "counts": counts}
+
+
+def capabilities() -> dict:
+    """Server-owned flags for actions that genuinely work in this build.
+
+    The UI builds a button only when its flag is ``true``; a ``false`` flag
+    means the feature is hidden, never shown disabled. See section H of the
+    execution plan. Only flags backed by a real, tested endpoint may be true.
+    """
+    return {
+        "ledger": True,
+        "checkout": False,
+        "orders": False,
+        "marketplace_purchase": False,
+        "mfa": False,
+        "notifications": False,
+        # Full account-data export (Phase 4) is not built yet; only the
+        # pre-existing translation-memory export exists, which is a different
+        # feature. Keep this off until `/api/account/export` exists.
+        "data_export": False,
+        "account_delete": False,
+        "per_user_backup": False,
+    }
+
+
+def ledger(user_id: int = 1, *, cursor: int | None = None, limit: int = 25,
+           date_from: str = "", date_to: str = "", kind: str = "") -> dict:
+    """One page of this account's credit ledger, newest first.
+
+    Cursor pagination on the row id, never OFFSET: the table only grows, so an
+    offset page would slow down over time. Every read is scoped to the caller's
+    ``account_id`` -- the client never supplies it.
+    """
+    aid = account_id(user_id)
     try:
-        backups = db.list_backups()
-        backup = {
-            "count": len(backups),
-            "latest": backups[0].name if backups else None,
-            "latest_at": datetime.fromtimestamp(backups[0].stat().st_mtime, UTC).isoformat() if backups else None,
-        }
-    except OSError:
-        backup = {"count": 0, "latest": None, "latest_at": None}
-    return {"account": account, "plan": PLANS.get(account.get("plan", "free"), PLANS["free"]), "counts": counts, "transactions": recent_transactions, "backup": backup}
+        size = max(1, min(100, int(limit)))
+    except (TypeError, ValueError):
+        size = 25
+    clauses = ["account_id=?"]
+    params: list = [aid]
+    if cursor is not None:
+        try:
+            clauses.append("id < ?")
+            params.append(int(cursor))
+        except (TypeError, ValueError):
+            pass
+    if date_from:
+        clauses.append("created_at >= ?")
+        params.append(str(date_from))
+    if date_to:
+        clauses.append("created_at <= ?")
+        params.append(str(date_to))
+    if kind:
+        clauses.append("kind = ?")
+        params.append(str(kind)[:40])
+    where = " AND ".join(clauses)
+    rows = db.fetch_all(
+        "SELECT id,kind,reference_id,amount_usd,credits,status,created_at"
+        f" FROM billing_transactions WHERE {where} ORDER BY id DESC LIMIT ?",
+        tuple(params) + (size + 1,),
+    )
+    has_more = len(rows) > size
+    items = rows[:size]
+    next_cursor = items[-1]["id"] if has_more and items else None
+    return {"items": items, "next_cursor": next_cursor}
+
+
+def usage_summary(user_id: int = 1, *, date_from: str = "", date_to: str = "",
+                  group: str = "day") -> dict:
+    """Aggregate provider usage for this user from ``api_calls``.
+
+    Returns token/cost totals grouped by day, model or stage. No book text or
+    request payload is ever included -- only counts and money. If the source
+    table has no rows for this user, ``has_data`` is false and the UI shows an
+    empty state instead of a misleading zero.
+    """
+    uid = int(user_id)
+    group = group if group in {"day", "model", "stage"} else "day"
+    column = {"day": "substr(started_at,1,10)", "model": "model", "stage": "stage"}[group]
+    clauses = ["user_id=?"]
+    params: list = [uid]
+    if date_from:
+        clauses.append("started_at >= ?")
+        params.append(str(date_from))
+    if date_to:
+        clauses.append("started_at <= ?")
+        params.append(str(date_to))
+    where = " AND ".join(clauses)
+    rows = db.fetch_all(
+        f"SELECT {column} AS bucket, COUNT(*) AS calls,"
+        " COALESCE(SUM(input_tokens),0) AS input_tokens,"
+        " COALESCE(SUM(output_tokens),0) AS output_tokens,"
+        " COALESCE(SUM(cost_usd),0) AS cost_usd,"
+        " COALESCE(MIN(price_known),1) AS price_known"
+        f" FROM api_calls WHERE {where} GROUP BY bucket ORDER BY bucket DESC LIMIT 366",
+        tuple(params),
+    )
+    totals = db.fetch_one(
+        "SELECT COUNT(*) AS calls,"
+        " COALESCE(SUM(input_tokens),0) AS input_tokens,"
+        " COALESCE(SUM(output_tokens),0) AS output_tokens,"
+        " COALESCE(SUM(cost_usd),0) AS cost_usd,"
+        " COALESCE(MIN(price_known),1) AS price_known"
+        f" FROM api_calls WHERE {where}",
+        tuple(params),
+    ) or {"calls": 0, "input_tokens": 0, "output_tokens": 0, "cost_usd": 0, "price_known": 1}
+    return {"group": group, "items": rows, "has_data": bool(totals["calls"]), "totals": totals}
 
 
 def update_account(payload: dict, user_id: int = 1) -> dict:

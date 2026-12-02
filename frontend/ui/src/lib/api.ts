@@ -564,17 +564,6 @@ export interface AccountPortal {
       api_keys: number
       open_orders: number
     }
-    transactions: Transaction[]
-    /**
-     * Server-side backup facts, computed by `account_overview`. Optional
-     * because an older backend that predates the block omits it, and the page
-     * treats absence as "no backups" rather than crashing.
-     */
-    backup?: {
-      count: number
-      latest: string | null
-      latest_at: string | null
-    }
   }
   plans: PortalPlan[]
   /** Present in the response. Optional in the type because an older backend
@@ -586,6 +575,64 @@ export interface AccountPortal {
   orders?: unknown[]
   packages?: unknown[]
   publisher?: PublisherOverview
+  /**
+   * Server-owned flags for actions that genuinely work in this build. The UI
+   * builds a button only when the flag is `true`; `false` means hidden, never
+   * shown disabled. Optional so an older backend that predates the block does
+   * not crash the page.
+   */
+  capabilities?: AccountCapabilities
+}
+
+export interface AccountCapabilities {
+  ledger: boolean
+  checkout: boolean
+  orders: boolean
+  marketplace_purchase: boolean
+  mfa: boolean
+  notifications: boolean
+  data_export: boolean
+  account_delete: boolean
+  per_user_backup: boolean
+}
+
+/** One row of the credit ledger from `GET /api/account/ledger`. */
+export interface LedgerEntry {
+  id: number
+  kind: string
+  reference_id: string
+  amount_usd: number
+  credits: number
+  status: string
+  created_at: string
+}
+
+export interface LedgerPage {
+  items: LedgerEntry[]
+  next_cursor: number | null
+}
+
+export interface UsageBucket {
+  bucket: string
+  calls: number
+  input_tokens: number
+  output_tokens: number
+  cost_usd: number
+  price_known: number
+}
+
+export interface UsageSummary {
+  group: 'day' | 'model' | 'stage'
+  items: UsageBucket[]
+  has_data: boolean
+  totals: {
+    calls: number
+    input_tokens: number
+    output_tokens: number
+    cost_usd: number
+    /** 0 when any recorded call had an unknown price, so the sum is a lower bound. */
+    price_known: number
+  }
 }
 
 /**
@@ -1178,6 +1225,35 @@ export const api = {
 
   /* --- account ------------------------------------------------------ */
   accountPortal: () => request<AccountPortal>('/api/account/portal'),
+  /**
+   * One page of this account's credit ledger, newest first. Cursor pagination
+   * on the row id -- pass `next_cursor` back as `cursor` to continue.
+   */
+  accountLedger: (params?: {
+    cursor?: number | null
+    limit?: number
+    from?: string
+    to?: string
+    kind?: string
+  }) => {
+    const query = new URLSearchParams()
+    if (params?.cursor != null) query.set('cursor', String(params.cursor))
+    if (params?.limit != null) query.set('limit', String(params.limit))
+    if (params?.from) query.set('from', params.from)
+    if (params?.to) query.set('to', params.to)
+    if (params?.kind) query.set('kind', params.kind)
+    const suffix = query.toString() ? `?${query.toString()}` : ''
+    return request<LedgerPage>(`/api/account/ledger${suffix}`)
+  },
+  /** Aggregate provider usage (tokens/cost) for this user. No book text. */
+  accountUsage: (params?: { from?: string; to?: string; group?: 'day' | 'model' | 'stage' }) => {
+    const query = new URLSearchParams()
+    if (params?.from) query.set('from', params.from)
+    if (params?.to) query.set('to', params.to)
+    if (params?.group) query.set('group', params.group)
+    const suffix = query.toString() ? `?${query.toString()}` : ''
+    return request<UsageSummary>(`/api/account/usage${suffix}`)
+  },
   /**
    * Update the billing account's profile fields.
    *

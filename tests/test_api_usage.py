@@ -141,3 +141,29 @@ def test_acting_as_restores_the_previous_binding(isolated_db):
         assert usage.current()["job_id"] == "outer"
     finally:
         usage.unbind()
+
+
+def test_usage_summary_reads_the_recorded_calls(isolated_db):
+    """D-05: the portal's usage view is fed by the real ``api_calls`` ledger.
+
+    The live database had zero rows, which is why the execution plan demanded a
+    live proof that ``record_api_call`` actually writes. This drives the same
+    ``GatedClient`` path a translation uses and then reads it back through the
+    endpoint's service function.
+    """
+    from app.account import service
+
+    client = GatedClient(_Client(_Completions(_Response(_Usage(100, 50)))), ProviderGate(1))
+    usage.bind(1, None, "translate")
+    try:
+        client.chat.completions.create(model="gpt-5.6-luna", messages=[])
+    finally:
+        usage.unbind()
+
+    summary = service.usage_summary(1)
+    assert summary["has_data"] is True
+    assert summary["totals"]["calls"] == 1
+    assert summary["totals"]["input_tokens"] == 100
+    assert summary["totals"]["output_tokens"] == 50
+    assert summary["totals"]["price_known"] == 1
+    assert summary["totals"]["cost_usd"] == pytest.approx(0.000045)

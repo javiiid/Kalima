@@ -15,7 +15,7 @@ import {
   type PublisherOverview,
 } from '@/lib/api'
 import { validPassword, type AuthEvent, type AuthSession } from '@/lib/auth.ts'
-import { fa, faAgo, faDate, maskSecretLike, serverError } from '@/lib/format'
+import { fa, faAgo, faDate, maskSecretLike, serverError, usd } from '@/lib/format'
 import { useTheme } from '@/hooks/useTheme'
 import { useLanguage } from '@/i18n/useLanguage.ts'
 import type { StringKey } from '@/i18n/fa.ts'
@@ -71,8 +71,9 @@ import './account.css'
  *   dense 30-day window. The endpoint omits empty days, so the series is
  *   rebuilt from the calendar -- otherwise three days of reading would look
  *   like a month.
- * - **Backup facts** from the portal's `backup` block, shown as counts rather
- *   than as a download button this page cannot honour for non-admins.
+ * - **Server backup facts.** The portal no longer ships them: a per-user page
+ *   must not imply the user owns a server-wide backup. The admin download
+ *   route stays on the server.
  */
 
 /* ------------------------------------------------------------------ */
@@ -309,6 +310,7 @@ const JUMP: ReadonlyArray<{ id: string; key: StringKey }> = [
   { id: 'activity', key: 'account.jump.activity' },
   { id: 'security', key: 'account.jump.security' },
   { id: 'keys', key: 'account.jump.keys' },
+  { id: 'ledger', key: 'account.jump.ledger' },
   { id: 'packs', key: 'account.jump.packs' },
   { id: 'publisher', key: 'account.jump.publisher' },
   { id: 'appearance', key: 'account.jump.appearance' },
@@ -861,10 +863,19 @@ function UsagePanel({ counts }: { counts: AccountPortal['overview']['counts'] })
     queryFn: () => api.analytics({ since: '30d' }),
     staleTime: 60_000,
   })
+  // Real per-call usage from `api_calls`. This is the source of truth for
+  // tokens and measured cost; the analytics query above only counts chunks and
+  // retries. When nothing has been recorded yet the card stays empty instead
+  // of showing zeros that would read as "free".
+  const usage = useQuery({
+    queryKey: ['account', 'usage', 'day'],
+    queryFn: () => api.accountUsage({ group: 'day' }),
+    staleTime: 60_000,
+  })
 
   // Never a silent `null`: an empty panel while loading or failed reads as
   // "there is no usage section", not as "it is still coming".
-  if (analytics.isPending) {
+  if (analytics.isPending || usage.isPending) {
     return (
       <Section id="usage" icon="chart" title={t('account.usage.title')}>
         <div className="skeleton" style={{ height: 72 }} />
@@ -886,6 +897,8 @@ function UsagePanel({ counts }: { counts: AccountPortal['overview']['counts'] })
   // Unreachable while the query is enabled (pending and error return above),
   // kept so the type stays honest instead of asserting non-null.
   if (!data) return null
+  const usageData = usage.data
+  const hasUsage = Boolean(usageData?.has_data)
 
   return (
     <Section id="usage" icon="chart" title={t('account.usage.title')}>
@@ -894,8 +907,27 @@ function UsagePanel({ counts }: { counts: AccountPortal['overview']['counts'] })
         <Readout label={t('account.usage.retries')} value={fa(data.totals.retries)} />
         <Readout label={t('account.usage.memory')} value={fa(counts.memory_entries)} />
         <Readout label={t('account.usage.apiKeys')} value={fa(counts.api_keys)} />
+        {hasUsage && usageData ? (
+          <>
+            <Readout label={t('account.usage.calls')} value={fa(usageData.totals.calls)} />
+            <Readout label={t('account.usage.inputTokens')} value={fa(usageData.totals.input_tokens)} />
+            <Readout label={t('account.usage.outputTokens')} value={fa(usageData.totals.output_tokens)} />
+            <Readout
+              label={t('account.usage.cost')}
+              value={usageData.totals.price_known ? usd(usageData.totals.cost_usd) : '—'}
+            />
+          </>
+        ) : null}
       </div>
-      <p className="acc-note">{t('account.usage.note')}</p>
+      {usage.isError ? (
+        <p role="alert" className="alert alert-error mt-3">
+          {usage.error instanceof Error ? usage.error.message : t('account.usage.usageFailed')}
+        </p>
+      ) : (
+        <p className="acc-note">
+          {hasUsage ? t('account.usage.note.recorded') : t('account.usage.note.empty')}
+        </p>
+      )}
     </Section>
   )
 }
@@ -903,6 +935,100 @@ function UsagePanel({ counts }: { counts: AccountPortal['overview']['counts'] })
 /* ------------------------------------------------------------------ */
 /* Publisher overview                                                  */
 /* ------------------------------------------------------------------ */
+
+const LEDGER_KIND_KEY: Record<string, StringKey> = {
+  opening: 'account.ledger.kind.opening',
+  translation: 'account.ledger.kind.translation',
+  calibration: 'account.ledger.kind.calibration',
+  grant: 'account.ledger.kind.grant',
+  credits: 'account.ledger.kind.credits',
+  marketplace: 'account.ledger.kind.marketplace',
+  plan: 'account.ledger.kind.plan',
+}
+
+const LEDGER_STATUS_KEY: Record<string, StringKey> = {
+  committed: 'account.ledger.status.committed',
+  pending: 'account.ledger.status.pending',
+}
+
+function LedgerPanel({ enabled }: { enabled: boolean }) {
+  const { t } = useLanguage()
+  const [cursor, setCursor] = useState<number | null>(null)
+  const ledger = useQuery({
+    queryKey: ['account', 'ledger', cursor],
+    queryFn: () => api.accountLedger({ cursor, limit: 25 }),
+    enabled,
+    staleTime: 30_000,
+  })
+  if (!enabled) return null
+  const rows = ledger.data?.items ?? []
+  return (
+    <Section id="ledger" icon="clock" title={t('account.ledger.title')} note={t('account.ledger.note')}>
+      {ledger.isPending ? (
+        <div className="skeleton" style={{ height: 96 }} />
+      ) : ledger.isError ? (
+        <p role="alert" className="alert alert-error">
+          {ledger.error instanceof Error ? ledger.error.message : t('account.ledger.failed')}
+        </p>
+      ) : rows.length === 0 ? (
+        <p className="empty">{t('account.ledger.empty')}</p>
+      ) : (
+        <div className="acc-ledger-wrap">
+          <table className="acc-table">
+            <thead>
+              <tr>
+                <th scope="col">{t('account.ledger.time')}</th>
+                <th scope="col">{t('account.ledger.kind')}</th>
+                <th scope="col">{t('account.ledger.reference')}</th>
+                <th scope="col">{t('account.ledger.credits')}</th>
+                <th scope="col">{t('account.ledger.status')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row) => {
+                const kindKey = LEDGER_KIND_KEY[row.kind]
+                const statusKey = LEDGER_STATUS_KEY[row.status]
+                return (
+                  <tr key={row.id}>
+                    <td>{faAgo(row.created_at) || faDate(row.created_at)}</td>
+                    <td>{kindKey ? t(kindKey) : row.kind}</td>
+                    <td dir="ltr" className="chunk-id">
+                      {row.reference_id || '—'}
+                    </td>
+                    <td
+                      className="tabular-nums"
+                      style={{
+                        color:
+                          row.credits < 0
+                            ? 'var(--color-error)'
+                            : row.credits > 0
+                              ? 'var(--color-success)'
+                              : undefined,
+                      }}
+                    >
+                      {row.credits > 0 ? `+${fa(row.credits)}` : fa(row.credits)}
+                    </td>
+                    <td>{statusKey ? t(statusKey) : row.status}</td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {ledger.data?.next_cursor ? (
+        <button
+          type="button"
+          className="btn btn-ghost mt-3"
+          onClick={() => setCursor(ledger.data?.next_cursor ?? null)}
+          disabled={ledger.isFetching}
+        >
+          {ledger.isFetching ? t('account.ledger.loading') : t('account.ledger.more')}
+        </button>
+      ) : null}
+    </Section>
+  )
+}
 
 function PublisherPanel({ publisher }: { publisher: PublisherOverview | undefined }) {
   const { t } = useLanguage()
@@ -1518,7 +1644,7 @@ const PACK_KINDS: ReadonlyArray<{ id: string; labelKey: StringKey }> = [
   { id: 'template', labelKey: 'account.packs.kind.template' },
 ]
 
-function PacksPanel({ fallback }: { fallback: MarketplaceItem[] }) {
+function PacksPanel({ fallback, canPurchase }: { fallback: MarketplaceItem[]; canPurchase: boolean }) {
   const { t, lang } = useLanguage()
   const cache = useQueryClient()
   const [kind, setKind] = useState('')
@@ -1606,7 +1732,7 @@ function PacksPanel({ fallback }: { fallback: MarketplaceItem[] }) {
                 </span>
                 {done ? (
                   <span className="badge badge-success">{t('account.packs.installed')}</span>
-                ) : (
+                ) : item.price_usd > 0 && !canPurchase ? null : (
                   <button
                     type="button"
                     className="btn btn-secondary"
@@ -1635,12 +1761,9 @@ function PacksPanel({ fallback }: { fallback: MarketplaceItem[] }) {
 /* Data and backup                                                     */
 /* ------------------------------------------------------------------ */
 
-function DataPanel({ portal }: { portal: AccountPortal }) {
+function DataPanel() {
   const { t } = useLanguage()
   const [exported, setExported] = useState(false)
-  const backup = portal.overview.backup
-  const count = backup?.count ?? 0
-  const latest = backup?.latest ?? null
 
   // A real export of this user's translation memory, as JSON. The endpoint
   // returns the rows; the browser turns them into a file so nothing is
@@ -1665,13 +1788,6 @@ function DataPanel({ portal }: { portal: AccountPortal }) {
 
   return (
     <Section id="data" icon="layers" title={t('account.data.title')} note={t('account.data.note')}>
-      <div className="acc-readouts">
-        <Readout label={t('account.data.backups')} value={fa(count)} />
-        <Readout label={t('account.data.latest')} value={latest ?? t('account.data.none')} />
-      </div>
-      {latest ? (
-        <p className="acc-note">{t('account.data.latestAt', { date: faDate(backup?.latest_at) })}</p>
-      ) : null}
       <div className="acc-data-actions">
         <button
           type="button"
@@ -1740,6 +1856,7 @@ export function AccountPage() {
   const data = portal.data
   const keys = (data.api_keys ?? []) as PortalApiKey[]
   const packs = (data.marketplace ?? []) as MarketplaceItem[]
+  const capabilities = data.capabilities
   const counts = data.overview.counts
   const hasKey = config.data?.has_api_key ?? null
   const readiness = readinessChecklist({
@@ -1758,6 +1875,7 @@ export function AccountPage() {
     'keys',
     'appearance',
   ])
+  if (capabilities?.ledger) available.add('ledger')
   if (packs.length > 0) available.add('packs')
   if (data.publisher) available.add('publisher')
 
@@ -1780,14 +1898,15 @@ export function AccountPage() {
           <ActivityPanel />
           <SecurityPanel />
           <KeysPanel keys={keys} />
-          <PacksPanel fallback={packs} />
+          <LedgerPanel enabled={capabilities?.ledger ?? false} />
+          <PacksPanel fallback={packs} canPurchase={capabilities?.marketplace_purchase ?? false} />
         </div>
         <div className="acc-side">
           <SetupPanel config={config.data} />
           <UsagePanel counts={counts} />
           <PublisherPanel publisher={data.publisher} />
           <AppearancePanel />
-          <DataPanel portal={data} />
+          <DataPanel />
         </div>
       </div>
     </main>

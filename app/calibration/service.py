@@ -377,8 +377,20 @@ class CalibrationService:
                 self.user_id, cost / 1_000_000, "calibration",
                 str(session.get("id", "")), minimum_credits=1, require_positive=False,
             )
-        except Exception:
-            pass
+        except Exception as exc:  # noqa: BLE001 - provider already paid; never fail the call
+            # E-3: the money is already spent, so the user-facing call must not
+            # fail -- but a silently lost ledger row is how the ledger stops
+            # reconciling. Record it so the gap is visible in diagnostics.
+            try:
+                from app.storage.database import db as _db
+                _db.record_event(
+                    None, "error", "billing_calibration_record_failed",
+                    f"Calibration spend not recorded: {exc}",
+                    data={"session_id": str(session.get("id", "")), "cost_usd": cost / 1_000_000},
+                    category="billing",
+                )
+            except Exception:
+                pass
         if not response.choices or response.choices[0].finish_reason not in (None, "stop"):
             raise ModelOutputError("پاسخ مدل کامل نشد؛ نمونه را کوتاه‌تر کنید یا دوباره تلاش کنید.")
         return parse_json(response.choices[0].message.content)

@@ -35,7 +35,7 @@ def resolve_db_path() -> Path:
 DB_PATH = resolve_db_path()
 # Bump when the schema or any _migrate_* changes: a bump takes exactly one
 # timestamped backup BEFORE migrating. See backup_database().
-SCHEMA_VERSION = 9
+SCHEMA_VERSION = 11
 BACKUP_KEEP = 5
 BACKUP_MAX_AGE_SECONDS = 86400
 # Credits a brand-new account starts with. The account portal shows a balance
@@ -146,6 +146,7 @@ class Database:
             self._migrate_translation_memory(connection)
             self._seed_defaults(connection)
             self._migrate_account_indexes(connection)
+            self._migrate_crypto(connection)
             self._seed_opening_balances(connection)
             connection.execute(
                 "INSERT INTO settings(key, value_json, updated_at) VALUES ('schema_version', ?, ?)"
@@ -374,6 +375,27 @@ class Database:
         )""")
         connection.execute("CREATE INDEX IF NOT EXISTS idx_auth_attempts_scope ON auth_attempts(scope_key, created_at)")
         connection.execute("""CREATE TABLE IF NOT EXISTS password_resets (
+            email TEXT PRIMARY KEY,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            code_hash TEXT NOT NULL,
+            expires_at TEXT NOT NULL,
+            attempts INTEGER NOT NULL DEFAULT 0,
+            used INTEGER NOT NULL DEFAULT 0,
+            created_at TEXT NOT NULL
+        )""")
+        # Phase 0-2: one pending address change per user (the new address is
+        # not a key -- two users could target the same future address), and
+        # verification codes for the session's current address, keyed by the
+        # address itself so a resend replaces the code instead of stacking.
+        connection.execute("""CREATE TABLE IF NOT EXISTS email_changes (
+            user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+            new_email TEXT NOT NULL,
+            code_hash TEXT NOT NULL,
+            expires_at TEXT NOT NULL,
+            attempts INTEGER NOT NULL DEFAULT 0,
+            created_at TEXT NOT NULL
+        )""")
+        connection.execute("""CREATE TABLE IF NOT EXISTS email_verifications (
             email TEXT PRIMARY KEY,
             user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
             code_hash TEXT NOT NULL,
@@ -739,6 +761,103 @@ class Database:
                 " WHERE status='committed' AND kind='translation' AND reference_id!=''"
             )
         except Exception:  # noqa: BLE001 - pre-existing duplicates; charge still guards
+            pass
+
+    @staticmethod
+    def _migrate_crypto(connection):
+        """Phase 3 — crypto checkout tables (docs/ACCOUNT_PORTAL_EXECUTION_PLAN.md §G).
+
+        Two tables, both account-scoped:
+
+        * ``crypto_invoices`` — one row per checkout. The amount, currency and
+          address are fixed server-side and never accepted back from the
+          client; ``amount_minor`` is integer 1e-6 USDT so no float ever
+          reaches money math. ``derivation_index`` allocates one address per
+          invoice from the watch-only xpub. The status set is closed:
+          awaiting_payment / unconfirmed / confirmed / underpaid / expired.
+        * ``crypto_payments`` — every observed on-chain transfer.
+          ``UNIQUE(txid, output_index)`` is the "a txid funds at most one
+          invoice, ever" rule from the contract: payments are folded into an
+          invoice with ``INSERT OR IGNORE`` on that key, so a replayed or
+          double-spent transfer can never pay twice.
+
+        The ledger guard at the end is the settlement dedupe: a confirmed
+        invoice grants credits exactly once under the reference
+        ``crypto:{id}`` (and ``crypto:{id}:{seq}`` after a reorg reversal),
+        enforced by the database even if two settlement paths race.
+        """
+        connection.execute(
+            "CREATE TABLE IF NOT EXISTS crypto_invoices ("
+            " id INTEGER PRIMARY KEY AUTOINCREMENT,"
+            " account_id INTEGER NOT NULL,"
+            " target TEXT NOT NULL,"
+            " reference_id TEXT NOT NULL DEFAULT '',"
+            " amount_minor INTEGER NOT NULL,"
+            " currency TEXT NOT NULL DEFAULT 'USDT',"
+            " address TEXT NOT NULL,"
+            " derivation_index INTEGER NOT NULL,"
+            " status TEXT NOT NULL DEFAULT 'awaiting_payment',"
+            " paid_minor INTEGER NOT NULL DEFAULT 0,"
+            " confirmations INTEGER NOT NULL DEFAULT 0,"
+            " txid TEXT,"
+            " granted_credits INTEGER NOT NULL DEFAULT 0,"
+            " settlement_seq INTEGER NOT NULL DEFAULT 0,"
+            " manual_review INTEGER NOT NULL DEFAULT 0,"
+            " idempotency_key TEXT NOT NULL DEFAULT '',"
+            " expires_at TEXT NOT NULL,"
+            " confirmed_at TEXT,"
+            " created_at TEXT NOT NULL,"
+            " updated_at TEXT NOT NULL)"
+        )
+        connection.execute(
+            "CREATE TABLE IF NOT EXISTS crypto_payments ("
+            " id INTEGER PRIMARY KEY AUTOINCREMENT,"
+            " invoice_id INTEGER NOT NULL REFERENCES crypto_invoices(id) ON DELETE CASCADE,"
+            " txid TEXT NOT NULL,"
+            " output_index INTEGER NOT NULL DEFAULT 0,"
+            " value_minor INTEGER NOT NULL,"
+            " block_timestamp INTEGER NOT NULL DEFAULT 0,"
+            " seen_at TEXT NOT NULL,"
+            " UNIQUE(txid, output_index))"
+        )
+        connection.execute(
+            "CREATE INDEX IF NOT EXISTS idx_crypto_invoices_account"
+            " ON crypto_invoices(account_id, status)"
+        )
+        connection.execute(
+            "CREATE INDEX IF NOT EXISTS idx_crypto_invoices_address"
+            " ON crypto_invoices(address)"
+        )
+        connection.execute(
+            "CREATE INDEX IF NOT EXISTS idx_crypto_payments_invoice"
+            " ON crypto_payments(invoice_id)"
+        )
+        # Idempotency replay is scoped per account; the key itself is empty
+        # when absent, so only non-empty keys participate.
+        try:
+            connection.execute(
+                "CREATE UNIQUE INDEX IF NOT EXISTS idx_crypto_invoices_idem"
+                " ON crypto_invoices(account_id, idempotency_key)"
+                " WHERE idempotency_key!=''"
+            )
+        except Exception:  # noqa: BLE001 - pre-existing duplicate keys
+            pass
+        # Settlement dedupe (contract §G): the ``crypto:{id}`` grant commits
+        # exactly once per settlement sequence. Best-effort, like its
+        # ``translation`` sibling above.
+        try:
+            connection.execute(
+                "CREATE UNIQUE INDEX IF NOT EXISTS idx_billing_crypto_unique"
+                " ON billing_transactions(account_id, reference_id)"
+                " WHERE status='committed' AND kind='grant' AND reference_id LIKE 'crypto:%'"
+            )
+        except Exception:  # noqa: BLE001 - pre-existing duplicate rows
+            pass
+        # Plans (D-07): activation stamps the entitlement directly on the
+        # account row. Older installs predate the column.
+        try:
+            connection.execute("ALTER TABLE accounts ADD COLUMN plan_valid_until TEXT")
+        except Exception:  # noqa: BLE001 - column already exists
             pass
 
     @staticmethod

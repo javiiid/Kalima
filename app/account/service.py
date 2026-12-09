@@ -79,6 +79,11 @@ def account_overview(user_id: int = 1) -> dict:
     uid = int(user_id)
     account = ensure_account(uid)
     aid = int(account["id"])
+    # Phase 0-2: the verification badge reads this. ``users`` owns the flag
+    # (the accounts mirror never carries it), so it is joined here rather than
+    # guessed from the mirror.
+    identity = db.fetch_one("SELECT email_verified FROM users WHERE id=?", (uid,)) or {}
+    account = {**account, "email_verified": bool(identity.get("email_verified"))}
     counts = {
         "books": (db.fetch_one("SELECT COUNT(*) AS count FROM library_books WHERE user_id=? AND archived=0", (uid,)) or {"count": 0})["count"],
         "jobs": (db.fetch_one("SELECT COUNT(*) AS count FROM jobs WHERE user_id=?", (uid,)) or {"count": 0})["count"],
@@ -104,6 +109,11 @@ def capabilities() -> dict:
     """
     return {
         "ledger": True,
+        # Phase 0-4 (D-20): the keys section exists (create/revoke work) but
+        # nothing it displays claims real authentication until Bearer lands in
+        # phase 5. A deployment that wants the section gone entirely flips
+        # this one flag.
+        "api_keys": True,
         "checkout": False,
         "orders": False,
         "marketplace_purchase": False,
@@ -203,6 +213,20 @@ def usage_summary(user_id: int = 1, *, date_from: str = "", date_to: str = "",
 
 
 def update_account(payload: dict, user_id: int = 1) -> dict:
+    """Write the profile with one identity, one email rule, one language.
+
+    Phase 0-2: the display name has exactly one source -- ``users`` -- and
+    ``accounts`` mirrors it in the same pass, so the portal, the login flow
+    and the menu can never disagree. The email on this route is read-only:
+    identity changes go through ``POST /api/account/email/change`` where the
+    address is proven by a code (D-17). Phase 0-3 (D-18): a locale change is
+    mirrored into ``preferences.general.language``, the official source, so
+    the two stores cannot drift.
+    """
+    from app.auth.service import normalize_email
+    from app.preferences.service import get_preferences, save_preferences
+
+    uid = int(user_id)
     display_name = str(payload.get("display_name", "")).strip()[:100]
     email = str(payload.get("email", "")).strip()[:180]
     organization = str(payload.get("organization", "")).strip()[:160]
@@ -211,11 +235,31 @@ def update_account(payload: dict, user_id: int = 1) -> dict:
         raise ValueError("Display name is required.")
     if locale not in {"fa", "en"}:
         raise ValueError("Unsupported locale.")
+    user = db.fetch_one("SELECT email FROM users WHERE id=?", (uid,))
+    user_email = str((user or {}).get("email") or "")
+    account_row = db.fetch_one("SELECT email FROM accounts WHERE user_id=?", (uid,))
+    account_email = str((account_row or {}).get("email") or "")
+    if email and email != user_email and email != account_email:
+        # The form only edits name, organization and language; a different
+        # address means someone tried to change the identity here.
+        raise ValueError("برای تغییر ایمیل از مسیر تأیید استفاده کنید.")
+    if normalize_email(email or user_email) != user_email and user_email:
+        # The stored profile email must never disagree with the login email;
+        # heal the mirror instead of writing a second identity.
+        email = user_email
+    timestamp = now()
+    db.execute(
+        "UPDATE users SET display_name=?, updated_at=? WHERE id=?",
+        (display_name, timestamp, uid),
+    )
     db.execute(
         "UPDATE accounts SET display_name=?,email=?,organization=?,locale=?,updated_at=? WHERE user_id=?",
-        (display_name, email, organization, locale, now(), int(user_id)),
+        (display_name, email or user_email, organization, locale, timestamp, uid),
     )
-    return ensure_account(user_id)
+    preference = get_preferences(uid)
+    if str(preference.get("general", {}).get("language")) != locale:
+        save_preferences(uid, {"general": {"language": locale}})
+    return ensure_account(uid)
 
 
 def plans_catalog() -> list[dict]:
@@ -253,8 +297,11 @@ def start_checkout(kind: str, reference_id: str, user_id: int = 1) -> dict:
 
 
 def api_keys(user_id: int = 1) -> list[dict]:
+    # Phase 0-4 (D-20): ``last_used_at`` is never written until Bearer
+    # enforcement lands in phase 5, so it is not selected -- a column that is
+    # always NULL would invite the UI to show a fake "never used" fact.
     return db.fetch_all(
-        "SELECT id,name,token_prefix,scopes,created_at,last_used_at,revoked_at"
+        "SELECT id,name,token_prefix,scopes,created_at,revoked_at"
         " FROM account_api_keys WHERE account_id=? ORDER BY id DESC",
         (account_id(user_id),),
     )

@@ -59,8 +59,10 @@ describe('the rail footer is the Account menu', () => {
     assert.ok(targets.length >= 3, `expected the account rows, found ${targets.length}`)
     for (const target of targets) {
       const path = (target.split('?')[0] ?? '').replace(/\/+$/, '') || '/'
+      // A prefix may be declared as a splat (`/account/*`) when its subtree
+      // lives in a dedicated route tree, as the account's does (phase 1).
       assert.ok(
-        app.includes(`path="${path}"`),
+        app.includes(`path="${path}"`) || app.includes(`path="${path}/*"`),
         `the account menu links to ${target}, which App.tsx does not route`,
       )
     }
@@ -111,7 +113,9 @@ describe('the rail footer is the Account menu', () => {
   it('keeps the theme and language controls the footer used to own', () => {
     assert.ok(/setThemeChoice/.test(account), 'the menu cannot change the theme')
     assert.ok(/'shell\.themeSystem'/.test(account), 'the menu cannot reach "match system"')
-    assert.ok(/setLang\('fa'\)/.test(account) && /setLang\('en'\)/.test(account), 'the menu cannot change language')
+    // `changeLang` is the phase 0-3 wrapper that also persists the preference;
+    // the old bare `setLang` wrote only this browser.
+    assert.ok(/changeLang\('fa'\)/.test(account) && /changeLang\('en'\)/.test(account), 'the menu cannot change language')
   })
 })
 

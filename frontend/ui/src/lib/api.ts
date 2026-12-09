@@ -524,6 +524,9 @@ export interface PortalAccount {
   id: number
   display_name: string
   email: string
+  /** Phase 0-2: real state from `users`, not a constant. Absent on an older
+   *  backend, which the page reads as "unknown". */
+  email_verified?: boolean
   locale: string
   plan: string
   organization: string
@@ -575,6 +578,13 @@ export interface AccountPortal {
   orders?: unknown[]
   packages?: unknown[]
   publisher?: PublisherOverview
+  /** Low-credit facts; optional so an older backend that predates the key does not crash the page. */
+  wallet?: AccountWallet
+  /** Phase 3: the sale catalog, present only when crypto checkout is enabled
+   *  on this deployment. Null/absent means the section is hidden entirely. */
+  sale?: SaleCatalog | null
+  /** Honest plan entitlement; optional on an older backend. */
+  plan_state?: PlanState
   /**
    * Server-owned flags for actions that genuinely work in this build. The UI
    * builds a button only when the flag is `true`; `false` means hidden, never
@@ -594,6 +604,76 @@ export interface AccountCapabilities {
   data_export: boolean
   account_delete: boolean
   per_user_backup: boolean
+  /** Phase 0-5: provider internals are platform-managed; only an admin may
+   *  leave the portal for `/settings`. Absent on an older backend. */
+  provider_settings?: boolean
+}
+
+/* ------------------------------------------------------------------ */
+/* Crypto checkout (phase 3)                                           */
+/* ------------------------------------------------------------------ */
+
+/** One plan of the sale catalog (`billing.crypto` on ⇒ `sale` in the portal). */
+export interface SalePlan {
+  id: string
+  name_fa: string
+  name_en: string
+  price_usdt: number
+  chunks: number
+  days: number
+}
+
+/**
+ * The approved sale catalog, from `app/account/crypto.py::catalog`.
+ *
+ * The server fixes every price from these constants (D-02); the UI only
+ * displays them and names a target. `min_topup_usdt` is the floor the
+ * checkout form enforces before the server ever sees a request.
+ */
+export interface SaleCatalog {
+  chunks_per_usdt: number
+  min_topup_usdt: number
+  plans: SalePlan[]
+}
+
+/** The account's honest plan entitlement (D-07): an expired plan says so. */
+export interface PlanState {
+  plan: string
+  plan_valid_until: string | null
+  plan_expired: boolean
+}
+
+/** The invoice status set is closed (contract §G); unknown future values fall through. */
+export type CryptoInvoiceStatus =
+  | 'awaiting_payment'
+  | 'unconfirmed'
+  | 'confirmed'
+  | 'underpaid'
+  | 'expired'
+  | (string & {})
+
+/**
+ * One USDT-TRC20 invoice. `amount_minor` is integer 1e-6 USDT — the UI never
+ * does money math on floats, it divides by 1e6 for display only. The server
+ * watches the chain; a status only moves when the watcher says so.
+ */
+export interface CryptoInvoice {
+  invoice_id: number
+  target: 'topup' | 'package' | 'plan' | (string & {})
+  reference_id: string
+  address: string
+  amount_minor: number
+  paid_minor: number
+  currency: string
+  status: CryptoInvoiceStatus
+  confirmations: number
+  /** The watcher's settlement threshold; the panel shows progress against it. */
+  required_confirmations: number
+  txid: string | null
+  manual_review: boolean
+  expires_at: string
+  confirmed_at: string | null
+  created_at: string
 }
 
 /** One row of the credit ledger from `GET /api/account/ledger`. */
@@ -635,6 +715,31 @@ export interface UsageSummary {
   }
 }
 
+/** One book's share of the user's storage, from `GET /api/account/storage`. */
+export interface StorageBookUsage {
+  id: number
+  title: string
+  used_bytes: number
+}
+
+/** Storage quota facts (phase 2-2). Every number is server-computed. */
+export interface StorageSummary {
+  used_bytes: number
+  limit_bytes: number
+  /** 0..100 with one decimal; `null` when the limit is not positive. */
+  percent: number | null
+  /** The ten largest books, largest first; archived books included. */
+  books: StorageBookUsage[]
+}
+
+/** Wallet facts for the portal's low-credit banner (phase 2). */
+export interface AccountWallet {
+  balance: number
+  threshold: number
+  /** Display decision only: nothing is blocked at the threshold. */
+  low: boolean
+}
+
 /**
  * An API key row from the portal.
  *
@@ -651,7 +756,6 @@ export interface PortalApiKey {
   token_prefix: string
   scopes: string
   created_at: string
-  last_used_at: string | null
   revoked_at: string | null
 }
 
@@ -1226,6 +1330,28 @@ export const api = {
   /* --- account ------------------------------------------------------ */
   accountPortal: () => request<AccountPortal>('/api/account/portal'),
   /**
+   * Phase 3: open (or replay) a crypto checkout invoice. The server fixes the
+   * amount, currency and address; the client only names the target. An
+   * `Idempotency-Key` (a UUID the caller keeps for the retry) makes a
+   * retried POST return the original invoice instead of a 409 conflict.
+   */
+  cryptoCheckout: (
+    body: { target: 'topup' | 'package' | 'plan'; id?: string; amount_usdt?: number },
+    idempotencyKey?: string,
+  ) =>
+    request<CryptoInvoice>('/api/account/checkout', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
+      },
+      body: JSON.stringify(body),
+    }),
+  /** One invoice, scoped to the session's account; another user's id is a 404. */
+  cryptoInvoice: (invoiceId: number) => request<CryptoInvoice>(`/api/billing/crypto/invoice/${invoiceId}`),
+  /** This account's invoice history, newest first. */
+  cryptoInvoices: () => request<{ invoices: CryptoInvoice[] }>('/api/billing/crypto/invoices'),
+  /**
    * One page of this account's credit ledger, newest first. Cursor pagination
    * on the row id -- pass `next_cursor` back as `cursor` to continue.
    */
@@ -1254,6 +1380,8 @@ export const api = {
     const suffix = query.toString() ? `?${query.toString()}` : ''
     return request<UsageSummary>(`/api/account/usage${suffix}`)
   },
+  /** Per-user storage quota facts for the account card. Server-computed. */
+  accountStorage: () => request<StorageSummary>('/api/account/storage'),
   /**
    * Update the billing account's profile fields.
    *
@@ -1264,7 +1392,6 @@ export const api = {
    */
   updateAccount: (body: {
     display_name: string
-    email: string
     organization: string
     locale: 'fa' | 'en'
   }) =>
@@ -1272,6 +1399,38 @@ export const api = {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
+    }),
+  /**
+   * Phase 0-2: identity changes, on the routes where the address is proven.
+   *
+   * `emailChange` steps up with the password (a password account) or leaves it
+   * empty (an OAuth-only account, which gets the code on its current address
+   * instead). `verifyEmailRequest`/`verifyEmailConfirm` are the
+   * resend-verification flow for an address that was never proven. All four
+   * answers must not be cached.
+   */
+  emailChange: (body: { new_email: string; password?: string | undefined }) =>
+    request<{ sent: boolean; channel: string; deliver_to: string }>('/api/account/email/change', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    }),
+  emailConfirm: (code: string) =>
+    request<{ user: { email: string; email_verified: boolean } }>('/api/account/email/confirm', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code }),
+    }),
+  verifyEmailRequest: () =>
+    request<{ sent: boolean; channel: string; deliver_to: string }>(
+      '/api/auth/verify-email/request',
+      { method: 'POST' },
+    ),
+  verifyEmailConfirm: (code: string) =>
+    request<{ user: { email: string; email_verified: boolean } }>('/api/auth/verify-email/confirm', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code }),
     }),
   analytics: (params?: AnalyticsQuery) =>
     request<AnalyticsOverviewResponse>(`/api/analytics/overview${analyticsQuery(params)}`),

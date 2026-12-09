@@ -1,4 +1,5 @@
 ﻿from datetime import datetime, timezone
+import os
 from pathlib import Path
 
 
@@ -11,7 +12,7 @@ UTC = timezone.utc
 
 def ensure_dir(name):
     """
-    Create a directory relative to the project root.
+    Create a runtime directory under the configured or default data root.
 
     Parameters:
         name: Name of the directory to create.
@@ -20,10 +21,15 @@ def ensure_dir(name):
         Path object pointing to the created/existing directory.
     """
 
-    dir_path = (
-        Path(__file__).resolve().parent.parent.parent
-        / name
-    )
+    configured_root = os.environ.get("KALIMA_DATA_DIR")
+    package_root = Path(__file__).resolve().parent.parent.parent
+    if configured_root:
+        root = Path(configured_root).expanduser().resolve()
+    elif (package_root / "pyproject.toml").is_file():
+        root = package_root
+    else:
+        root = Path.home() / ".kalima"
+    dir_path = root / name
 
     dir_path.mkdir(
         parents=True,

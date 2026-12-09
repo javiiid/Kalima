@@ -8,3 +8,4 @@
 export { JobListPage } from '../src/pages/JobListPage'
 export { JobDetailPage } from '../src/pages/JobDetailPage'
 export { AppShell } from '../src/components/AppShell'
+export { ToastProvider } from '../src/components/motion/Toast'

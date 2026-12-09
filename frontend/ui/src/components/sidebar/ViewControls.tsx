@@ -48,6 +48,7 @@ import { Link } from 'react-router-dom'
 import { AnimatePresence, motion } from 'motion/react'
 import { useTheme, type ThemeChoice } from '@/hooks/useTheme'
 import { useLanguage } from '@/i18n/useLanguage.ts'
+import { useLanguageChange } from '@/i18n/useLanguageChange.ts'
 import type { StringKey } from '@/i18n/fa.ts'
 import { layoutSpring, presenceSlideUp } from '@/lib/motion.ts'
 
@@ -126,7 +127,8 @@ const THEME_OPTIONS: { value: ThemeChoice; labelKey: StringKey; icon: () => Reac
 ]
 
 export function ViewControls({ compact = false }: { compact?: boolean }) {
-  const { t, lang, setLang } = useLanguage()
+  const { t, lang } = useLanguage()
+  const changeLang = useLanguageChange()
   const { choice, setThemeChoice } = useTheme()
   const [open, setOpen] = useState(false)
   const panelId = useId()
@@ -272,7 +274,7 @@ export function ViewControls({ compact = false }: { compact?: boolean }) {
                       role="radio"
                       aria-checked={selected}
                       className="view-controls-lang-option"
-                      onClick={() => setLang(code)}
+                      onClick={() => changeLang(code)}
                       /* Each language is named in its own script, so the
                          option is readable whichever language is active. */
                       lang={code}

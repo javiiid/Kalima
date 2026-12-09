@@ -12,7 +12,7 @@
  * "not configured", because those are different facts.
  */
 
-export type ReadinessId = 'provider' | 'book' | 'translation' | 'glossary' | 'memory'
+export type ReadinessId = 'email-verified' | 'book' | 'translation'
 
 export interface ReadinessItem {
   id: ReadinessId
@@ -22,28 +22,30 @@ export interface ReadinessItem {
 }
 
 export interface ReadinessInput {
-  /** `null` means the provider query has not answered yet. */
-  hasKey: boolean | null
+  /** `null` means the portal has not answered yet. */
+  emailVerified: boolean | null
   books: number
   completedJobs: number
-  glossaries: number
-  memoryEntries: number
 }
 
 /**
- * The five durable facts that make a first translation possible.
+ * The three durable facts that make a first translation possible.
  *
- * A provider test is deliberately not one of them: it is a session event, not
- * a stored fact, so counting it would make the checklist reset on every
- * reload.
+ * Phase 0-4 (D-19): the provider entry is gone. Provider configuration is
+ * platform-managed, so "has a key" is not a fact a reader can act on here --
+ * and an email nobody has proven is a fact that blocks account recovery, so
+ * verification took its seat.
+ *
+ * Phase 1: the checklist stays at three items. A glossary or a filled
+ * translation memory is a way to get *better* translations, not a step a
+ * reader must clear, so counting them in the ring punished the everyday user
+ * for not having done optional work. They stay visible as tiles instead.
  */
 export function readinessChecklist(input: ReadinessInput): ReadinessItem[] {
   return [
-    { id: 'provider', done: input.hasKey === true, to: '/settings' },
+    { id: 'email-verified', done: input.emailVerified === true, to: '/account/profile' },
     { id: 'book', done: input.books > 0, to: '/workspace' },
     { id: 'translation', done: input.completedJobs > 0, to: '/jobs' },
-    { id: 'glossary', done: input.glossaries > 0, to: '/library' },
-    { id: 'memory', done: input.memoryEntries > 0, to: '/library' },
   ]
 }
 
@@ -53,7 +55,7 @@ export function readinessPercent(items: ReadinessItem[]): number {
   return Math.round((done / items.length) * 100)
 }
 
-export type NextActionId = 'provider' | 'upload' | 'monitor' | 'read'
+export type NextActionId = 'email' | 'upload' | 'monitor' | 'read'
 
 export interface NextAction {
   id: NextActionId
@@ -63,17 +65,18 @@ export interface NextAction {
 /**
  * One recommendation, in priority order.
  *
- * A missing key blocks everything, so it wins. Otherwise an empty library is
- * the real next step even if old jobs exist, and running work outranks reading
- * because it is the only state that changes on its own.
+ * An unproven address blocks recovery and takes the reader to the profile
+ * page, where the identity panel lives. Otherwise an empty library is the real
+ * next step even if old jobs exist, and running work outranks reading because
+ * it is the only state that changes on its own.
  */
 export function nextAction(input: {
-  hasKey: boolean | null
+  emailVerified: boolean | null
   books: number
   activeProjects: number
   completedJobs: number
 }): NextAction {
-  if (input.hasKey === false) return { id: 'provider', to: '/settings' }
+  if (input.emailVerified === false) return { id: 'email', to: '/account/profile' }
   if (input.books === 0) return { id: 'upload', to: '/workspace' }
   if (input.activeProjects > 0) return { id: 'monitor', to: '/jobs' }
   if (input.completedJobs > 0) return { id: 'read', to: '/library' }
@@ -125,4 +128,43 @@ export function fillReadingSeries(
     series.push({ day, pages: byDay.get(day) ?? 0 })
   }
   return series
+}
+
+/**
+ * Old `#anchors` to the page they now live on (phase 1, section F).
+ *
+ * The account was one long page; it is seven routes now, and links written
+ * before that -- in chats, bookmarks, the wallet banner -- must still land.
+ * The returned string is a full target: route plus, where the section exists
+ * on that page, the anchor again, so the browser's own scroll does the rest.
+ * An unknown hash returns `null` and the layout leaves it alone.
+ */
+export function anchorRoute(hash: string): string | null {
+  const id = hash.replace(/^#/, '')
+  if (!id) return null
+  const routeFor: Record<string, string> = {
+    'acc-top': '/account',
+    readiness: '/account',
+    activity: '/account',
+    publisher: '/account',
+    profile: '/account/profile',
+    identity: '/account/profile',
+    security: '/account/security',
+    keys: '/account/security/keys',
+    usage: '/account/usage',
+    ledger: '/account/usage',
+    storage: '/account/usage',
+    data: '/account/data',
+    packs: '/account/data',
+    appearance: '/account/preferences',
+    setup: '/account/preferences',
+  }
+  const route = routeFor[id]
+  if (!route) return null
+  // Overview anchors (`acc-top`, `readiness`, `activity`, `publisher`) point at
+  // sections that live on the overview itself, so the plain route is enough.
+  // Every other mapped section exists on its target page: keep the anchor so
+  // the browser scrolls straight to it.
+  const overviewOnly = ['acc-top', 'readiness', 'activity', 'publisher']
+  return overviewOnly.includes(id) ? route : `${route}#${id}`
 }

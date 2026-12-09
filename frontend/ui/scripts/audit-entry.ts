@@ -7,7 +7,7 @@
  */
 export { EstimateModal } from '../src/components/estimate/EstimateModal'
 export { ReaderPage } from '../src/pages/ReaderPage'
-export { AccountPage } from '../src/pages/AccountPage'
+export { AccountRoutes } from '../src/pages/account/AccountRoutes'
 export { DashboardPage } from '../src/pages/DashboardPage'
 export { JobListPage } from '../src/pages/JobListPage'
 export { WorkspacePage } from '../src/pages/WorkspacePage'
@@ -15,3 +15,4 @@ export { LibraryPage } from '../src/pages/LibraryPage'
 export { NotFoundPage } from '../src/pages/NotFoundPage'
 export { LandingPage } from '../src/pages/LandingPage'
 export { AppShell } from '../src/components/AppShell'
+export { ToastProvider } from '../src/components/motion/Toast'

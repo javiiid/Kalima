@@ -36,7 +36,7 @@ await build({
   },
 })
 
-const { ReaderPage, AccountPage, DashboardPage, AppShell } = await import(
+const { ReaderPage, AccountRoutes, DashboardPage, AppShell } = await import(
   new URL(`file://${join(outDir, 'pages.js').replace(/\\/g, '/')}`).href
 )
 
@@ -81,7 +81,8 @@ const css = readFileSync(join(assetsDir, cssFile), 'utf8')
 
 const PAGES = {
   reader: { pattern: '/reader/:id', entry: `/reader/${READER_ID}`, Component: ReaderPage },
-  account: { pattern: '/account', entry: '/account', Component: AccountPage },
+  account: { pattern: '/account/*', entry: '/account', Component: AccountRoutes },
+  'account-usage': { pattern: '/account/*', entry: '/account/usage', Component: AccountRoutes },
   dashboard: { pattern: '/', entry: '/', Component: DashboardPage },
 }
 

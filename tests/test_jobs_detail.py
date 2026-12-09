@@ -60,7 +60,7 @@ def test_chunks_payload_reports_missing_job():
 
 def test_chunks_payload_without_paths_is_not_available(tmp_path):
     job = Job("jid", "b.epub", tmp_path / "b.epub", "epub", 1, {}, "EN", "FA", "gpt", "fast")
-    assert _job_chunks_payload(job) == {"items": [], "total": 0, "available": False}
+    assert _job_chunks_payload(job) == {"items": [], "total": 0, "available": False, "translated": 0}
 
 
 def test_chunks_payload_pairs_source_with_translation(tmp_path):
@@ -88,4 +88,4 @@ def test_chunks_payload_flags_qa_markers(tmp_path, marker):
 def test_chunks_payload_survives_corrupt_state_file(tmp_path):
     job = _job_with_state(tmp_path)
     (tmp_path / "chunks.json").write_text("{not json", encoding="utf-8")
-    assert _job_chunks_payload(job) == {"items": [], "total": 0, "available": False}
+    assert _job_chunks_payload(job) == {"items": [], "total": 0, "available": False, "translated": 0}

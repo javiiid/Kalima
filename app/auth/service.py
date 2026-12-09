@@ -102,6 +102,10 @@ def user_public(row: dict) -> dict:
         "email": row["email"],
         "display_name": row["display_name"],
         "created_at": row["created_at"],
+        # Execution plan phase 0-2: the hero badge reads this. An OAuth-only
+        # email change cannot mark the new address verified (nobody proved it
+        # receives mail), so the flag is real state, not a constant.
+        "email_verified": bool(row.get("email_verified")),
     }
 
 
@@ -422,6 +426,193 @@ def reset_password(db, email: object, code: object, new_password: object) -> dic
     db.execute("DELETE FROM auth_sessions WHERE user_id=?", (row["user_id"],))
     record_auth_event(db, row["user_id"], "password_reset")
     return user_public(db.fetch_one("SELECT * FROM users WHERE id=?", (row["user_id"],)))
+
+
+# ============================================================
+# EMAIL IDENTITY (execution plan phase 0-2, D-17)
+# ============================================================
+
+EMAIL_CHANGE_TTL_SECONDS = 900
+EMAIL_CHANGE_MAX_ATTEMPTS = 5
+
+
+class EmailTakenError(ValueError):
+    """The requested address already belongs to an account. Routes map this to 409."""
+
+
+def _oauth_only(user: dict) -> bool:
+    """A provider-linked account has no password worth stepping up with."""
+    return bool(user.get("google_sub") or user.get("apple_sub"))
+
+
+def request_email_change(db, token: object, new_email: object, password: object = None,
+                         ip: object = "", sender=None) -> dict:
+    """Start an email change: step up, then mail a one-shot code.
+
+    Password accounts prove the current identity with their password and the
+    code goes to the *new* address, so the destination is proven before the
+    switch. OAuth-only accounts have no password to step up with (D-17), so
+    the code goes to the *current* address -- the owner can read it, a session
+    thief cannot -- and the new address lands unverified. Both paths write a
+    security event. The hash is salted with the user's current address, which
+    is unchanged when the code is later confirmed.
+    """
+    user = user_from_token(db, token)
+    if user is None:
+        raise LookupError("وارد نشده‌اید.")
+    uid = int(user["id"])
+    # ``user_from_token`` returns the public projection, which deliberately
+    # carries no password hash and no provider links. The step-up below needs
+    # both, so the raw row is read again -- the session already proved the id.
+    user = db.fetch_one("SELECT * FROM users WHERE id=?", (uid,))
+    check_auth_throttle(db, "email-change", str(uid))
+    check_auth_throttle(db, "email-change-ip", str(ip or ""))
+    address = normalize_email(new_email)
+    current = str(user["email"])
+    if address == current:
+        raise ValueError("این ایمیل همین حالا ثبت است.")
+    if db.fetch_one("SELECT id FROM users WHERE email=?", (address,)):
+        raise EmailTakenError("این ایمیل قبلاً ثبت شده است.")
+    oauth_account = _oauth_only(user)
+    if oauth_account:
+        deliver_to = current
+    else:
+        if not verify_password(password, str(user.get("password_hash") or "")):
+            record_auth_failure(db, "email-change", str(uid))
+            raise LookupError("رمز درست نیست.")
+        deliver_to = address
+    code = f"{secrets.randbelow(1000000):06d}"
+    send = sender or _otp_sender("smtp" if _smtp_configured() else "log")
+    channel = send(deliver_to, code)
+    timestamp = _now()
+    db.execute(
+        "INSERT INTO email_changes(user_id, new_email, code_hash, expires_at, attempts, created_at)"
+        " VALUES (?, ?, ?, ?, 0, ?)"
+        " ON CONFLICT(user_id) DO UPDATE SET new_email=excluded.new_email,"
+        " code_hash=excluded.code_hash, expires_at=excluded.expires_at,"
+        " attempts=0, created_at=excluded.created_at",
+        (
+            uid,
+            address,
+            _otp_hash(current, code),
+            (datetime.now(UTC) + timedelta(seconds=EMAIL_CHANGE_TTL_SECONDS)).isoformat(),
+            timestamp,
+        ),
+    )
+    record_auth_event(db, uid, "email_change_requested", ip=ip,
+                      detail="oauth" if oauth_account else "password")
+    return {"sent": True, "channel": channel, "deliver_to": deliver_to}
+
+
+def confirm_email_change(db, token: object, code: object) -> dict:
+    """Consume the code, switch the address, and keep only the caller's session.
+
+    Every other session is revoked so a stolen seat does not survive an
+    identity change. The OAuth path (code mailed to the old address) cannot
+    mark the new address verified -- nobody proved it receives mail -- so it
+    lands unverified and the resend-verification flow takes it from there.
+    """
+    user = user_from_token(db, token)
+    if user is None:
+        raise LookupError("وارد نشده‌اید.")
+    uid = int(user["id"])
+    # The verified flag depends on the provider links, which the public
+    # projection never carries -- read the raw row for the honest decision.
+    user = db.fetch_one("SELECT * FROM users WHERE id=?", (uid,))
+    current = str(user["email"])
+    row = db.fetch_one("SELECT * FROM email_changes WHERE user_id=?", (uid,))
+    digest = _otp_hash(current, str(code or "").strip())
+    valid = (
+        row is not None
+        and str(row.get("expires_at") or "") > _now()
+        and int(row.get("attempts") or 0) < EMAIL_CHANGE_MAX_ATTEMPTS
+        and secrets.compare_digest(str(row.get("code_hash") or ""), digest)
+    )
+    if not valid:
+        record_auth_failure(db, "email-change", str(uid))
+        if row is not None:
+            attempts = int(row.get("attempts") or 0) + 1
+            db.execute("UPDATE email_changes SET attempts=? WHERE user_id=?", (attempts, uid))
+        raise LookupError("کد تأیید درست نیست یا منقضی شده است.")
+    new_email = str(row["new_email"])
+    verified = 0 if _oauth_only(user) else 1
+    timestamp = _now()
+    token_hash = _token_hash(str(token))
+    db.execute(
+        "UPDATE users SET email=?, email_verified=?, updated_at=? WHERE id=?",
+        (new_email, verified, timestamp, uid),
+    )
+    db.execute("UPDATE accounts SET email=?, updated_at=? WHERE user_id=?", (new_email, timestamp, uid))
+    db.execute("DELETE FROM email_changes WHERE user_id=?", (uid,))
+    db.execute("DELETE FROM auth_sessions WHERE user_id=? AND token_hash != ?", (uid, token_hash))
+    record_auth_event(db, uid, "email_changed", detail=current)
+    return user_public(db.fetch_one("SELECT * FROM users WHERE id=?", (uid,)))
+
+
+def request_email_verification(db, token: object, sender=None) -> dict:
+    """Mail a code that proves the session's current address (phase 0-2)."""
+    user = user_from_token(db, token)
+    if user is None:
+        raise LookupError("وارد نشده‌اید.")
+    uid = int(user["id"])
+    if user.get("email_verified"):
+        raise ValueError("این ایمیل همین حالا تأیید شده است.")
+    check_auth_throttle(db, "email-verify", str(uid))
+    address = str(user["email"])
+    code = f"{secrets.randbelow(1000000):06d}"
+    send = sender or _otp_sender("smtp" if _smtp_configured() else "log")
+    channel = send(address, code)
+    timestamp = _now()
+    db.execute(
+        "INSERT INTO email_verifications(email, user_id, code_hash, expires_at, attempts, used, created_at)"
+        " VALUES (?, ?, ?, ?, 0, 0, ?)"
+        " ON CONFLICT(email) DO UPDATE SET user_id=excluded.user_id,"
+        " code_hash=excluded.code_hash, expires_at=excluded.expires_at,"
+        " attempts=0, used=0, created_at=excluded.created_at",
+        (
+            address,
+            uid,
+            _otp_hash(address, code),
+            (datetime.now(UTC) + timedelta(seconds=EMAIL_CHANGE_TTL_SECONDS)).isoformat(),
+            timestamp,
+        ),
+    )
+    record_auth_event(db, uid, "email_verification_requested")
+    return {"sent": True, "channel": channel, "deliver_to": address}
+
+
+def confirm_email_verification(db, token: object, code: object) -> dict:
+    """Consume the code and flip ``email_verified`` for the session's address."""
+    user = user_from_token(db, token)
+    if user is None:
+        raise LookupError("وارد نشده‌اید.")
+    uid = int(user["id"])
+    address = str(user["email"])
+    check_auth_throttle(db, "email-verify", str(uid))
+    row = db.fetch_one("SELECT * FROM email_verifications WHERE email=?", (address,))
+    digest = _otp_hash(address, str(code or "").strip())
+    valid = (
+        row is not None
+        and not row.get("used")
+        and str(row.get("expires_at") or "") > _now()
+        and int(row.get("attempts") or 0) < EMAIL_CHANGE_MAX_ATTEMPTS
+        and int(row.get("user_id") or 0) == uid
+        and secrets.compare_digest(str(row.get("code_hash") or ""), digest)
+    )
+    if not valid:
+        record_auth_failure(db, "email-verify", address)
+        if row is not None:
+            attempts = int(row.get("attempts") or 0) + 1
+            db.execute(
+                "UPDATE email_verifications SET attempts=?, used=? WHERE email=?",
+                (attempts, 1 if attempts >= EMAIL_CHANGE_MAX_ATTEMPTS else 0, address),
+            )
+        raise LookupError("کد تأیید درست نیست یا منقضی شده است.")
+    timestamp = _now()
+    db.execute("UPDATE email_verifications SET used=1 WHERE email=?", (address,))
+    db.execute("UPDATE users SET email_verified=1, updated_at=? WHERE id=?", (timestamp, uid))
+    record_auth_event(db, uid, "email_verified")
+    return user_public(db.fetch_one("SELECT * FROM users WHERE id=?", (uid,)))
 
 
 # ============================================================

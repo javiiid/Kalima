@@ -44,7 +44,7 @@ def _user(database, email: str) -> tuple[int, str]:
     return int(user["id"]), token
 
 
-def _call(server, method, path, *, token="", csrf=True, body=None):
+def _call(server, method, path, *, token="", csrf=True, body=None, raw_response=False):
     connection = HTTPConnection(*server.server_address)
     headers = {"Content-Type": "application/json"}
     if token:
@@ -59,7 +59,7 @@ def _call(server, method, path, *, token="", csrf=True, body=None):
     response = connection.getresponse()
     raw = response.read()
     connection.close()
-    return response.status, json.loads(raw or b"{}")
+    return response.status, raw if raw_response else json.loads(raw or b"{}")
 
 
 def _seed_book(database, user_id: int) -> int:
@@ -157,6 +157,27 @@ def test_glossary_and_memory_lists_are_scoped(live):
     assert payload["items"] == []
 
 
+def test_job_downloads_require_the_owner_session(live):
+    database, server = live
+    owner, owner_token = _user(database, "owner@example.com")
+    _, other_token = _user(database, "other@example.com")
+    job = _seed_job(database, owner, "job-owner")
+    output = web.user_output_dir(owner)
+    job.output_path = output / "book.epub"
+    job.output_path.write_bytes(b"owner output")
+    rescue_path = output / f"{job.id}_rescue.zip"
+    rescue_path.write_bytes(b"owner rescue")
+
+    for path, content in (
+        (f"/downloads/{job.id}", b"owner output"),
+        (f"/downloads/rescue/{job.id}", b"owner rescue"),
+    ):
+        assert _call(server, "GET", path, token=owner_token, raw_response=True) == (200, content)
+        status, response = _call(server, "GET", path, token=other_token, raw_response=True)
+        assert status == 404
+        assert content not in response
+
+
 def test_cookie_write_requires_the_csrf_token(live):
     database, server = live
     _, token = _user(database, "owner@example.com")
@@ -169,3 +190,36 @@ def test_cookie_write_requires_the_csrf_token(live):
     status, payload = _call(server, "POST", "/api/glossaries", token=token,
                             body={"name": "WithToken"})
     assert status == 201 and payload["name"] == "WithToken"
+
+
+def test_account_orders_and_keys_are_scoped_to_their_owner(live, monkeypatch):
+    """Phase 0-1: the account portal is the session's account, never user #1's.
+
+    The fixture above rebinds ``web.db`` only; the portal reads account data
+    through ``app.account.service``, so both singletons must point at the same
+    file for this to be a real scoping assertion rather than two empty stores.
+    """
+    from app.account import service as account_service
+
+    database, server = live
+    monkeypatch.setattr(account_service, "db", database)
+    owner, owner_token = _user(database, "owner@example.com")
+    other, other_token = _user(database, "other@example.com")
+    assert owner != other
+
+    status, order = _call(server, "POST", "/api/account/orders",
+                          token=owner_token, body={"title": "Owner order", "word_count": 100})
+    assert status == 201 and order["title"] == "Owner order"
+    status, _ = _call(server, "POST", "/api/account/api-keys",
+                      token=owner_token, body={"name": "Owner key"})
+    assert status == 201
+
+    status, portal = _call(server, "GET", "/api/account/portal", token=other_token)
+    assert status == 200
+    assert portal["api_keys"] == []
+    assert portal["orders"] == []
+
+    status, portal = _call(server, "GET", "/api/account/portal", token=owner_token)
+    assert status == 200
+    assert [row["title"] for row in portal["orders"]] == ["Owner order"]
+    assert [row["name"] for row in portal["api_keys"]] == ["Owner key"]

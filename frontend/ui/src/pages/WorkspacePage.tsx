@@ -10,7 +10,7 @@ import {
   type RescueConflict,
   type RescueImport,
 } from '@/lib/api'
-import { fa, faBytes, faDate, serverError } from '@/lib/format'
+import { fa, faBytes, faDate, isStorageQuotaError, serverError } from '@/lib/format'
 import { PageHeader } from '@/components/ui/PageHeader.tsx'
 import './workspace.css'
 /* The upload card reuses `.proc-track.is-indeterminate` for its sending sweep,
@@ -289,6 +289,14 @@ export function WorkspacePage() {
       : t('workspace.uploadFailed')
     : null
 
+  // Phase 1 (leftover 2-2): a full storage quota is not a dead end. The
+  // storage card -- usage, quota, the largest books -- lives at /account/usage,
+  // so the refusal links there rather than leaving the reader guessing which
+  // files to delete.
+  const quotaError = upload.isError
+    && upload.error instanceof Error
+    && isStorageQuotaError(upload.error.message)
+
   return (
     <main className="page" dir={dir}>
       <PageHeader
@@ -387,7 +395,8 @@ export function WorkspacePage() {
 
           {uploadError ? (
             <p role="alert" className="alert alert-error">
-              {uploadError}
+              {uploadError}{' '}
+              {quotaError ? <Link to="/account/usage">{t('workspace.quotaLink')}</Link> : null}
             </p>
           ) : null}
 

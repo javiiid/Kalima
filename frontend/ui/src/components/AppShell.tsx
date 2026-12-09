@@ -1,8 +1,14 @@
 import { NavLink } from 'react-router-dom'
+import { useEffect, useRef } from 'react'
 import type { ReactNode } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { useTheme } from '@/hooks/useTheme'
 import { useLanguage } from '@/i18n/useLanguage.ts'
+import { useLanguageChange } from '@/i18n/useLanguageChange.ts'
+import { languageAtLoad } from '@/lib/languageSync.ts'
+import { languageTouchedThisSession } from '@/i18n/state.ts'
 import type { StringKey } from '@/i18n/fa.ts'
+import { api } from '@/lib/api'
 import { NAV } from './nav'
 import { NavIcon } from './NavIcon'
 import { MobileNav } from './MobileNav'
@@ -91,12 +97,13 @@ export function ThemeToggle() {
  * "EN" here, "فا" there -- so it is readable whichever side you are on.
  */
 export function LanguageToggle() {
-  const { lang, setLang, t } = useLanguage()
+  const { lang, t } = useLanguage()
+  const changeLang = useLanguageChange()
   const english = lang === 'en'
   return (
     <button
       type="button"
-      onClick={() => setLang(english ? 'fa' : 'en')}
+      onClick={() => changeLang(english ? 'fa' : 'en')}
       aria-pressed={english}
       aria-label={t('shell.language')}
       title={t(english ? 'shell.languageToFa' : 'shell.languageToEn')}
@@ -106,6 +113,36 @@ export function LanguageToggle() {
       <span aria-hidden="true">{english ? 'فا' : 'EN'}</span>
     </button>
   )
+}
+
+/**
+ * Phase 0-3 (D-18): one silent sync per session.
+ *
+ * When the stored preference arrives, it wins over this browser's localStorage
+ * -- the account travels between devices, the browser does not. A language
+ * changed in this session (the toggle marks it) is never reverted by a slow
+ * answer: the click the reader just made outranks a value the server held
+ * before it existed. Best-effort by design: a failed query changes nothing,
+ * because localStorage still rules when the server cannot answer.
+ */
+function LanguageSync() {
+  const { lang, setLang } = useLanguage()
+  const query = useQuery({
+    queryKey: ['preferences'],
+    queryFn: api.preferences,
+    staleTime: 30_000,
+    refetchOnWindowFocus: false,
+    retry: false,
+  })
+  const applied = useRef(false)
+  useEffect(() => {
+    if (applied.current || !query.data) return
+    applied.current = true
+    if (languageTouchedThisSession()) return
+    const next = languageAtLoad(lang, query.data.value.general.language ?? null)
+    if (next !== lang) setLang(next)
+  }, [query.data, lang, setLang])
+  return null
 }
 
 /**
@@ -276,6 +313,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           world. `position: fixed` and `pointer-events: none`, so it cannot
           scroll the page or intercept a click. */}
       <CursorGlow />
+      <LanguageSync />
       {/* Focus is moved by hand instead of following the `#content` hash, so
           the URL does not pick up a fragment on every skip. */}
       <a

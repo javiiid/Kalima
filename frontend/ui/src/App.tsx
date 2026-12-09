@@ -7,7 +7,8 @@ import { WorkspacePage } from '@/pages/WorkspacePage'
 import { LibraryPage } from '@/pages/LibraryPage'
 import { BookWorkspacePage } from '@/pages/BookWorkspacePage'
 import { ReaderPage } from '@/pages/ReaderPage'
-import { AccountPage } from '@/pages/AccountPage'
+import { AccountRoutes } from '@/pages/account/AccountRoutes'
+import { RequireAuth } from '@/components/RequireAuth'
 import { SettingsPage } from '@/pages/SettingsPage'
 import { AuthPage } from '@/pages/AuthPage'
 import { LandingPage } from '@/pages/LandingPage'
@@ -77,8 +78,23 @@ export function App() {
             `/landing` used to redirect here because the Python backend served
             that path as 65KB of server-rendered HTML and won the proxy match
             ahead of the SPA fallback. The proxy is now `/api` and `/downloads`
-            only, so the path belongs to React and the page exists. */}
-        <Route path="/account" element={<AccountPage />} />
+            only, so the path belongs to React and the page exists.
+            `/account` is session-gated client-side (RequireAuth) and 401-gated
+            server-side on every `/api/account/*` route, so an anonymous visit
+            lands on `/login?next=/account` instead of an error page.
+            Phase 1: the account is seven routes (`/account`, `profile`,
+            `security`, `security/keys`, `usage`, `data`, `preferences`) under
+            one layout that owns the portal query and the sub-navigation; the
+            tree lives in `pages/account/AccountRoutes.tsx` and legacy `#anchors`
+            redirect to their new homes. */}
+        <Route
+          path="/account/*"
+          element={
+            <RequireAuth>
+              <AccountRoutes />
+            </RequireAuth>
+          }
+        />
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="/login" element={<AuthPage />} />
         <Route path="/signup" element={<AuthPage />} />

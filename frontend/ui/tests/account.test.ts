@@ -10,6 +10,7 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 
 import {
+  anchorRoute,
   fillReadingSeries,
   initials,
   nextAction,
@@ -18,13 +19,11 @@ import {
 } from '../src/lib/account.ts'
 
 describe('readiness checklist', () => {
-  it('treats an unknown provider answer as not done, not as configured', () => {
+  it('treats an unknown verification answer as not done, not as verified', () => {
     const items = readinessChecklist({
-      hasKey: null,
+      emailVerified: null,
       books: 0,
       completedJobs: 0,
-      glossaries: 0,
-      memoryEntries: 0,
     })
     assert.equal(items.every((item) => !item.done), true)
     assert.equal(readinessPercent(items), 0)
@@ -32,59 +31,88 @@ describe('readiness checklist', () => {
 
   it('counts each durable fact once and keeps a stable order', () => {
     const items = readinessChecklist({
-      hasKey: true,
+      emailVerified: true,
       books: 2,
       completedJobs: 1,
-      glossaries: 0,
-      memoryEntries: 0,
     })
     assert.deepEqual(
       items.map((item) => item.id),
-      ['provider', 'book', 'translation', 'glossary', 'memory'],
+      ['email-verified', 'book', 'translation'],
     )
     assert.equal(items.filter((item) => item.done).length, 3)
-    assert.equal(readinessPercent(items), 60)
+    assert.equal(readinessPercent(items), 100)
   })
 
   it('never divides by zero', () => {
     assert.equal(readinessPercent([]), 0)
   })
+
+  it('sends the email step to the profile page, not an anchor on a gone page', () => {
+    const items = readinessChecklist({ emailVerified: false, books: 1, completedJobs: 1 })
+    assert.equal(items.find((item) => item.id === 'email-verified')?.to, '/account/profile')
+  })
 })
 
 describe('next action', () => {
-  it('puts a missing key first, even with work already done', () => {
+  it('puts an unverified address first, even with work already done', () => {
     assert.deepEqual(
-      nextAction({ hasKey: false, books: 4, activeProjects: 2, completedJobs: 9 }),
-      { id: 'provider', to: '/settings' },
+      nextAction({ emailVerified: false, books: 4, activeProjects: 2, completedJobs: 9 }),
+      { id: 'email', to: '/account/profile' },
     )
   })
 
   it('prefers an empty library over old completed work', () => {
     assert.deepEqual(
-      nextAction({ hasKey: true, books: 0, activeProjects: 0, completedJobs: 9 }),
+      nextAction({ emailVerified: true, books: 0, activeProjects: 0, completedJobs: 9 }),
       { id: 'upload', to: '/workspace' },
     )
   })
 
   it('prefers running work over reading', () => {
     assert.deepEqual(
-      nextAction({ hasKey: true, books: 3, activeProjects: 1, completedJobs: 9 }),
+      nextAction({ emailVerified: true, books: 3, activeProjects: 1, completedJobs: 9 }),
       { id: 'monitor', to: '/jobs' },
     )
   })
 
   it('falls back to reading when nothing is running', () => {
     assert.deepEqual(
-      nextAction({ hasKey: true, books: 3, activeProjects: 0, completedJobs: 1 }),
+      nextAction({ emailVerified: true, books: 3, activeProjects: 0, completedJobs: 1 }),
       { id: 'read', to: '/library' },
     )
   })
 
-  it('does not treat an unknown provider answer as a blocker', () => {
+  it('does not treat an unknown verification answer as a blocker', () => {
     assert.equal(
-      nextAction({ hasKey: null, books: 1, activeProjects: 0, completedJobs: 0 }).id,
+      nextAction({ emailVerified: null, books: 1, activeProjects: 0, completedJobs: 0 }).id,
       'upload',
     )
+  })
+})
+
+describe('legacy anchor routes', () => {
+  it('maps each section anchor to the route that now owns it', () => {
+    assert.equal(anchorRoute('#profile'), '/account/profile#profile')
+    assert.equal(anchorRoute('#identity'), '/account/profile#identity')
+    assert.equal(anchorRoute('#security'), '/account/security#security')
+    assert.equal(anchorRoute('#keys'), '/account/security/keys#keys')
+    assert.equal(anchorRoute('#ledger'), '/account/usage#ledger')
+    assert.equal(anchorRoute('#storage'), '/account/usage#storage')
+    assert.equal(anchorRoute('#packs'), '/account/data#packs')
+    assert.equal(anchorRoute('#appearance'), '/account/preferences#appearance')
+  })
+
+  it('sends overview-only anchors to the plain overview route', () => {
+    assert.equal(anchorRoute('#acc-top'), '/account')
+    assert.equal(anchorRoute('#readiness'), '/account')
+    assert.equal(anchorRoute('#activity'), '/account')
+    assert.equal(anchorRoute('#publisher'), '/account')
+  })
+
+  it('returns null for unknown or empty hashes so the layout leaves them alone', () => {
+    assert.equal(anchorRoute('#never-existed'), null)
+    assert.equal(anchorRoute(''), null)
+    assert.equal(anchorRoute('#'), null)
   })
 })
 

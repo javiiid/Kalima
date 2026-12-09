@@ -45,6 +45,7 @@ Caddy is the only thing on ports 80/443.
 | `KALIMA_CORS_ORIGINS` | Explicit origin allowlist for cross-origin calls. No `*`. |
 | `KALIMA_SECURE_COOKIES` | `1` adds `Secure` to session/CSRF cookies. |
 | `KALIMA_USER_QUOTA_BYTES` | Per-user storage cap (default 5 GiB). |
+| `KALIMA_DATA_DIR` | Optional parent for `data/`, `temp/`, and `output/`. Defaults to the checkout root in source deployments and `~/.kalima` for wheel installs. Keep the existing root for volumes mounted by the provided Compose file. |
 | `KALIMA_UI_DIST` | Where the built React bundle lives (set in the image). |
 | `KALIMA_SERVE_SPA` | `0` disables SPA serving (keeps legacy pages). |
 | `KALIMA_ENV` | `production` turns on secure cookies + the non-loopback warning. |

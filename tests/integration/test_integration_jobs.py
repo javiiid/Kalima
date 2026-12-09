@@ -71,10 +71,16 @@ def test_create_job_from_uploaded_epub(api, db, user, monkeypatch):
     )
     assert uploaded.status == 201
 
+    _, other_token = make_user(db, "other@example.com")
+    fields = {"upload_id": uploaded.json["upload_id"], "from_lang": "EN", "to_lang": "FA"}
+    denied = api.post("/api/jobs", token=other_token, body=fields)
+    assert denied.status == 404
+    assert api.get("/api/jobs", token=other_token).json["items"] == []
+
     created = api.post(
         "/api/jobs",
         token=token,
-        body={"upload_id": uploaded.json["upload_id"], "from_lang": "EN", "to_lang": "FA"},
+        body=fields,
     )
     assert created.status == 201, created.body
     job_id = created.json["id"]

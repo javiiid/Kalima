@@ -77,20 +77,29 @@ def test_host_authority_blocks_dns_rebinding(host, expected):
 
 @pytest.fixture
 def live_server():
-    """Run the real Handler on an ephemeral port.
+    """Run the real Handler on an ephemeral port, with a signed-in caller.
 
-    The success-path request really does insert a key, so the fixture removes
-    anything it created. A test must not leave rows in the user's database.
+    The probes write through ``/api/account/api-keys``, which since phase 0-1
+    requires a session: an anonymous caller must get 401, not a CSRF verdict.
+    The fixture signs a user in and hands the tests a ready cookie, so the
+    two write probes keep measuring the Origin/CSRF layer. The success-path
+    request really does insert a key, so the fixture removes anything it
+    created. A test must not leave rows in the user's database.
     """
     from app.storage.database import db
-    from app.web import Handler
+    from app.auth import service as auth
+    from app.web import Handler, SESSION_COOKIE, CSRF_COOKIE
 
     before = {row["name"] for row in db.fetch_all("SELECT name FROM account_api_keys")}
+    auth.signup(db, "audit@example.com", "Sup3r-secret-pass", "Audit")
+    _user, token = auth.login(db, "audit@example.com", "Sup3r-secret-pass")
+    csrf = "audit-csrf-token-0123456789"
+    cookie = f"{SESSION_COOKIE}={token}; {CSRF_COOKIE}={csrf}"
     server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:
-        yield f"http://127.0.0.1:{server.server_address[1]}"
+        yield f"http://127.0.0.1:{server.server_address[1]}", cookie, csrf
     finally:
         server.shutdown()
         server.server_close()
@@ -99,7 +108,7 @@ def live_server():
             db.execute("DELETE FROM account_api_keys WHERE name=?", (name,))
 
 
-def _raw_post(base, *, origin, content_type, host=None, body=b"{}"):
+def _raw_post(base, *, origin, content_type, host=None, body=b"{}", cookie=None, csrf=None):
     """Send a request with headers urllib would otherwise rewrite."""
     import urllib.parse
 
@@ -112,6 +121,10 @@ def _raw_post(base, *, origin, content_type, host=None, body=b"{}"):
         f"Content-Length: {len(body)}",
         "Connection: close",
     ]
+    if cookie is not None:
+        head.append(f"Cookie: {cookie}")
+    if csrf is not None:
+        head.append(f"X-CSRF-Token: {csrf}")
     if origin is not None:
         head.append(f"Origin: {origin}")
     request = ("\r\n".join(head) + "\r\n\r\n").encode("utf-8") + body
@@ -128,21 +141,26 @@ def _raw_post(base, *, origin, content_type, host=None, body=b"{}"):
 
 def test_cross_origin_write_is_refused(live_server):
     """The exact request that used to return 201 Created."""
+    base, cookie, _csrf = live_server
     status = _raw_post(
-        live_server,
+        base,
         origin="https://attacker.example",
         content_type="text/plain;charset=UTF-8",
         body=json.dumps({"name": "csrf-probe"}).encode(),
+        cookie=cookie,
     )
     assert "403" in status, status
 
 
 def test_same_origin_write_is_permitted(live_server):
+    base, cookie, csrf = live_server
     status = _raw_post(
-        live_server,
+        base,
         origin=None,
         content_type="application/json",
         body=json.dumps({"name": "legit-probe"}).encode(),
+        cookie=cookie,
+        csrf=csrf,
     )
     assert "201" in status, status
 
@@ -152,7 +170,8 @@ def test_foreign_host_is_refused_on_read(live_server):
     response would be readable unless the Host header is checked."""
     import urllib.parse
 
-    parsed = urllib.parse.urlparse(live_server)
+    base, _cookie, _csrf = live_server
+    parsed = urllib.parse.urlparse(base)
     request = (
         "GET /api/jobs HTTP/1.1\r\n"
         "Host: attacker.example\r\n"

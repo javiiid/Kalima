@@ -1,6 +1,5 @@
 from app.account import service
 from app.account import billing
-from app.account.page import account_page
 from app.core.web_i18n import inject_language_switcher
 from app.storage.database import Database
 
@@ -60,16 +59,6 @@ def test_grant_credits_lifts_balance_and_unblocks_charge(monkeypatch, tmp_path):
     )
     assert len(ledger) == 1
     assert ledger[0]["credits"] == 500 and ledger[0]["status"] == "committed"
-
-
-def test_account_page_is_bilingual_and_feature_complete():
-    page = account_page()
-    assert 'data-section="publisher"' in page
-    assert 'data-section="marketplace"' in page
-    assert 'data-section="orders"' in page
-    assert 'data-section="business"' in page
-    assert 'data-en="Plans & credits"' in page
-    assert "/api/account/portal" in page
 
 
 def test_global_language_switcher_is_injected_once():

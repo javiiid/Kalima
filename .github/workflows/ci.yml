@@ -76,3 +76,10 @@ jobs:
           python -m pip install --upgrade pip build
           python -m build
           ls -1 dist
+      - name: Test the installed wheel outside the checkout
+        run: |
+          python -m venv "${RUNNER_TEMP}/kalima-wheel"
+          wheel_python="${RUNNER_TEMP}/kalima-wheel/bin/python"
+          "$wheel_python" -m pip install "$GITHUB_WORKSPACE"/dist/*.whl
+          cd "$RUNNER_TEMP"
+          "$wheel_python" -I "$GITHUB_WORKSPACE/scripts/check_wheel_runtime.py"

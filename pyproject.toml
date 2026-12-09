@@ -77,16 +77,8 @@ kalima-web = "app.web:main"
 # Build configuration
 # ============================================================
 
-# CAVEAT (launch migration): app/core/paths.py resolves runtime dirs
-# (data/, temp/, /output/) as parents of the app package, which is only
-# correct for a repo checkout or an editable install (`pip install -e .`),
-# where ensure_dir(...) still lands in the project root. In a regular
-# wheel install they would be created inside site-packages. This is the
-# existing local-only behavior documented in LAUNCH.md — per-user storage
-# moves these paths under app/core/paths.py — so wheel installs should
-# wait for that Phase A change, or the server should be launched from a
-# repo checkout / editable install.
-
+# Runtime data defaults to the checkout root in development and ~/.kalima
+# in an installed package. Set KALIMA_DATA_DIR to override the root.
 
 [tool.setuptools.packages.find]
 # Ship only the application package; tests, scripts and frontend/ui

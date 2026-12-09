@@ -186,14 +186,16 @@
 }
 
 /* --------------------------------------------------------------------------
-   Jump rail
+   Sub-navigation (phase 1)
 
-   Sticky, because the page is long and the sections are independent. The
-   background is the page ground rather than a blur: a translucent rail over
-   cards is unreadable in the dark theme, and this project does not use
-   backdrop filters outside the modal scrim.
+   One sticky rail per portal visit, now routing between seven destinations
+   instead of jumping within one page. The background stays the page ground
+   rather than a blur: a translucent rail over cards is unreadable in the dark
+   theme, and this project does not use backdrop filters outside the modal
+   scrim. NavLink sets `aria-current="page"` on the live destination; styling
+   keys off the attribute, not a class, so state and markup cannot drift.
    -------------------------------------------------------------------------- */
-.acc-jump {
+.acc-nav {
   position: sticky;
   top: 0;
   z-index: 5;
@@ -207,11 +209,13 @@
   scrollbar-width: none;
 }
 
-.acc-jump::-webkit-scrollbar {
+.acc-nav::-webkit-scrollbar {
   display: none;
 }
 
-.acc-jump a {
+.acc-nav a {
+  display: inline-flex;
+  align-items: center;
   flex: none;
   padding: 4px var(--spacing-3);
   border: 1px solid var(--color-border);
@@ -226,19 +230,57 @@
   transition: border-color 0.15s var(--ease-out), color 0.15s var(--ease-out);
 }
 
-.acc-jump a:hover {
+.acc-nav a:hover {
   border-color: var(--color-border-neutral);
   color: var(--color-text-primary);
 }
 
-.acc-jump a:focus-visible {
+.acc-nav a[aria-current='page'] {
+  border-color: var(--color-primary-subtle-hover);
+  background: var(--color-primary-subtle-hover);
+  color: var(--color-text-brand);
+}
+
+.acc-nav a:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
 
-/* A sticky rail must not cover the heading it just scrolled to. */
+/* The rail must never cover what it scrolled to: in-page anchors (#identity,
+   #ledger, ...) and every section the legacy #hashes land on. */
 .acc-section {
   scroll-margin-top: 64px;
+}
+
+/* Page header for the six sub-pages. The overview keeps the hero band; the
+   others open with this quieter head so the section content starts high. */
+.acc-pagehead {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-1);
+  margin-block: var(--spacing-5) var(--spacing-4);
+}
+
+.acc-pagehead-title {
+  margin: 0;
+  font-size: var(--text-h2);
+  font-weight: 700;
+  color: var(--color-text-primary);
+}
+
+.acc-pagehead-note {
+  margin: 0;
+  max-width: 60ch;
+  color: var(--color-text-secondary);
+  font-size: var(--text-body);
+  line-height: 1.6;
+}
+
+/* Phone: a rail you scroll with a thumb needs real touch targets. */
+@media (max-width: 47.99rem) {
+  .acc-nav a {
+    min-height: 44px;
+  }
 }
 
 /* --------------------------------------------------------------------------
@@ -1141,4 +1183,135 @@
   .acc-tile:hover {
     transform: none;
   }
+}
+
+/* --------------------------------------------------------------------------
+   Storage quota card (phase 2-2)
+   -------------------------------------------------------------------------- */
+
+.acc-storage-progress {
+  width: 100%;
+  margin-top: var(--spacing-3);
+  accent-color: var(--color-accent);
+}
+
+.acc-storage-books {
+  list-style: none;
+  margin: var(--spacing-2) 0 0;
+  padding: 0;
+  display: grid;
+  gap: var(--spacing-2);
+}
+
+.acc-storage-books li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--spacing-3);
+  min-width: 0;
+}
+
+/* User text in a flex row: without `min-width: 0` one long title widens the
+   whole page on a phone. `overflow-wrap: anywhere` wraps instead of
+   truncating, so no RTL ellipsis question ever comes up. */
+.acc-storage-book {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.acc-storage-book-size {
+  flex: none;
+  color: var(--color-text-secondary);
+}
+
+/* --------------------------------------------------------------------------
+   Crypto checkout (phase 3)
+   -------------------------------------------------------------------------- */
+.acc-checkout-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-2);
+  margin-bottom: var(--spacing-3);
+}
+
+.acc-checkout-topup {
+  display: grid;
+  gap: var(--spacing-2);
+  margin-top: var(--spacing-3);
+  max-width: 18rem;
+}
+
+.acc-checkout-plans {
+  display: grid;
+  gap: var(--spacing-2);
+  margin-top: var(--spacing-3);
+}
+
+/* One plan as a whole-label radio row: 44px touch floor, keyboard reachable,
+   the radio itself visually hidden but still focusable. */
+.acc-checkout-plan {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: baseline;
+  gap: var(--spacing-2) var(--spacing-3);
+  padding: var(--spacing-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.acc-checkout-plan input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.acc-checkout-plan.is-selected {
+  border-color: var(--color-accent);
+}
+
+/* Focus lands on the radio, so the ring goes on the label through :has. */
+.acc-checkout-plan:has(input:focus-visible) {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.acc-checkout-plan-name {
+  font-weight: 600;
+}
+
+.acc-checkout-plan-price {
+  font-variant-numeric: tabular-nums;
+}
+
+.acc-checkout-plan-chunks {
+  grid-column: 2 / -1;
+  color: var(--color-text-secondary);
+  font-size: var(--text-caption);
+}
+
+/* The pay-to address: one long base58 string that must never wrap the page.
+   `dir="ltr"` lives on the element (RTL truncation cuts the wrong end). */
+.acc-checkout-address {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-2);
+  margin-top: var(--spacing-3);
+}
+
+.acc-checkout-address-value {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  direction: ltr;
+  text-align: left;
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+  padding: var(--spacing-2) var(--spacing-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface-sunken);
 }

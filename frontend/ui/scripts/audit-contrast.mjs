@@ -57,7 +57,7 @@ await build({
 })
 
 const pagesUrl = new URL(`file://${join(outDir, 'pages.js').replace(/\\/g, '/')}`).href
-const { ReaderPage, AccountPage, DashboardPage, WorkspacePage, LibraryPage, NotFoundPage, AppShell } =
+const { ReaderPage, AccountRoutes, DashboardPage, WorkspacePage, LibraryPage, NotFoundPage, AppShell, ToastProvider } =
   await import(pagesUrl)
 
 /* ------------------------------------------------------------------ */
@@ -111,6 +111,14 @@ const SEED = [
   [['provider-config'], PAYLOADS['/api/provider-config']],
   [['portal'], PAYLOADS['/api/account/portal']],
   [['analytics'], PAYLOADS['/api/analytics/overview']],
+  // The account sub-pages' own card queries (phase 1): without these the
+  // usage page renders skeletons and the audit measures less than the page
+  // actually ships.
+  [['analytics', 'overview', '30d'], PAYLOADS['/api/analytics/overview?since=30d']],
+  [['account', 'usage', 'day'], PAYLOADS['/api/account/usage?group=day']],
+  [['account', 'storage'], PAYLOADS['/api/account/storage']],
+  [['account', 'ledger', null], PAYLOADS['/api/account/ledger?limit=25']],
+  [['reading-stats', 30], PAYLOADS['/api/reading/stats?days=30']],
   [['reader-settings'], PAYLOADS['/api/reader/settings']],
   [['reader-chapters', READER_ID], PAYLOADS[`/api${READER}/chapters`]],
   [['reader-chapter', READER_ID, CHAPTER], PAYLOADS[`/api${READER}/chapters/${CHAPTER}`]],
@@ -136,14 +144,20 @@ function renderWithShell(Component, pattern, entry) {
       createElement(
         QueryClientProvider,
         { client: queryClient },
+        // The same sibling-of-the-app position `main.tsx` gives it: a page
+        // that calls `useToast` during render throws without this.
         createElement(
-          AppShell,
+          ToastProvider,
           null,
           createElement(
-            Routes,
+            AppShell,
             null,
-            createElement(Route, { path: pattern, element: createElement(Component) }),
-            createElement(Route, { path: '*', element: createElement(Component) }),
+            createElement(
+              Routes,
+              null,
+              createElement(Route, { path: pattern, element: createElement(Component) }),
+              createElement(Route, { path: '*', element: createElement(Component) }),
+            ),
           ),
         ),
       ),
@@ -162,10 +176,13 @@ function renderWithShell(Component, pattern, entry) {
  */
 
 // Routes declared the same way App.tsx declares them, so `useParams` resolves
-// and the pages fetch the same data the browser would.
+// and the pages fetch the same data the browser would. The account is a nested
+// tree now (phase 1): `AccountRoutes` renders the whole `/account` subtree, and
+// the entry path picks which sub-page is measured.
 const ROUTES = {
   reader: ['/reader/:id', '/reader/040061b0658b', ReaderPage],
-  account: ['/account', '/account', AccountPage],
+  account: ['/account/*', '/account', AccountRoutes],
+  accountUsage: ['/account/*', '/account/usage', AccountRoutes],
   dashboard: ['/', '/', DashboardPage],
   workspace: ['/workspace', '/workspace', WorkspacePage],
   library: ['/library', '/library', LibraryPage],

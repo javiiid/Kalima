@@ -11,10 +11,10 @@ Two layers, both cheap:
    .test-tmp/ (gitignored, always writable — unlike the system temp dir)
    BEFORE any app module is imported. conftest.py loads before test
    modules, so the singleton initialises against the placeholder.
-2. Per-test: an autouse fixture swaps the singleton (and the already-bound
-   ``db`` references in app.web / app.account.service) for a fresh
-   tmp_path database, and points KALIMA_DB_PATH at it so any ``Database()``
-   built mid-test lands in the same sandbox.
+2. Per-test: an autouse fixture swaps the singleton (and every already-bound
+   ``db`` reference in imported ``app.*`` modules) for a fresh tmp_path
+   database, and points KALIMA_DB_PATH at it so any ``Database()`` built
+   mid-test lands in the same sandbox.
 
 The server process never sees this env var, so it keeps the real file.
 """
@@ -41,14 +41,18 @@ def isolated_db(tmp_path, monkeypatch):
     import app.storage.database as db_module
 
     tmp_db = Database(tmp_path / "kalima-test.db")
+    stale = db_module.db
     monkeypatch.setattr(db_module, "db", tmp_db)
     monkeypatch.setenv(DB_ENV_VAR, str(tmp_db.path))
     # Modules that did `from app.storage.database import db` at their top
-    # level hold the old object; rebind them when already imported. Modules
-    # imported later (e.g. app.web inside a test) pick up the patched
-    # db_module.db naturally — except the ones listed here, which bind at import.
-    for module_name in ("app.web", "app.account.service", "app.preferences.service", "app.preferences.reading"):
-        module = sys.modules.get(module_name)
-        if module is not None and hasattr(module, "db"):
+    # level hold the old object; rebind every one that is already imported.
+    # A hand-written list drifted once (app.account.billing was missing, so
+    # charges silently hit the session placeholder and random jobs 402'd),
+    # so match by identity instead of by name. Modules imported later inside
+    # a test pick up the patched db_module.db naturally.
+    for name, module in list(sys.modules.items()):
+        if not name.startswith("app.") or module is db_module:
+            continue
+        if getattr(module, "db", None) is stale:
             monkeypatch.setattr(module, "db", tmp_db)
     return tmp_db

@@ -44,7 +44,7 @@ interface PreferencesResponse {
 }
 
 export function SettingsPage() {
-  const { t } = useLanguage()
+  const { t, setLang } = useLanguage()
   const client = useQueryClient()
   const [searchParams, setSearchParams] = useSearchParams()
 
@@ -142,6 +142,11 @@ export function SettingsPage() {
     try {
       const response = await api.updatePreferences(patch)
       applyValue(response.value, true)
+      // Phase 0-3 (D-18): the stored preference is official, so a save that
+      // changed the language also switches the running interface -- the same
+      // thing DataTab does after its own saves.
+      const stored = response.value.general?.language
+      if (stored === 'fa' || stored === 'en') setLang(stored)
       setSavedLabel(t('settings.saved'))
       window.setTimeout(() => setSavedLabel(null), 2500)
       return true
@@ -152,7 +157,7 @@ export function SettingsPage() {
     } finally {
       setSaving(false)
     }
-  }, [applyValue, draft, server, t])
+  }, [applyValue, draft, server, setLang, t])
 
   const discard = useCallback(() => {
     if (!server) return

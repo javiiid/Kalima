@@ -29,6 +29,7 @@ from openai import OpenAI
 from app.core.config import (
     DEFAULT_BASE_URL,
     MAX_TRANSLATION_CONCURRENCY,
+    get_billing_config,
     get_openai_config,
     get_chunking_config,
     get_analytics_config,
@@ -68,24 +69,26 @@ from app.storage.database import db
 from app.reader.service import chapter_blocks as reader_chapter_blocks, chapters as reader_chapters, chapter as reader_chapter, read_asset as reader_read_asset, clean_bookmarks as reader_clean_bookmarks, job_glossary_terms as reader_glossary_terms
 from app.reader.page import reader_page
 from app.welcome.page import welcome_page
-from app.account.page import account_page
 from app.account.service import (
     account_overview,
     api_keys as account_api_keys,
+    capabilities as account_capabilities,
     create_api_key,
     create_business_request,
     create_order,
     credit_packages,
     install_marketplace_item,
+    ledger as account_ledger,
     marketplace as account_marketplace,
     orders as account_orders,
     plans_catalog,
     publisher_overview,
     revoke_api_key,
-    start_checkout,
     update_account,
+    usage_summary as account_usage_summary,
 )
 from app.account import billing as account_billing
+from app.account import crypto as account_crypto
 from app.library.view import library_page
 from app.library import covers as book_covers
 from app.library import shelves as book_shelves
@@ -129,6 +132,11 @@ from app.auth.service import (
     verify_email_code as auth_verify_email_code,
     request_password_reset as auth_request_password_reset,
     reset_password as auth_reset_password,
+    request_email_change as auth_request_email_change,
+    confirm_email_change as auth_confirm_email_change,
+    request_email_verification as auth_request_email_verification,
+    confirm_email_verification as auth_confirm_email_verification,
+    EmailTakenError as AuthEmailTakenError,
 )
 from app.glossary.proposal import (
     _key as _glossary_key,
@@ -292,11 +300,23 @@ def user_covers_dir(user_id: int) -> Path:
 
 
 def storage_quota_bytes() -> int:
-    try:
-        value = int(os.environ.get("KALIMA_USER_QUOTA_BYTES", DEFAULT_QUOTA_BYTES))
-    except (TypeError, ValueError):
-        value = DEFAULT_QUOTA_BYTES
-    return max(1, value)
+    # One source of truth with explicit precedence: the env override wins for
+    # operators, then config.yaml ``storage.user_quota_bytes``, then the
+    # built-in default. No other module may restate the number.
+    raw = (os.environ.get("KALIMA_USER_QUOTA_BYTES") or "").strip()
+    if raw:
+        try:
+            return max(1, int(raw))
+        except (TypeError, ValueError):
+            pass
+    config = read_config_safe()
+    storage = config.get("storage") if isinstance(config, dict) else None
+    if isinstance(storage, dict) and storage.get("user_quota_bytes") is not None:
+        try:
+            return max(1, int(storage["user_quota_bytes"]))
+        except (TypeError, ValueError):
+            pass
+    return max(1, DEFAULT_QUOTA_BYTES)
 
 
 def user_storage_used(user_id: int) -> int:
@@ -318,7 +338,55 @@ def user_storage_used(user_id: int) -> int:
 
 def check_user_quota(user_id: int, incoming_bytes: int) -> None:
     if user_storage_used(user_id) + max(0, int(incoming_bytes)) > storage_quota_bytes():
-        raise ValueError("سهمیهٔ فضای این حساب پر شده است.")
+        raise ValueError("سهمیهٔ فضای این حساب پر شده است؛ مصرف فضا در بخش حساب کاربری دیده می‌شود.")
+
+
+def account_storage_payload(user_id: int) -> dict:
+    """Phase 2-2: the storage facts the account quota card shows.
+
+    Every number is computed here and scoped to the session's user; the
+    client never supplies an id. Archived books appear too -- their files
+    still occupy the quota. The breakdown is capped at the ten largest books
+    so the portal payload stays small.
+    """
+    uid = int(user_id)
+    used = user_storage_used(uid)
+    limit = storage_quota_bytes()
+    percent = round(used * 100.0 / limit, 1) if limit > 0 else None
+    rows = db.fetch_all(
+        "SELECT f.book_id AS id, b.title AS title, COALESCE(SUM(f.size_bytes),0) AS used_bytes"
+        " FROM files f JOIN library_books b ON b.id = f.book_id"
+        " WHERE f.user_id=? GROUP BY f.book_id, b.title"
+        " ORDER BY used_bytes DESC, f.book_id DESC LIMIT 10",
+        (uid,),
+    )
+    return {
+        "used_bytes": used,
+        "limit_bytes": limit,
+        "percent": percent,
+        "books": [
+            {
+                "id": int(row["id"]),
+                "title": str(row["title"] or ""),
+                "used_bytes": int(row["used_bytes"] or 0),
+            }
+            for row in rows
+        ],
+    }
+
+
+def account_wallet(account: dict) -> dict:
+    """Phase 2: the low-credit facts for the portal banner.
+
+    Takes the account row the portal already fetched -- no second pass over
+    the counts. ``low`` is a display decision, not a gate: nothing is blocked
+    at the threshold, and the banner's only action links to the credit
+    ledger, which always exists. When phase 3 turns checkout on, the banner
+    can grow a top-up link without changing this shape.
+    """
+    balance = int(account.get("credit_balance") or 0)
+    threshold = get_billing_config()["low_balance_credits"]
+    return {"balance": balance, "threshold": threshold, "low": balance <= threshold}
 
 
 def secure_cookies() -> bool:
@@ -947,6 +1015,7 @@ def _run_job(job: Job, *, resume: bool = False) -> None:
             job.status = "cancelled" if job.cancel_requested else ("paused" if job.stop_event.is_set() else ("completed" if job.output_path.exists() else "failed"))
             if job.status == "completed":
                 _register_library_output(job)
+                _settle_job_chunks(job)
                 if manifest:
                     job.assets = {name: str(path) for name, path in (manifest.get("generated") or {}).items()}
                     job.qa_report = manifest.get("qa_report")
@@ -1006,11 +1075,11 @@ def _job_chunks_payload(job: Job | None) -> dict:
     if job is None:
         return {"error": "کار موردنظر پیدا نشد."}
     if not job.paths:
-        return {"items": [], "total": 0, "available": False}
+        return {"items": [], "total": 0, "available": False, "translated": 0}
     chunks_path = Path(job.paths["chunks_file"])
     translations_path = Path(job.paths["translations_file"])
     if not chunks_path.is_file():
-        return {"items": [], "total": 0, "available": False}
+        return {"items": [], "total": 0, "available": False, "translated": 0}
     try:
         with chunks_path.open(encoding="utf-8") as handle:
             payload = json.load(handle)
@@ -1019,7 +1088,7 @@ def _job_chunks_payload(job: Job | None) -> dict:
             with translations_path.open(encoding="utf-8") as handle:
                 translations = {str(k): v for k, v in json.load(handle).items()}
     except (OSError, json.JSONDecodeError):
-        return {"items": [], "total": 0, "available": False}
+        return {"items": [], "total": 0, "available": False, "translated": 0}
     chapter_map = payload.get("chapter_map") or {}
     items = []
     for chunk_id, source in deduplicate_chunks(payload.get("chunks", [])):
@@ -1592,6 +1661,44 @@ def _charge_job_start(user_id: int, reference: str, estimated_cost: float = 0.0)
                                   amount_usd=estimated_cost, require_positive=True)
 
 
+def _settle_job_chunks(job: Job) -> None:
+    """Settle the difference between the reserved and the translated chunks.
+
+    ``_charge_job_start`` reserves a credit as the gate; the honest bill is
+    the chunks that actually came back translated (one credit per chunk, the
+    sale unit from the phase-3 catalog). The difference settles once under the
+    ``{job.id}:settle`` reference — the ``translation`` dedupe in
+    ``billing.charge`` makes a retried settlement a no-op. A shortfall is
+    never refunded here; the ledger stays append-only and refunds are a
+    ticket-driven decision (D-24).
+    """
+    try:
+        rows = db.fetch_all(
+            "SELECT COUNT(*) AS total FROM job_chunks"
+            " WHERE job_id=? AND translated_text IS NOT NULL AND translated_text!=''",
+            (job.id,),
+        )
+        translated = int((rows[0] if rows else {}).get("total") or 0)
+        spent_rows = db.fetch_all(
+            "SELECT COALESCE(SUM(t.credits), 0) AS spent FROM billing_transactions t"
+            " JOIN accounts a ON a.id = t.account_id"
+            " WHERE a.user_id=? AND t.kind='translation' AND t.reference_id=?"
+            " AND t.status='committed'",
+            (int(job.user_id), str(job.id)[:120]),
+        )
+        already = -int((spent_rows[0] if spent_rows else {}).get("spent") or 0)
+        diff = translated - max(already, 0)
+        if diff > 0:
+            account_billing.charge(int(job.user_id), diff,
+                                   "translation", f"{job.id}:settle",
+                                   amount_usd=0.0, require_positive=False)
+    except Exception as exc:  # noqa: BLE001 - a finished book is never a failure
+        try:
+            _job_event(job, "billing", f"تسویهٔ اعتبار پایانی انجام نشد: {exc}", "warning")
+        except Exception:  # noqa: BLE001 - event bus is best-effort here
+            pass
+
+
 def _import_rescue(payload: bytes, *, force: bool, user_id: int = 1) -> dict:
     """Unpack a rescue archive and put the book back in a resumable state.
 
@@ -2010,17 +2117,53 @@ class Handler(BaseHTTPRequestHandler):
         secure = "; Secure" if secure_cookies() else ""
         return {"Set-Cookie": f"{SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0{secure}"}
     def _user_id(self) -> int:
+        """Caller id for the legacy domain routes (library, jobs, reader).
+
+        Without a session this falls back to the anonymous first-user
+        resolution so the single-user local build keeps working. That
+        fallback is a local-build convenience, not an identity: no
+        ``/api/account/*`` route may call this — those use
+        :meth:`_require_user`, which answers 401 instead of guessing an
+        owner (execution plan phase 0-1, D-16).
+        """
         cached = getattr(self, "_cached_user_id", None)
         if cached is not None:
             return int(cached)
-        user = None
-        try:
-            user = user_from_token(db, self._session_token())
-        except Exception:
-            user = None
-        uid = int(user["id"]) if user else int(book_shelves.resolve_user_id(db))
+        principal = self._principal()
+        uid = int(principal["id"]) if principal else int(book_shelves.resolve_user_id(db))
         self._cached_user_id = uid
         return uid
+
+    def _principal(self) -> dict | None:
+        """The session's user, or ``None`` — never a guessed owner.
+
+        One answer to "who is this request from" for the surfaces that must
+        always know. ``_user_id`` keeps the anonymous first-user fallback for
+        the legacy single-user domain routes; account data may never ride it.
+        """
+        if not hasattr(self, "_cached_principal"):
+            try:
+                self._cached_principal = user_from_token(db, self._session_token())
+            except Exception:
+                self._cached_principal = None
+        return self._cached_principal
+
+    def _require_user(self) -> int | None:
+        """401 unless a valid session names the caller.
+
+        Every ``/api/account/*`` route starts with this. Returns the user's
+        id when authenticated; otherwise a Persian 401 has already been sent
+        and the caller must stop.
+        """
+        principal = self._principal()
+        if principal is None:
+            self._json(
+                {"error": "برای دیدن این بخش باید وارد حساب خود شوید."},
+                401,
+                headers={"Cache-Control": "private, no-store"},
+            )
+            return None
+        return int(principal["id"])
     def _owned_book(self, book_id: object) -> dict | None:
         try:
             return db.fetch_one(
@@ -2269,18 +2412,110 @@ class Handler(BaseHTTPRequestHandler):
             for name, value in self._set_session_cookie(token).items(): self.send_header(name, value)
             self.end_headers(); return
         if parsed.path == "/api/account/portal":
-            uid = self._user_id()
-            self._json({"overview": account_overview(uid), "plans": plans_catalog(), "packages": credit_packages(), "api_keys": account_api_keys(uid), "marketplace": account_marketplace("", uid), "orders": account_orders(uid), "publisher": publisher_overview(uid)}); return
+            uid = self._require_user()
+            if uid is None: return
+            overview = account_overview(uid)
+            # Phase 3 (D-02/H): the sale catalog travels with the portal only
+            # when crypto checkout is actually enabled on this deployment —
+            # otherwise the UI hides the section entirely (no coming-soon).
+            checkout_on = account_crypto.checkout_enabled()
+            self._json({
+                "overview": overview,
+                "wallet": account_wallet(overview["account"]),
+                "plans": plans_catalog(),
+                "packages": credit_packages(),
+                "api_keys": account_api_keys(uid),
+                "marketplace": account_marketplace("", uid),
+                "orders": account_orders(uid),
+                "publisher": publisher_overview(uid),
+                # Honest plan display (D-07): an expired plan says so instead
+                # of pretending it is still active.
+                "plan_state": account_crypto.plan_state(overview["account"]),
+                "sale": account_crypto.catalog() if checkout_on else None,
+                # Server-owned flags: ``provider_settings`` gates the admin-only
+                # settings link (phase 0-5) and keeps a normal user's account
+                # free of CTAs to surfaces they cannot change. ``checkout``
+                # mirrors billing.crypto.enabled from the live config.
+                "capabilities": {
+                    **account_capabilities(),
+                    "provider_settings": self._is_admin(),
+                    "checkout": checkout_on,
+                },
+            }, headers={"Cache-Control": "private, no-store"}); return
+        if parsed.path == "/api/account/ledger":
+            uid = self._require_user()
+            if uid is None: return
+            query = parse_qs(parsed.query)
+            one = lambda key, default="": (query.get(key) or [default])[0]
+            cursor_raw = one("cursor")
+            try:
+                cursor = int(cursor_raw) if cursor_raw else None
+            except ValueError:
+                self._json({"error": "شناسهٔ صفحه نامعتبر است."}, 400); return
+            try:
+                limit = int(one("limit", "25") or 25)
+            except ValueError:
+                self._json({"error": "تعداد ردیف نامعتبر است."}, 400); return
+            self._json(account_ledger(
+                uid, cursor=cursor, limit=limit,
+                date_from=one("from"), date_to=one("to"), kind=one("kind"),
+            ), headers={"Cache-Control": "private, no-store"}); return
+        if parsed.path == "/api/account/usage":
+            uid = self._require_user()
+            if uid is None: return
+            query = parse_qs(parsed.query)
+            one = lambda key, default="": (query.get(key) or [default])[0]
+            self._json(account_usage_summary(
+                uid, date_from=one("from"), date_to=one("to"),
+                group=one("group", "day") or "day",
+            ), headers={"Cache-Control": "private, no-store"}); return
+        if parsed.path == "/api/account/storage":
+            uid = self._require_user()
+            if uid is None: return
+            self._json(account_storage_payload(uid), headers={"Cache-Control": "private, no-store"}); return
         if parsed.path == "/api/account/backup":
+            if self._require_user() is None: return
             if not self._is_admin():
                 self._json({"error": "دسترسی به بکاپ فقط برای مدیر سرور است."}, 403); return
             backups = db.list_backups()
             if not backups or not backups[0].is_file(): self._json({"error": "بکاپی وجود ندارد."}, 404); return
             latest = backups[0]
-            self._send_file(latest, "application/octet-stream", f'attachment; filename="{latest.name}"')
+            self._send_file(latest, "application/octet-stream", f'attachment; filename="{latest.name}"',
+                            extra={"Cache-Control": "private, no-store"})
+            return
+        if parsed.path == "/api/billing/crypto/invoices":
+            uid = self._require_user()
+            if uid is None: return
+            self._json({"invoices": account_crypto.list_invoices(uid)},
+                       headers={"Cache-Control": "private, no-store"}); return
+        if parsed.path.startswith("/api/billing/crypto/invoice/"):
+            uid = self._require_user()
+            if uid is None: return
+            remainder = parsed.path[len("/api/billing/crypto/invoice/"):]
+            invoice_part, _, suffix = remainder.partition("/")
+            try:
+                invoice_id = int(invoice_part)
+            except ValueError:
+                self._json({"error": "شناسهٔ فاکتور نامعتبر است."}, 400); return
+            try:
+                if suffix == "receipt.txt":
+                    text = account_crypto.receipt_text(invoice_id, uid)
+                    self._send_bytes(
+                        text.encode("utf-8"), "text/plain; charset=utf-8",
+                        extra={"Content-Disposition": f'attachment; filename="kalima-invoice-{invoice_id}.txt"',
+                               "Cache-Control": "private, no-store"},
+                    )
+                elif suffix == "":
+                    self._json(account_crypto.invoice_payload(invoice_id, uid),
+                               headers={"Cache-Control": "private, no-store"})
+                else:
+                    self._json({"error": "مسیر پیدا نشد."}, 404)
+            except LookupError as exc: self._json({"error": str(exc)}, 404)
             return
         if parsed.path == "/api/account/marketplace":
-            self._json(account_marketplace(parse_qs(parsed.query).get("kind", [""])[0], self._user_id())); return
+            uid = self._require_user()
+            if uid is None: return
+            self._json(account_marketplace(parse_qs(parsed.query).get("kind", [""])[0], uid), headers={"Cache-Control": "private, no-store"}); return
         if parsed.path == "/api/jobs":
             status_filter = dict(item.split("=", 1) for item in parsed.query.split("&") if "=" in item).get("status") if parsed.query else None
             uid = self._user_id()
@@ -2802,30 +3037,108 @@ class Handler(BaseHTTPRequestHandler):
             except Exception as exc:
                 self._json({"error": _friendly_error(exc)}, 502); return
         if path == "/api/account/checkout":
+            # Phase 3 (contract §G): crypto checkout. The server fixes the
+            # amount, currency and address; the client only names the target.
+            # An ``Idempotency-Key`` header replays the original invoice, a
+            # second active invoice for the same target is a 409.
+            uid = self._require_user()
+            if uid is None: return
             try:
-                body = self._request_json(); self._json(start_checkout(str(body.get("kind", "")), str(body.get("reference_id", "")), self._user_id()), 201)
+                body = self._request_json()
+                invoice = account_crypto.create_invoice(
+                    uid,
+                    str(body.get("target", "")),
+                    str(body.get("id") or body.get("reference_id") or ""),
+                    topup_usdt=body.get("amount_usdt"),
+                    idempotency_key=str(self.headers.get("Idempotency-Key") or ""),
+                )
+                self._json(invoice, 201, headers={"Cache-Control": "private, no-store"})
+            except account_crypto.CheckoutDisabled as exc: self._json({"error": str(exc)}, 403)
+            except account_crypto.InvoiceError as exc: self._json({"error": str(exc)}, 400)
+            except account_crypto.InvoiceConflict as exc:
+                self._json({"error": str(exc), "invoice_id": exc.invoice_id}, 409)
             except LookupError as exc: self._json({"error": str(exc)}, 404)
+            except (ValueError, TypeError) as exc: self._json({"error": str(exc)}, 400)
+            return
+        if path == "/api/account/email/change":
+            # Phase 0-2: the identity change starts here. The password step-up
+            # (or the OAuth-only code-to-current-address path) happens in the
+            # service; this route only maps failure kinds to honest statuses.
+            uid = self._require_user()
+            if uid is None: return
+            try:
+                body = self._request_json()
+                result = auth_request_email_change(
+                    db, self._session_token(), body.get("new_email"),
+                    body.get("password"), ip=self._client_ip(),
+                )
+                self._json(result, headers={"Cache-Control": "private, no-store"})
+            except AuthEmailTakenError as exc: self._json({"error": str(exc)}, 409)
+            except LookupError as exc:
+                self._json({"error": str(exc)}, 429 if "تلاش" in str(exc) else 401)
+            except (ValueError, TypeError) as exc: self._json({"error": str(exc)}, 400)
+            return
+        if path == "/api/account/email/confirm":
+            uid = self._require_user()
+            if uid is None: return
+            try:
+                body = self._request_json()
+                user = auth_confirm_email_change(db, self._session_token(), body.get("code"))
+                self._json({"user": user}, headers={"Cache-Control": "private, no-store"})
+            except LookupError as exc:
+                self._json({"error": str(exc)}, 429 if "تلاش" in str(exc) else 401)
+            except (ValueError, TypeError) as exc: self._json({"error": str(exc)}, 400)
+            return
+        if path == "/api/auth/verify-email/request":
+            uid = self._require_user()
+            if uid is None: return
+            try:
+                result = auth_request_email_verification(db, self._session_token())
+                self._json(result, headers={"Cache-Control": "private, no-store"})
+            except LookupError as exc:
+                self._json({"error": str(exc)}, 429 if "تلاش" in str(exc) else 401)
+            except (ValueError, TypeError) as exc: self._json({"error": str(exc)}, 400)
+            return
+        if path == "/api/auth/verify-email/confirm":
+            uid = self._require_user()
+            if uid is None: return
+            try:
+                body = self._request_json()
+                user = auth_confirm_email_verification(db, self._session_token(), body.get("code"))
+                self._json({"user": user}, headers={"Cache-Control": "private, no-store"})
+            except LookupError as exc:
+                self._json({"error": str(exc)}, 429 if "تلاش" in str(exc) else 401)
             except (ValueError, TypeError) as exc: self._json({"error": str(exc)}, 400)
             return
         if path == "/api/account/api-keys":
+            uid = self._require_user()
+            if uid is None: return
             try:
-                body = self._request_json(); self._json(create_api_key(body.get("name", ""), body.get("scopes", "translate:write jobs:read"), self._user_id()), 201)
+                body = self._request_json(); self._json(create_api_key(body.get("name", ""), body.get("scopes", "translate:write jobs:read"), uid), 201)
             except (ValueError, TypeError) as exc: self._json({"error": str(exc)}, 400)
             return
         if path.startswith("/api/account/api-keys/") and path.endswith("/revoke"):
-            try: revoke_api_key(int(path.split("/")[-2]), self._user_id()); self._json({"ok": True})
+            uid = self._require_user()
+            if uid is None: return
+            try: revoke_api_key(int(path.split("/")[-2]), uid); self._json({"ok": True})
             except ValueError as exc: self._json({"error": str(exc)}, 400)
             return
         if path.startswith("/api/account/marketplace/") and path.endswith("/install"):
-            try: self._json(install_marketplace_item(path.split("/")[-2], self._user_id()), 201)
+            uid = self._require_user()
+            if uid is None: return
+            try: self._json(install_marketplace_item(path.split("/")[-2], uid), 201)
             except LookupError as exc: self._json({"error": str(exc)}, 404)
             return
         if path == "/api/account/orders":
-            try: self._json(create_order(self._request_json(), self._user_id()), 201)
+            uid = self._require_user()
+            if uid is None: return
+            try: self._json(create_order(self._request_json(), uid), 201)
             except (ValueError, TypeError) as exc: self._json({"error": str(exc)}, 400)
             return
         if path == "/api/account/business-requests":
-            try: self._json(create_business_request(self._request_json(), self._user_id()), 201)
+            uid = self._require_user()
+            if uid is None: return
+            try: self._json(create_business_request(self._request_json(), uid), 201)
             except (ValueError, TypeError) as exc: self._json({"error": str(exc)}, 400)
             return
         if path.startswith("/api/providers/") and path.endswith("/test"):
@@ -3121,6 +3434,10 @@ class Handler(BaseHTTPRequestHandler):
         if not self._guarded(): return
         if calibration_route(self, "PUT"): return
         path = urlparse(self.path).path
+        # The account route answers 401 before the body is even parsed: an
+        # anonymous caller must not get a JSON-decode error for a request it
+        # may not make at all.
+        if path == "/api/account" and self._require_user() is None: return
         if path.startswith('/api/library/') and '/glossary/proposal/approve' in path:
             try: body = self._request_json()
             except (ValueError, json.JSONDecodeError) as exc: self._json({"error": str(exc)}, 400); return
@@ -3163,7 +3480,9 @@ class Handler(BaseHTTPRequestHandler):
             except LookupError as exc: self._json({"error": str(exc)}, 404); return
             except (ValueError, TypeError) as exc: self._json({"error": str(exc)}, 400); return
         if path == "/api/account":
-            try: self._json(update_account(body, self._user_id()))
+            uid = self._require_user()
+            if uid is None: return
+            try: self._json(update_account(body, uid), headers={"Cache-Control": "private, no-store"})
             except (ValueError, TypeError) as exc: self._json({"error": str(exc)}, 400)
             return
         if path == "/api/provider-config":
@@ -3292,6 +3611,23 @@ def main() -> None:
         db.prune_api_calls(get_analytics_config()["retention_days"])
     except Exception:
         # Retention is housekeeping; a locked ledger must not stop the server.
+        pass
+    try:
+        # Security tables are append-only too: every failed login and every
+        # abandoned OAuth flow leaves a row. Prune on the same housekeeping
+        # path so they do not grow without bound.
+        db.prune_auth_attempts(get_analytics_config()["retention_days"])
+        db.prune_oauth_states()
+    except Exception:
+        pass
+    try:
+        # Phase 3: the chain watcher is the only payment authority. It starts
+        # only when billing.crypto is enabled in config; a deployment without
+        # checkout never touches the network. A watcher that cannot start must
+        # not keep the server down — invoices stay unobserved until restart.
+        if account_crypto.start_watcher() is not None:
+            print("KALIMA: crypto checkout watcher started (USDT-TRC20).")
+    except Exception:
         pass
     host = (os.environ.get("KALIMA_HOST") or "127.0.0.1").strip()
     try:

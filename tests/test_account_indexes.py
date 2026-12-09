@@ -9,8 +9,10 @@ from __future__ import annotations
 from app.storage.database import Database, SCHEMA_VERSION
 
 
-def test_schema_version_is_nine():
-    assert SCHEMA_VERSION == 9
+def test_schema_version_is_eleven():
+    # v11 added the crypto checkout tables (phase 3): crypto_invoices,
+    # crypto_payments and the accounts.plan_valid_until column.
+    assert SCHEMA_VERSION == 11
 
 
 def test_required_indexes_exist(tmp_path):

@@ -187,6 +187,8 @@ const SERVER_ERROR_EN: Record<string, string> = {
     'Base URL or model not found (404). A compatible address usually ends with /v1.',
   'سقف درخواست‌های API پر شده است؛ کمی بعد دوباره ادامه دهید.':
     'The API request limit is reached; resume again shortly.',
+  'سهمیهٔ فضای این حساب پر شده است؛ مصرف فضا در بخش حساب کاربری دیده می‌شود.':
+    'This account’s storage quota is full; usage is shown in the account’s usage section.',
   'ویندوز دسترسی شبکهٔ برنامه را مسدود کرده است (WinError 10013). برنامه را در Firewall مجاز کنید.':
     'Windows blocked the app’s network access (WinError 10013). Allow the app in Firewall.',
   'پاسخ Provider بیش از حد طول کشید؛ اینترنت یا وضعیت سرویس را بررسی کنید.':
@@ -195,6 +197,17 @@ const SERVER_ERROR_EN: Record<string, string> = {
     'Could not reach the provider. Check the internet connection, firewall, and Base URL.',
   'ترجمه متوقف شد. جزئیات فنی در لاگ در دسترس است.':
     'Translation stopped. Technical details are in the log.',
+}
+
+/** The storage-quota failure `check_user_quota` raises in `app/web.py`.
+ *  Quoted character-for-character so callers can recognise the failure and
+ *  point at the account usage page, where the storage card lives. */
+export const STORAGE_QUOTA_ERROR =
+  'سهمیهٔ فضای این حساب پر شده است؛ مصرف فضا در بخش حساب کاربری دیده می‌شود.'
+
+/** True when the upload was refused because the account's storage is full. */
+export function isStorageQuotaError(text: string): boolean {
+  return text.includes(STORAGE_QUOTA_ERROR)
 }
 
 export function serverError(text: string): string {

@@ -50,7 +50,7 @@ await build({
   },
 })
 
-const { JobListPage, JobDetailPage, AppShell } = await import(
+const { JobListPage, JobDetailPage, AppShell, ToastProvider } = await import(
   new URL(`file://${join(outDir, 'monitor.js').replace(/\\/g, '/')}`).href
 )
 
@@ -142,14 +142,19 @@ for (const [name, { pattern, entry, Component, props }] of Object.entries(PAGES)
       createElement(
         QueryClientProvider,
         { client: makeClient() },
+        // Same sibling position `main.tsx` gives it; AccountMenu calls useToast.
         createElement(
-          AppShell,
+          ToastProvider,
           null,
           createElement(
-            Routes,
+            AppShell,
             null,
-            createElement(Route, { path: pattern, element: createElement(Component, props) }),
-            createElement(Route, { path: '*', element: createElement(Component, props) }),
+            createElement(
+              Routes,
+              null,
+              createElement(Route, { path: pattern, element: createElement(Component, props) }),
+              createElement(Route, { path: '*', element: createElement(Component, props) }),
+            ),
           ),
         ),
       ),

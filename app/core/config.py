@@ -143,6 +143,91 @@ def get_storage_config() -> dict:
     return {"auto_cleanup": bool(value)}
 
 
+# Account portal low-credit banner. A display threshold only: at or below it
+# the portal warns; nothing is blocked and no price is implied.
+LOW_BALANCE_CREDITS_DEFAULT = 10
+
+
+# Phase 3 — crypto checkout. Everything lives under ``billing.crypto`` in
+# config.yaml. ``enabled`` is an explicit operator switch: per the execution
+# plan it stays false until the watcher is live and one real mainnet
+# transaction has been manually verified; ``capabilities.checkout`` mirrors it
+# and the whole purchase surface stays hidden while it is false. The xpub is
+# the WATCH-ONLY account key (m/44'/195'/0' for TRON) — a private key here
+# would violate D-23 and is rejected by the address derivation never signing.
+CRYPTO_DEFAULTS = {
+    "enabled": False,
+    "xpub": "",
+    "trongrid_base": "https://api.trongrid.io",
+    "usdt_contract": "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t",
+    "api_key": "",
+    "poll_seconds": 30,
+    "confirmations": 19,
+}
+
+
+def get_crypto_config() -> dict:
+    """Crypto checkout settings, with defaults filled in.
+
+    Keys, all under ``billing.crypto`` in config.yaml:
+
+        enabled        bool   explicit operator switch (capabilities.checkout)
+        xpub           str    watch-only TRON account xpub (D-23)
+        trongrid_base  str    chain reader base URL
+        usdt_contract  str    USDT-TRC20 contract address
+        api_key        str    optional TronGrid API key
+        poll_seconds   int    watcher cycle interval
+        confirmations  int    confirmations required before granting (19)
+    """
+    try:
+        config = read_config_safe()
+    except (FileNotFoundError, ValueError):
+        config = {}
+    billing = config.get("billing") if isinstance(config, dict) else None
+    crypto = (billing or {}).get("crypto") if isinstance(billing, dict) else None
+    crypto = crypto if isinstance(crypto, dict) else {}
+
+    def _as_bool(value):
+        if isinstance(value, bool):
+            return value
+        return str(value).strip().lower() in {"1", "true", "yes", "on"}
+
+    resolved = dict(CRYPTO_DEFAULTS)
+    resolved["enabled"] = _as_bool(crypto.get("enabled", CRYPTO_DEFAULTS["enabled"]))
+    resolved["xpub"] = str(crypto.get("xpub") or "").strip()
+    resolved["trongrid_base"] = str(crypto.get("trongrid_base") or CRYPTO_DEFAULTS["trongrid_base"]).rstrip("/") or CRYPTO_DEFAULTS["trongrid_base"]
+    resolved["usdt_contract"] = str(crypto.get("usdt_contract") or CRYPTO_DEFAULTS["usdt_contract"]).strip()
+    resolved["api_key"] = str(crypto.get("api_key") or "").strip()
+    try:
+        resolved["poll_seconds"] = max(10, int(crypto.get("poll_seconds") or CRYPTO_DEFAULTS["poll_seconds"]))
+    except (TypeError, ValueError):
+        resolved["poll_seconds"] = CRYPTO_DEFAULTS["poll_seconds"]
+    try:
+        resolved["confirmations"] = max(1, int(crypto.get("confirmations") or CRYPTO_DEFAULTS["confirmations"]))
+    except (TypeError, ValueError):
+        resolved["confirmations"] = CRYPTO_DEFAULTS["confirmations"]
+    return resolved
+
+
+def get_billing_config() -> dict:
+    """Wallet threshold for the account portal's low-credit banner.
+
+    ``billing.low_balance_credits`` from config.yaml, defaulting to
+    ``LOW_BALANCE_CREDITS_DEFAULT``. The banner itself always points at the
+    credit ledger -- a real destination -- never at a purchase flow that does
+    not exist yet (phase 3 turns that on with ``capabilities.checkout``).
+    """
+    config = read_config_safe()
+    billing = config.get("billing") if isinstance(config, dict) else None
+    if not isinstance(billing, dict):
+        billing = {}
+    try:
+        value = int(billing.get("low_balance_credits", LOW_BALANCE_CREDITS_DEFAULT))
+    except (TypeError, ValueError):
+        value = LOW_BALANCE_CREDITS_DEFAULT
+    return {"low_balance_credits": max(1, value)}
+
+
 def get_analytics_config() -> dict:
     """Usage-ledger retention.
 

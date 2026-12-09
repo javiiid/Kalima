@@ -55,7 +55,7 @@ await build({
   },
 })
 
-const { DashboardPage, LibraryPage, AccountPage, LandingPage, AppShell } = await import(
+const { DashboardPage, LibraryPage, AccountRoutes, LandingPage, AppShell, ToastProvider } = await import(
   new URL(`file://${join(outDir, 'pages.js').replace(/\\/g, '/')}`).href
 )
 
@@ -77,10 +77,19 @@ function makeClient() {
     [['jobs'], PAYLOADS['/api/jobs']],
     [['models'], PAYLOADS['/api/models']],
     [['analytics'], PAYLOADS['/api/analytics/overview']],
-    // The fixture has no library payload -- it was recorded for the pages the
-    // existing harness renders. Rather than invent one, the library page is
-    // rendered in its empty state, which is a real state and still shows the
-    // header, the search row and the gutter, which is what this harness is for.
+    // The account tree reads one shared `['portal']` query (phase 1); without
+    // it all seven destinations render the same loading skeleton and the
+    // 393px frame holds nothing to measure. The card queries below are the
+    // keys the panels themselves use, so a static render has data in the
+    // cache on the first pass instead of a skeleton.
+    [['portal'], PAYLOADS['/api/account/portal']],
+    [['analytics', 'overview', '30d'], PAYLOADS['/api/analytics/overview?since=30d']],
+    [['account', 'usage', 'day'], PAYLOADS['/api/account/usage?group=day']],
+    [['account', 'storage'], PAYLOADS['/api/account/storage']],
+    [['account', 'ledger', null], PAYLOADS['/api/account/ledger?limit=25']],
+    [['reading-stats', 30], PAYLOADS['/api/reading/stats?days=30']],
+    // The library page renders in its empty state on purpose: the fixture has
+    // no library payload, and an empty library is a real state.
   ]
   for (const [key, data] of seed) client.setQueryData(key, data)
   return client
@@ -100,10 +109,18 @@ function gutter() {
   }
 }
 
+// The account is a nested route tree (phase 1): one entry per sub-page, so
+// every destination is held to the 393px frame, not just the overview.
 const PAGES = {
   dashboard: { pattern: '/', entry: '/', Component: DashboardPage },
   library: { pattern: '/library', entry: '/library', Component: LibraryPage },
-  account: { pattern: '/account', entry: '/account', Component: AccountPage },
+  account: { pattern: '/account/*', entry: '/account', Component: AccountRoutes },
+  'account-profile': { pattern: '/account/*', entry: '/account/profile', Component: AccountRoutes },
+  'account-security': { pattern: '/account/*', entry: '/account/security', Component: AccountRoutes },
+  'account-keys': { pattern: '/account/*', entry: '/account/security/keys', Component: AccountRoutes },
+  'account-usage': { pattern: '/account/*', entry: '/account/usage', Component: AccountRoutes },
+  'account-data': { pattern: '/account/*', entry: '/account/data', Component: AccountRoutes },
+  'account-preferences': { pattern: '/account/*', entry: '/account/preferences', Component: AccountRoutes },
   landing: { pattern: '/landing', entry: '/landing', Component: LandingPage },
 }
 
@@ -119,14 +136,19 @@ for (const [name, { pattern, entry, Component }] of Object.entries(PAGES)) {
       createElement(
         QueryClientProvider,
         { client: makeClient() },
+        // Same sibling position `main.tsx` gives it; AccountMenu calls useToast.
         createElement(
-          AppShell,
+          ToastProvider,
           null,
           createElement(
-            Routes,
+            AppShell,
             null,
-            createElement(Route, { path: pattern, element: createElement(Component) }),
-            createElement(Route, { path: '*', element: createElement(Component) }),
+            createElement(
+              Routes,
+              null,
+              createElement(Route, { path: pattern, element: createElement(Component) }),
+              createElement(Route, { path: '*', element: createElement(Component) }),
+            ),
           ),
         ),
       ),

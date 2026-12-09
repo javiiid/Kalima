@@ -12,6 +12,9 @@ from app.storage.database import Database
 
 EXPECTED_FLAGS = {
     "ledger",
+    # Phase 0-4 (D-20): the keys section ships (create/revoke) before the
+    # Bearer integration in phase 5 makes the tokens real.
+    "api_keys",
     "checkout",
     "orders",
     "marketplace_purchase",
@@ -27,6 +30,7 @@ def test_capabilities_shape_and_defaults():
     flags = service.capabilities()
     assert set(flags) == EXPECTED_FLAGS
     assert flags["ledger"] is True
+    assert flags["api_keys"] is True
     # Nothing that needs a payment provider, MFA, notifications, a full data
     # export or per-user backup is on in this build.
     for name in ("checkout", "orders", "marketplace_purchase", "mfa",

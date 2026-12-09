@@ -76,6 +76,7 @@ import { api } from '@/lib/api'
 import { initials } from '@/lib/account.ts'
 import { useTheme, type ThemeChoice } from '@/hooks/useTheme'
 import { useLanguage } from '@/i18n/useLanguage.ts'
+import { useLanguageChange } from '@/i18n/useLanguageChange.ts'
 import type { StringKey } from '@/i18n/fa.ts'
 import { Menu, MenuItem, MenuLabel, MenuRadioItem, MenuSeparator } from '@/components/ui/Menu'
 import { Tooltip } from '@/components/ui/Tooltip'
@@ -182,7 +183,8 @@ function useSession() {
 }
 
 export function AccountMenu() {
-  const { t, lang, setLang } = useLanguage()
+  const { t, lang } = useLanguage()
+  const changeLang = useLanguageChange()
   const { choice, setThemeChoice } = useTheme()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -308,10 +310,10 @@ export function AccountMenu() {
         ))}
 
         <MenuLabel>{t('shell.accountLanguage')}</MenuLabel>
-        <MenuRadioItem selected={lang === 'fa'} onSelect={() => setLang('fa')}>
+        <MenuRadioItem selected={lang === 'fa'} onSelect={() => changeLang('fa')}>
           <span lang="fa">{t('shell.languageFa')}</span>
         </MenuRadioItem>
-        <MenuRadioItem selected={lang === 'en'} onSelect={() => setLang('en')}>
+        <MenuRadioItem selected={lang === 'en'} onSelect={() => changeLang('en')}>
           <span lang="en">{t('shell.languageEn')}</span>
         </MenuRadioItem>
 

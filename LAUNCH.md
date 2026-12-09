@@ -1,44 +1,29 @@
 # KALIMA Launch Plan (hosted)
 
-Product direction is a **hosted launch**. The code still runs local-only today
-(loopback bind, one global API key, single-user data); this document is the
-ordered list of what must change, with file pointers. Work proceeds top to
-bottom: nothing in Phase B starts until Phase A is green.
+Kalima targets a **hosted launch** and defaults to loopback for local
+development. [ROADMAP.md](ROADMAP.md) tracks the remaining work before a
+commercial release. [deploy/README.md](deploy/README.md) covers deployment
+and operational checks.
 
-## Ground truths (verified)
+## Phase A — multi-user correctness
 
-- Auth exists and is user-shaped: `users` + `auth_sessions(user_id)` in
-  `app/storage/database.py`, PBKDF2-HMAC-SHA256 (210k), digest-only session
-  tokens, `HttpOnly; SameSite=Lax` cookie (`app/auth/service.py`, `app/web.py`).
-- Domain tables have **no `user_id`**: jobs, glossaries, library, translation
-  memory, files. `/api/jobs` lists every in-memory job to anyone.
-- Provider key is global (`config.yaml` → `openai.api_key`). The account portal
-  already scaffolds the commercial shape: plans, credit packages, orders,
-  API keys, marketplace (`app/account/service.py`, `/api/account/portal`).
-- Billing math exists: `PRICING` + `app/jobs/estimate.py` + calibration budget
-  guards. Spend is tracked per calibration session, not per user.
-- Cookie has no `Secure` flag; no login rate-limiting (the old "lockout would
-  be theatre" note applied to loopback-only and dies here).
-
-## Phase A — multi-user correctness (must be first)
-
-1. **User-scope every domain table.** Add `user_id` to jobs, glossaries,
-   library books, translation memory, files, calibration sessions; migrate
-   existing rows to the first user; scope every query. No new unscoped tables.
-2. **Auth hardening.** Login rate-limit + lockout, `Secure` cookies, real CSRF
-   tokens for cookie auth (or Bearer for API), password change + reset flow,
-   session list/revoke in `/account`. See `roadmap` §2 (already shipped items
-   stay).
-3. **Server-side billing.** Provider keys move off the client: per-workspace
-   keys or platform key + credit ledger. Wire calibration/estimate spend into
-   per-user balances; enforce caps before dispatch (extend the existing budget
-   guard, don't invent a second one).
-4. **Origin policy.** Explicit CORS allowlist for the product domain (never
-   `*`); keep Host checks; configurable bind host (env `KALIMA_HOST`, default
-   loopback for dev).
-5. **Upload integrity.** Fix double-upload (`upload_token` lookup in
-   `POST /api/jobs`) — in production uploads cost bandwidth; add per-user
-   storage quotas with the fix.
+1. **Data ownership.** Jobs, files, library books, glossaries, translation
+   memory and calibration sessions have a `user_id`. The migration assigns
+   existing rows to the first user. Job and library routes scope access to
+   the signed-in user.
+2. **Authentication.** Login throttling, password change and reset, session
+   revocation and double-submit CSRF are implemented. Production mode enables
+   `Secure` cookies. Sessions use digest-only tokens and cookies use
+   `HttpOnly; SameSite=Lax`.
+3. **Billing.** The server holds the platform provider key and records user
+   credits. Calibration can settle measured usage. Auditing and settling
+   full-book spend against provider usage remain in PATCH 2.
+4. **Host and origin policy.** The server accepts explicit allowlists and
+   uses loopback by default. Hosted deployments set `KALIMA_HOST` and the
+   allowed hosts and origins.
+5. **Uploads.** A job can reuse the upload ID instead of uploading again.
+   Uploads and outputs are scoped per user and storage quotas are enforced.
+   Streaming and earlier quota checks remain in roadmap §2B.6.
 
 Acceptance: two users, two browsers — neither sees the other's books, jobs,
 glossary, or spend; revoked session stops working; exhausted credits block
@@ -46,15 +31,16 @@ dispatch with a clear message. Full pytest green.
 
 ## Phase B — production deployment
 
-1. **Serve the product.** Phase 6: backend serves React `dist/` (single origin,
-   no CORS). Run `frontend/docs/audit_bundle.py` first; irreversible.
-2. **TLS + proxy.** Reverse proxy (TLS termination, security headers) in front
-   of the Python server; never expose stdlib HTTP directly. One-container
-   deploy (Dockerfile) with `data/` on a volume.
-3. **Backups + observability.** Scheduled SQLite backups (WAL-safe copy),
-   structured-log shipping, uptime + error alerting, 5xx rate dashboard.
-4. **Release hygiene.** `pyproject.toml`, versioned builds, secret scanning in
-   CI, re-audit git history for keys, seeded demo account data.
+1. **Serve the product.** The Python server serves the React bundle on the
+   same origin as the API when the bundle is available.
+2. **TLS + proxy.** Docker and Caddy configuration are in the repository.
+   Verify certificate issuance and headers on the deployment domain.
+3. **Backups + observability.** WAL-safe SQLite backups, structured logs and
+   metrics are available. Confirm log collection, alerts and a restore drill
+   in the target environment.
+4. **Release checks.** CI defines tests, versioned package builds and secret
+   scanning. Confirm the checks on the release revision and verify rotation
+   of the historical credentials listed in the roadmap.
 5. **OCR off the request path.** Phase 3 already limits OCRmyPDF to the scan
    pages of a book (`pdf.ocr_pages_threshold`, `--pages`), but OCR is still
    CPU-bound and runs inside the job thread. Hosted needs a separate worker
@@ -77,7 +63,7 @@ container mid-book → resume works; restore-from-backup drill passes.
 - Object storage for books/outputs (paths stay behind `app/core/paths.py`).
 - Postgres path if single-node SQLite becomes the bottleneck (WAL is fine
   until then — do not migrate prematurely).
-- OAuth login, team workspaces, public sharing links with expiry.
+- Team workspaces, public sharing links with expiry.
 - PWA + offline reading; mobile polish; help-center videos.
 
 ## What does NOT change

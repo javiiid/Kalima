@@ -123,13 +123,13 @@
      Asserted in tests/tokens.contrast.test.ts, which also checks the whole
      scale against a 12px minimum. */
   --text-display: 2.75rem;
-  --text-display--line-height: 1.12;
+  --text-display--line-height: 1.16;
   --text-h1: 2rem;
-  --text-h1--line-height: 1.25;
+  --text-h1--line-height: 1.32;
   --text-h2: 1.5rem;
-  --text-h2--line-height: 1.33;
+  --text-h2--line-height: 1.38;
   --text-h3: 1.25rem;
-  --text-h3--line-height: 1.4;
+  --text-h3--line-height: 1.44;
   --text-body: 0.9375rem;
   --text-body--line-height: 1.85;
   --text-small: 0.875rem;
@@ -770,7 +770,7 @@
   .page-header-title {
     margin: 0;
     font-size: var(--text-h1);
-    font-weight: 800;
+    font-weight: 600;
     line-height: var(--text-h1--line-height);
     /* §4.4: -0.01em on h1 and nothing else. */
     letter-spacing: -0.01em;
@@ -794,7 +794,7 @@
     font-weight: 600;
     /* §4.4: 0.02em on small uppercase eyebrows. */
     letter-spacing: 0.02em;
-    text-transform: uppercase;
+    text-transform: none;
     color: var(--color-text-muted);
   }
 
@@ -837,7 +837,7 @@
   .rail-brand-name {
     display: block;
     font-size: var(--text-small);
-    font-weight: 700;
+    font-weight: 600;
     letter-spacing: 0.02em;
     color: var(--color-text-primary);
     /* The product name is Latin in both languages, so it never ellipses at
@@ -1081,7 +1081,7 @@
     padding-inline: var(--spacing-3);
     border-radius: var(--radius-badge);
     font-size: 13px;
-    font-weight: 800;
+    font-weight: 600;
     line-height: 1;
   }
 
@@ -1380,7 +1380,7 @@
     /* The chunk id is the row's heading, so it reads first and in the primary
        text colour; the two text columns are the same rank as each other. */
     .vtable td:nth-child(1) {
-      font-weight: 700;
+      font-weight: 600;
       color: var(--color-text-primary);
     }
     /* A label before each value, taken from the matching `th` through the
@@ -1658,7 +1658,7 @@
   .confirm-dialog-title {
     margin: 0 0 var(--spacing-2);
     font-size: var(--text-h3);
-    font-weight: 700;
+    font-weight: 600;
     line-height: 1.6;
   }
 
@@ -1854,7 +1854,7 @@
     border: 1px dashed color-mix(in oklab, var(--color-border) 72%, var(--color-text-muted));
     border-radius: var(--radius-panel);
     background:
-      radial-gradient(ellipse 65% 100% at 100% 0%, var(--color-primary-subtle) 0%, transparent 62%),
+      radial-gradient(ellipse 65% 100% at 100% 0%, color-mix(in oklab, var(--color-primary) 4%, transparent) 0%, transparent 62%),
       var(--color-surface);
   }
 
@@ -1878,7 +1878,7 @@
   .empty-state-title {
     margin: 0;
     font-size: var(--text-h3);
-    font-weight: 800;
+    font-weight: 600;
     line-height: var(--text-h3--line-height);
     letter-spacing: -0.01em;
     color: var(--color-text-primary);
@@ -1916,4 +1916,54 @@
       gap: var(--spacing-3);
     }
   }
+}
+
+/* ==========================================================================
+   THE SCRIPT GUARD
+
+   Tracking is a Latin idea. Persian, Arabic and Urdu are joined scripts: the
+   letters of a word connect, and the shape a letter takes depends on its
+   neighbours. Any letter-spacing, positive or negative, pulls those joins
+   apart and the word stops being a word. This file had 73 `letter-spacing`
+   declarations written for the Latin side of the product, and every one of
+   them was also applying to Persian, because the app runs in Persian by
+   default. The eyebrows were the worst: 0.13em on a 12px label is enough to
+   visibly break a joined word.
+
+   WHY `!important` HERE
+   ---------------------
+   The first version of this guard used `:where()`, which carries zero
+   specificity, on the theory that a deliberate Latin-only rule could still
+   win. It was measured in the browser and it lost: `.dash-hero-eyebrow` sets
+   `letter-spacing: 0.02em`, a class selector beats a zero-specificity rule,
+   and Persian kept its 0.24px. A guard that loses to the thing it is guarding
+   against is not a guard.
+
+   So this is one of the rare places `!important` is the correct tool: the
+   rule is not a preference that a component should be able to override, it is
+   a property of the script. Nothing in this app has a legitimate reason to
+   letter-space Persian.
+
+   The exemption is real, not decorative: Latin runs inside a Persian page --
+   a filename, a model id, an English phrase -- keep their own tracking. `bdi`
+   and `[dir='ltr']` are the two ways this codebase marks such a run, so both
+   are exempted and their own rules apply normally.
+
+   Line height gets the same treatment for the same reason. Dots and vowel
+   marks sit above and below the baseline in these scripts, so a tight display
+   leading (1.12) that reads as confident in Latin clips marks in Persian.
+   1.34 for headings is the floor.
+   ========================================================================== */
+html[lang='fa'] :not(bdi):not([dir='ltr']),
+html[lang='ar'] :not(bdi):not([dir='ltr']),
+html[lang='ur'] :not(bdi):not([dir='ltr']),
+html[lang='he'] :not(bdi):not([dir='ltr']) {
+  letter-spacing: normal !important;
+}
+
+html[lang='fa'] :is(h1, h2, h3, h4):not([dir='ltr']),
+html[lang='ar'] :is(h1, h2, h3, h4):not([dir='ltr']),
+html[lang='ur'] :is(h1, h2, h3, h4):not([dir='ltr']),
+html[lang='he'] :is(h1, h2, h3, h4):not([dir='ltr']) {
+  line-height: 1.34 !important;
 }

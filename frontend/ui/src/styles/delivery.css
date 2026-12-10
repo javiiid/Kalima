@@ -41,7 +41,7 @@
   width: 30rem;
   height: 30rem;
   transform: translateX(-50%);
-  background: radial-gradient(circle, var(--color-primary-subtle) 0%, transparent 60%);
+  background: radial-gradient(circle, color-mix(in oklab, var(--color-primary) 5%, transparent) 0%, transparent 62%);
   opacity: 0.9;
   pointer-events: none;
 }
@@ -114,16 +114,16 @@
 
 .deliver-eyebrow {
   font-size: var(--text-caption);
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: 0.06em;
-  text-transform: uppercase;
+  text-transform: none;
   color: var(--color-text-brand);
 }
 
 .deliver-title {
   margin: 0;
   font-size: var(--text-h2);
-  font-weight: 800;
+  font-weight: 600;
   line-height: 1.25;
   letter-spacing: -0.01em;
   color: var(--color-text-primary);
@@ -162,7 +162,7 @@
 
 .deliver-fact-value {
   font-size: var(--text-small);
-  font-weight: 700;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   color: var(--color-text-primary);
 }

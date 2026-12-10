@@ -142,7 +142,7 @@
   background: var(--color-primary-subtle);
   color: var(--color-text-brand);
   font-size: var(--text-label);
-  font-weight: 700;
+  font-weight: 600;
   text-align: center;
   /* A number is not prose; it must not reorder with the interface direction. */
   direction: ltr;
@@ -265,7 +265,7 @@
   align-self: center;
   padding-inline: var(--spacing-2);
   font-size: var(--text-caption);
-  font-weight: 700;
+  font-weight: 600;
   color: var(--color-text-muted);
   white-space: nowrap;
 }

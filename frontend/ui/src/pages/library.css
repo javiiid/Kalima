@@ -51,7 +51,7 @@
 .library-hero-title {
   margin-top: var(--spacing-1);
   font-size: var(--text-h1);
-  font-weight: 800;
+  font-weight: 600;
   line-height: var(--text-h1--line-height);
   color: var(--color-hero-ink);
 }
@@ -125,7 +125,7 @@
 .lib-tile-value {
   grid-area: value;
   font-size: var(--text-h2);
-  font-weight: 800;
+  font-weight: 600;
   line-height: var(--text-h2--line-height);
   font-variant-numeric: tabular-nums;
   color: var(--color-text-primary);
@@ -188,7 +188,7 @@
 
 .lib-spot-title {
   font-size: var(--text-body);
-  font-weight: 800;
+  font-weight: 600;
   line-height: var(--text-body--line-height);
   color: var(--color-text-primary);
 }
@@ -319,7 +319,7 @@
   background: var(--color-primary-subtle);
   color: var(--color-text-brand);
   font-size: var(--text-caption);
-  font-weight: 800;
+  font-weight: 600;
   letter-spacing: 0.02em;
 }
 
@@ -333,7 +333,7 @@
 .lib-title {
   display: block;
   font-size: var(--text-body);
-  font-weight: 700;
+  font-weight: 600;
   line-height: var(--text-body--line-height);
   color: var(--color-text-primary);
   /* Titles are raw filenames and can be one long dash-joined token. Break
@@ -397,7 +397,7 @@
   border-radius: var(--radius-control);
   background: var(--color-surface);
   color: var(--color-text-secondary);
-  font-weight: 800;
+  font-weight: 600;
   line-height: 1;
 }
 
@@ -589,7 +589,7 @@
 
 .lib-bulk-count {
   font-size: var(--text-label);
-  font-weight: 700;
+  font-weight: 600;
   color: var(--color-text-brand);
 }
 
@@ -662,17 +662,13 @@
   mask-image: radial-gradient(ellipse 75% 110% at 90% 0%, black 15%, transparent 70%);
 }
 
+/* The hero had a 32rem orange radial behind it, first at 38% and then at 6%.
+   Even at 6% it is a 32rem circle: over a full-width band that is a visible
+   warm cloud sitting behind the headline, and stacked with the empty panel's
+   own wash it read as a haze over the whole content column. An app surface is
+   neutral. The hero's depth comes from its own surface step and hairline. */
 .library-hero::after {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  inset-block-start: -60%;
-  inset-inline-end: -4%;
-  width: 32rem;
-  height: 32rem;
-  border-radius: 50%;
-  background: radial-gradient(circle, color-mix(in oklab, var(--color-primary) 38%, transparent), transparent 65%);
-  filter: blur(4px);
+  content: none;
 }
 
 .library-hero-title {
@@ -685,7 +681,10 @@
   border-color: var(--color-primary);
   background: var(--color-primary);
   color: var(--color-primary-ink);
-  box-shadow: 0 6px 20px color-mix(in oklab, var(--color-primary) 35%, transparent);
+  /* Was a 35% orange drop shadow under the hero's primary button -- a
+     coloured glow, which is the tell the skill names first. Depth on a dark
+     surface is a surface step and a hairline. */
+  box-shadow: none;
 }
 
 .library-hero-primary:hover:not(:disabled) {
@@ -702,9 +701,10 @@
   padding: clamp(1.25rem, 3vw, 2rem);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-panel);
-  background:
-    radial-gradient(ellipse 70% 100% at 100% 0%, var(--color-primary-subtle) 0%, transparent 58%),
-    var(--color-surface);
+  /* The panel carried a 70%-wide orange wash in its corner. The open book and
+     the bookmark already give this panel its one warm note; a second, larger
+     warm field behind them was the haze. Plain surface. */
+  background: var(--color-surface);
   box-shadow: var(--shadow-card);
 }
 
@@ -720,46 +720,42 @@
 }
 
 .library-empty-art {
-  position: relative;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  gap: 5px;
-  height: 10rem;
-  padding-bottom: var(--spacing-4);
+  display: grid;
+  place-items: center;
+  width: 8.25rem;
+  flex: none;
 }
 
-.library-spine {
-  width: 1.55rem;
-  border: 1px solid var(--color-border);
-  border-radius: 3px 3px 1px 1px;
-  box-shadow: var(--shadow-raised);
+.library-empty-book {
+  width: 100%;
+  height: auto;
+  overflow: visible;
 }
 
-.library-spine[data-hue='ink'] {
-  height: 84%;
-  background: linear-gradient(to bottom, var(--color-hero-from), var(--color-hero-to));
-}
-.library-spine[data-hue='primary'] {
-  height: 68%;
-  background: linear-gradient(to bottom, var(--color-primary), var(--color-primary-hover));
-}
-.library-spine[data-hue='paper'] {
-  height: 78%;
-  background: linear-gradient(to bottom, var(--color-surface-elevated), var(--color-border));
-}
-.library-spine[data-hue='muted'] {
-  height: 58%;
-  background: linear-gradient(to bottom, var(--color-border-strong), var(--color-border));
+.library-empty-page {
+  fill: var(--color-surface-elevated);
+  stroke: var(--color-border-strong);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
 }
 
-.library-empty-shelf {
-  position: absolute;
-  inset-inline: 12%;
-  inset-block-end: calc(var(--spacing-4) - 2px);
-  height: 2px;
-  border-radius: 2px;
-  background: var(--color-border-strong);
+.library-empty-spine {
+  stroke: var(--color-border-strong);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+.library-empty-lines path {
+  stroke: var(--color-border);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  fill: none;
+}
+
+/* The bookmark is the one accent in this panel, and it is the product's own
+   object: a ribbon in a book. */
+.library-empty-ribbon {
+  fill: var(--color-primary);
 }
 
 .library-empty-copy {
@@ -777,7 +773,7 @@
 .library-empty-title {
   margin: var(--spacing-1) 0 0;
   font-size: var(--text-h2);
-  font-weight: 800;
+  font-weight: 600;
   line-height: var(--text-h2--line-height);
   letter-spacing: -0.02em;
   color: var(--color-text-primary);
@@ -830,7 +826,7 @@
   border-radius: var(--radius-sm);
   color: var(--color-text-muted);
   font-size: var(--text-caption);
-  font-weight: 800;
+  font-weight: 600;
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }
@@ -838,7 +834,7 @@
 .library-empty-trait-title {
   display: block;
   font-size: var(--text-label);
-  font-weight: 700;
+  font-weight: 600;
   color: var(--color-text-primary);
 }
 
@@ -852,11 +848,7 @@
 
 @media (max-width: 39.99rem) {
   .library-empty-art {
-    height: 7.5rem;
-  }
-
-  .library-spine {
-    width: 1.3rem;
+    width: 6.5rem;
   }
 }
 

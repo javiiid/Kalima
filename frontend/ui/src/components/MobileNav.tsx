@@ -101,25 +101,33 @@ export function MobileNav() {
                   /* Selected and the primary action share the strong ink, the
                      heavier stroke and the bold label. */
                   const strong = isActive || primary
+                  /* The accent is spent once per bar.
+                     Before this, the current page and the Add action were both
+                     solid orange pills sitting side by side, so the bar had
+                     two primary-looking things in it and neither read as the
+                     one to press. The primary action keeps the accent; the
+                     current page gets a neutral surface step and the bold
+                     label that already marks it. */
+                  const accentPill = primary
                   return (
                     <>
                       <span
                         className="grid h-8 w-14 flex-none place-items-center rounded-full transition-[background-color,color,scale] duration-[var(--duration-fast)] ease-[var(--ease-out)] group-active:scale-95"
                         style={{
-                          background: primary
+                          background: accentPill
                             ? 'var(--color-nav-primary)'
                             : isActive
-                              ? 'var(--color-nav-indicator)'
+                              ? 'var(--color-surface-elevated)'
                               : 'transparent',
-                          color: primary
+                          color: accentPill
                             ? 'var(--color-nav-primary-ink)'
                             : isActive
-                              ? 'var(--color-nav-indicator-ink)'
+                              ? 'var(--color-text-primary)'
                               : 'var(--color-nav-idle)',
                           /* The primary's "you are here". One pixel of the bar's
                              own surface, then two of the pill's colour. */
                           boxShadow:
-                            primary && isActive
+                            accentPill && isActive
                               ? '0 0 0 1px var(--color-surface), 0 0 0 3px var(--color-nav-primary)'
                               : 'none',
                         }}
@@ -131,7 +139,7 @@ export function MobileNav() {
                           strong ? 'font-bold' : 'font-medium'
                         }`}
                         style={{
-                          color: strong ? 'var(--color-nav-indicator-ink)' : 'var(--color-nav-idle)',
+                          color: strong ? 'var(--color-text-primary)' : 'var(--color-nav-idle)',
                         }}
                       >
                         {t(`nav.${key}.short` as StringKey)}

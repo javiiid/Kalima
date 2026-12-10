@@ -59,7 +59,7 @@
 
 .jobs-stat-value {
   font-size: var(--text-h2);
-  font-weight: 800;
+  font-weight: 600;
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
   color: var(--color-text-primary);
@@ -128,7 +128,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: var(--text-body);
-  font-weight: 700;
+  font-weight: 600;
   color: var(--color-text-primary);
 }
 
@@ -245,7 +245,7 @@
 
 .jobs-step-index {
   font-size: var(--text-caption);
-  font-weight: 800;
+  font-weight: 600;
   letter-spacing: 0.08em;
   color: var(--color-text-brand);
   font-variant-numeric: tabular-nums;
@@ -253,7 +253,7 @@
 
 .jobs-step-title {
   font-size: var(--text-small);
-  font-weight: 800;
+  font-weight: 600;
   color: var(--color-text-primary);
 }
 

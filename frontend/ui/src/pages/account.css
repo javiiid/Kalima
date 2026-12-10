@@ -51,7 +51,7 @@
   background: var(--color-hero-ink);
   color: var(--color-hero-to);
   font-size: var(--text-h2);
-  font-weight: 800;
+  font-weight: 600;
   line-height: 1;
 }
 
@@ -64,7 +64,7 @@
 .acc-hero-name {
   margin-top: var(--spacing-1);
   font-size: var(--text-h1);
-  font-weight: 800;
+  font-weight: 600;
   line-height: var(--text-h1--line-height);
   color: var(--color-hero-ink);
   overflow-wrap: anywhere;
@@ -176,7 +176,7 @@
 .acc-ring-label {
   fill: var(--color-hero-ink);
   font-size: 19px;
-  font-weight: 800;
+  font-weight: 600;
   text-anchor: middle;
 }
 
@@ -258,7 +258,7 @@
   align-items: center;
   gap: var(--spacing-2);
   font-size: var(--text-h3);
-  font-weight: 800;
+  font-weight: 600;
   line-height: var(--text-h3--line-height);
 }
 
@@ -354,7 +354,7 @@
   display: block;
   margin-top: 2px;
   font-size: var(--text-h2);
-  font-weight: 800;
+  font-weight: 600;
   line-height: 1.2;
   font-variant-numeric: tabular-nums;
   color: var(--color-text-primary);
@@ -492,7 +492,7 @@
 .acc-next-title {
   display: block;
   font-size: var(--text-small);
-  font-weight: 700;
+  font-weight: 600;
   line-height: var(--text-small--line-height);
   color: var(--color-text-primary);
 }
@@ -560,7 +560,7 @@
 
 .acc-activity-figure strong {
   font-size: var(--text-h2);
-  font-weight: 800;
+  font-weight: 600;
   line-height: 1.2;
   font-variant-numeric: tabular-nums;
   color: var(--color-text-primary);
@@ -748,7 +748,7 @@
   /* Orange-700 on the pale orange wash: the raw fill is only 2.9:1 as
      text, while this is the token the palette documents for brand copy. */
   color: var(--color-text-brand);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .acc-chip:focus-visible {
@@ -776,7 +776,7 @@
 
 .acc-goal-label {
   font-size: var(--text-small);
-  font-weight: 700;
+  font-weight: 600;
   color: var(--color-text-primary);
 }
 
@@ -849,7 +849,7 @@
 
 .acc-lang-count {
   font-variant-numeric: tabular-nums;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--color-text-primary);
 }
 
@@ -928,7 +928,7 @@
 .acc-dialog-title {
   margin: 0 0 var(--spacing-2);
   font-size: var(--text-h3);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .acc-dialog-body {
@@ -1035,7 +1035,7 @@
   width: 32rem;
   height: 32rem;
   border-radius: 50%;
-  background: radial-gradient(circle, color-mix(in oklab, var(--color-primary) 30%, transparent), transparent 62%);
+  background: radial-gradient(circle, color-mix(in oklab, var(--color-primary) 6%, transparent), transparent 68%);
 }
 
 .acc-avatar {
@@ -1076,7 +1076,7 @@
   width: 12rem;
   height: 12rem;
   border-radius: 50%;
-  background: radial-gradient(circle, var(--color-primary-subtle), transparent 68%);
+  background: radial-gradient(circle, color-mix(in oklab, var(--color-primary) 5%, transparent), transparent 68%);
   pointer-events: none;
 }
 
@@ -1089,7 +1089,11 @@
 }
 
 .acc-ring-value {
-  filter: drop-shadow(0 0 6px color-mix(in oklab, var(--color-primary) 35%, transparent));
+  /* Was a 6px orange drop-shadow on the progress figure -- a glow on a
+     number, which is the one place the skill is most explicit: depth comes
+     from surface steps and hairlines, never from a coloured shadow. The ring
+     already reads as progress from its arc; it does not need to emit light. */
+  filter: none;
 }
 
 /* A phone cannot hold the two-column identity band: both columns kept their

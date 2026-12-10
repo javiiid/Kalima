@@ -1013,8 +1013,13 @@
   inset-inline-start: -2rem;
   width: 34rem;
   height: 26rem;
-  background: radial-gradient(closest-side, rgba(255, 96, 40, 0.16), transparent 72%);
-  animation: k-auth-drift-a 26s var(--k-card-ease) infinite alternate;
+  /* Was 0.16 orange behind the sign-in card, drifting on a 26s loop. Two
+     blurred pools in motion behind a form is the definition of decoration
+     that performs: it says nothing about the product, it costs a repaint
+     every frame, and it put the accent on the background instead of on the
+     one action the page exists for. The pools stay as a still, very faint
+     warmth so the surface is not a flat rectangle, and the drift is gone. */
+  background: radial-gradient(closest-side, rgba(255, 96, 40, 0.05), transparent 72%);
 }
 
 /* The cooler counter-pool, using the bright emerald the brand half already
@@ -1024,8 +1029,7 @@
   inset-inline-end: -3rem;
   width: 30rem;
   height: 24rem;
-  background: radial-gradient(closest-side, rgba(255, 122, 71, 0.1), transparent 72%);
-  animation: k-auth-drift-b 32s var(--k-card-ease) infinite alternate;
+  background: radial-gradient(closest-side, rgba(255, 96, 40, 0.04), transparent 72%);
 }
 
 @keyframes k-auth-drift-a {
@@ -1093,9 +1097,14 @@
   inset: -1px;
   z-index: -1;
   border-radius: inherit;
+  /* A 22% orange bloom that faded in on hover and focus-within. On a form,
+     the hover state should confirm the surface is live, not light it up; a
+     coloured glow on the card is the single most recognisable generated-UI
+     tell there is. It is now a neutral hairline lift, which is what the rest
+     of the product does. */
   background: radial-gradient(
     60% 50% at 50% 0%,
-    rgba(255, 96, 40, 0.22),
+    color-mix(in oklab, var(--k-ink, #000) 6%, transparent),
     transparent 70%
   );
   opacity: 0;
@@ -1375,7 +1384,7 @@
 
 .k-auth-card-word {
   font-size: 0.9375rem;
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1;
   letter-spacing: 0.16em;
   color: var(--k-text);

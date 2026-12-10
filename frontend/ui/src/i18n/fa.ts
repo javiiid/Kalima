@@ -71,7 +71,7 @@ export const fa = {
 
   // ---- dashboard ----
   'dashboard.checking': 'در حال سر زدن به کارها…',
-  'dashboard.welcome': '{greeting}؛ به کالیما خوش آمدید',
+  'dashboard.welcome': 'کتاب‌های شما',
   'dashboard.attention': 'نیازمند توجه',
   'dashboard.quickAccess': 'دسترسی سریع',
   'dashboard.jobsCount': '{count} کار',
@@ -979,10 +979,11 @@ export const fa = {
   'jobs.errorBody': 'اتصال به سرور برقرار نشد. اگر سرور پایتون روی ۸۷۶۵ اجرا نیست، اول آن را بالا بیاورید.',
 
   // ---- library (book library page; reuses dashboard.* + nav.* + monitor.* where identical) ----
-  'library.eyebrow': 'کتابخانهٔ شخصی',
+  'library.eyebrow': 'قفسهٔ شما',
   'library.title': 'کتابخانه',
   'library.subtitle': 'کتاب‌های ناتمام با یک نگاه. هر کتاب را بارها ترجمه کرده و هر بار از همان‌جا ادامه داده، و همه در کنار هم.',
   'library.jobsLink': 'کارهای ترجمه',
+  'library.emptyEyebrow': 'شروع کنید',
   'library.emptyTitle': 'کتابخانه خالی است',
   'library.emptyBody': 'هنوز کتابی اضافه نشده. اولین کتاب را اضافه کنید تا اینجا فهرست شود.',
   'library.emptyFeature1Title': 'دوزبانه بخوانید',

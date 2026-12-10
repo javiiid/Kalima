@@ -354,7 +354,7 @@
    popover would land in the page's outline. */
 .view-controls-legend {
   font-size: var(--text-caption);
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: 0.02em;
   color: var(--color-text-muted);
 }
@@ -540,7 +540,7 @@
 
 .view-controls-settings-title {
   font-size: var(--text-label);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .view-controls-settings-hint {

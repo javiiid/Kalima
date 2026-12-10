@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom'
 import { api } from '@/lib/api'
 import type { Job } from '@/lib/api'
 import { badgeClass, fa, faAgo, faBytes, faDuration, serverError, statusLabel } from '@/lib/format'
-import { attentionQueue, bucketByDay, greeting, heroStatus, missingFromChart, todayFa, weekStats } from '@/lib/dashboard'
+import { attentionQueue, bucketByDay, heroStatus, missingFromChart, todayFa, weekStats } from '@/lib/dashboard'
 import { useLanguage } from '@/i18n/useLanguage.ts'
 import { ApiStatus } from '@/components/ApiStatus'
 import { AnalyticsPanel } from '@/components/AnalyticsPanel'
@@ -22,7 +22,7 @@ import './dashboard.css'
  *
  * Ordered by what a person opening it wants to know, in this order:
  *
- *   0. **Where am I.** A hero band with the date, a greeting and one live
+ *   0. **Where am I.** A hero band with the date, the page's own name and one live
  *      sentence: stuck work first, running work second, silence when there is
  *      nothing. The band also carries the primary action (add a book) and a
  *      real refresh, so the first thing on the page is a way forward.
@@ -371,17 +371,15 @@ export function DashboardPage() {
 
   return (
     <main className="page" dir={dir}>
-      {/* The hero band: greeting, today's date, one live sentence, and the way
+      {/* The hero band: the page name, today's date, one live sentence, and the way
           forward. The text block carries `min-w-48` on top of `flex-1`: on a
           390px phone the status pill is ~200px of `nowrap` badge, so without a
-          basis the greeting is squeezed to a word per line instead of the
+          basis the title is squeezed to a word per line instead of the
           actions wrapping underneath. */}
       <header className="dash-hero">
         <div className="min-w-0" style={{ flex: '1 1 12rem' }}>
           <p className="dash-hero-eyebrow">{todayFa(new Date(), lang)}</p>
-          <h1 className="dash-hero-title">
-            {t('dashboard.welcome', { greeting: greeting(new Date().getHours(), lang) })}
-          </h1>
+          <h1 className="dash-hero-title">{t('dashboard.welcome')}</h1>
           <p className="dash-hero-status">
             {jobs.isPending
               ? t('dashboard.checking')
@@ -452,7 +450,7 @@ export function DashboardPage() {
               count={summary.data?.active_jobs}
               pending={summary.isPending}
               failed={summary.isError}
-              tone="var(--color-primary)"
+              tone="var(--color-text-primary)"
               hint={t('dashboard.runningHint')}
               to="/jobs"
             />
@@ -461,7 +459,7 @@ export function DashboardPage() {
               count={summary.data?.paused_jobs}
               pending={summary.isPending}
               failed={summary.isError}
-              tone="var(--color-warning)"
+              tone="var(--color-text-muted)"
               hint={t('dashboard.pausedHint')}
               to="/jobs"
             />
@@ -470,7 +468,7 @@ export function DashboardPage() {
               count={summary.data?.completed_jobs}
               pending={summary.isPending}
               failed={summary.isError}
-              tone="var(--color-success)"
+              tone="var(--color-text-muted)"
               hint={t('dashboard.completedHint', { total: fa(total) })}
             />
             <StatCard

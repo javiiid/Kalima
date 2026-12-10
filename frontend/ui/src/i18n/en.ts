@@ -62,7 +62,7 @@ export const en: Record<StringKey, string> = {
   'api.status.error': 'Translation service error',
 
   'dashboard.checking': 'Checking the jobs…',
-  'dashboard.welcome': '{greeting}, welcome to KALIMA',
+  'dashboard.welcome': 'Your books',
   'dashboard.attention': 'Needs attention',
   'dashboard.quickAccess': 'Quick access',
   'dashboard.jobsCount': '{count} jobs',
@@ -959,10 +959,11 @@ export const en: Record<StringKey, string> = {
   'jobs.emptyBody': 'Start by adding a book. We read it, keep its structure, and you approve the sample and glossary before any spend.',
   'jobs.errorBody': 'Could not reach the server. If the Python server is not running on 8765, start it first.',
 
-  'library.eyebrow': 'Personal library',
+  'library.eyebrow': 'Your shelf',
   'library.title': 'Library',
   'library.subtitle': 'Unfinished books at a glance. Every book translated as many times as needed, each time resumed where it stopped — all side by side.',
   'library.jobsLink': 'Translation jobs',
+  'library.emptyEyebrow': 'Get started',
   'library.emptyTitle': 'Library is empty',
   'library.emptyBody': 'No books added yet. Add your first book and it will be listed here.',
   'library.emptyFeature1Title': 'Read bilingually',

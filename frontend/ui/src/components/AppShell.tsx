@@ -7,7 +7,6 @@ import { NAV } from './nav'
 import { NavIcon } from './NavIcon'
 import { MobileNav } from './MobileNav'
 import { AccountControl } from './sidebar/AccountMenu'
-import { CursorGlow } from './motion/CursorGlow'
 
 /**
  * The KALIMA mark.
@@ -133,23 +132,30 @@ export function Sidebar() {
                 to={to}
                 className="rail-link relative flex items-center gap-2.5 rounded-[var(--radius-control)] border px-3 py-2.5 text-[length:var(--text-label)] font-semibold"
                 style={({ isActive }) => ({
-                  color: isActive ? 'var(--color-text-brand)' : 'var(--color-text-secondary)',
-                  background: isActive ? 'var(--color-primary-subtle)' : 'transparent',
+                  color: isActive ? 'var(--color-text-primary)' : 'var(--color-text-secondary)',
                   /*
-                    Craft's active item is `bg-violet-500/15 text-violet-300
-                    border border-violet-500/20` — a filled wash plus a full
-                    1px border in the same hue. That is what this is, in
-                    Kalima's tokens.
+                    This row used to be a filled orange wash with an orange
+                    border and orange text, ported from a reference whose
+                    active item was `bg-violet-500/15 text-violet-300 border
+                    violet-500/20`. Copying that shape in Kalima's orange is
+                    what made the rail read as a coloured panel rather than a
+                    navigation: the current page shouted in the accent, so the
+                    accent could not mark the primary action, and on a dark
+                    surface a 15% orange fill is a brown block.
 
-                    It is a real `border`, not a `box-shadow` edge, for a
-                    direction reason: `box-shadow` offsets are *physical*
-                    (`inset 2px 0 0` is the left edge in both directions), so
-                    an edge bar drawn that way sits on the wrong side in RTL.
-                    A border is drawn on all four sides and has no direction
-                    to get wrong. The base `border` is transparent, so the row
-                    does not shift by 1px when it becomes active.
+                    An active row is a surface step plus a hairline. The
+                    accent is the 1.8px bar the item already draws for itself
+                    (`sb-active-bar`), which is one mark, in one place, doing
+                    the one job the accent has here.
+
+                    The border stays a real `border` rather than a
+                    `box-shadow` edge for a direction reason: shadow offsets
+                    are physical, so an edge drawn that way lands on the wrong
+                    side in RTL. The base border is transparent, so the row
+                    does not shift by a pixel when it becomes active.
                   */
-                  borderColor: isActive ? 'var(--color-primary-subtle-hover)' : 'transparent',
+                  background: isActive ? 'var(--color-surface-elevated)' : 'transparent',
+                  borderColor: isActive ? 'var(--color-border-strong)' : 'transparent',
                 })}
               >
                 <span className="flex flex-none items-center justify-center" aria-hidden="true">
@@ -197,7 +203,6 @@ export function AppShell({ children }: { children: ReactNode }) {
           standalone landing or auth pages, which have their own fixed ink
           world. `position: fixed` and `pointer-events: none`, so it cannot
           scroll the page or intercept a click. */}
-      <CursorGlow />
       {/* Focus is moved by hand instead of following the `#content` hash, so
           the URL does not pick up a fragment on every skip. */}
       <a

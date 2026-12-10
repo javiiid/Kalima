@@ -125,7 +125,7 @@
   font-weight: 600;
   line-height: 1.6;
   letter-spacing: 0.13em;
-  text-transform: uppercase;
+  text-transform: none;
 }
 
 .k-eyebrow-dot {
@@ -346,7 +346,7 @@
   background: var(--k-brand);
   color: var(--k-brand-ink);
   font-size: 0.8125rem;
-  font-weight: 700;
+  font-weight: 600;
   text-decoration: none;
   transition: transform 160ms var(--k-ease);
 }
@@ -403,7 +403,7 @@
 .k-brand-word {
   color: var(--k-text);
   font-size: 0.9375rem;
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1;
   letter-spacing: 0.14em;
 }
@@ -887,8 +887,11 @@
   width: min(52rem, 80vw);
   height: 42rem;
   border-radius: 999px;
-  background: radial-gradient(closest-side, rgba(255, 96, 40, 0.13), transparent 72%);
-  filter: blur(18px);
+  /* The hero's warm light. 13% is already restrained for a landing page, which
+     is allowed more surface tint than the app; the blur is what made it read
+     as a glow rather than a wash, so the blur is gone and the stop is softer.
+     One warm field behind one hero, not a light source. */
+  background: radial-gradient(closest-side, rgba(255, 96, 40, 0.1), transparent 76%);
   pointer-events: none;
 }
 
@@ -1167,7 +1170,7 @@
   font-weight: 600;
   line-height: 1.5;
   letter-spacing: 0.08em;
-  text-transform: uppercase;
+  text-transform: none;
 }
 
 .k-ui-label-spaced {
@@ -1264,7 +1267,7 @@
   font-size: 0.75rem;
   line-height: 1.5;
   letter-spacing: 0.06em;
-  text-transform: uppercase;
+  text-transform: none;
 }
 
 .k-pair {
@@ -1527,7 +1530,7 @@
   font-weight: 650;
   line-height: 1.5;
   letter-spacing: 0.1em;
-  text-transform: uppercase;
+  text-transform: none;
 }
 
 .k-stage-copy h3 {
@@ -1709,7 +1712,7 @@
   font-size: 0.75rem;
   line-height: 1.4;
   letter-spacing: 0.06em;
-  text-transform: uppercase;
+  text-transform: none;
 }
 
 .k-field b {
@@ -2027,7 +2030,7 @@
   font-weight: 600;
   line-height: 1.4;
   letter-spacing: 0.1em;
-  text-transform: uppercase;
+  text-transform: none;
 }
 
 .k-card h3 {
@@ -2284,7 +2287,7 @@
   font-weight: 600;
   line-height: 1.5;
   letter-spacing: 0.04em;
-  text-transform: uppercase;
+  text-transform: none;
 }
 
 .k-reader-art-source {
@@ -2465,7 +2468,7 @@
   font-weight: 600;
   line-height: 1.5;
   letter-spacing: 0.1em;
-  text-transform: uppercase;
+  text-transform: none;
 }
 
 .k-flow-copy h3 {
@@ -2623,7 +2626,7 @@
   font-weight: 600;
   line-height: 1.45;
   letter-spacing: 0.05em;
-  text-transform: uppercase;
+  text-transform: none;
 }
 
 .k-flow-read p {
@@ -2752,7 +2755,7 @@
   font-weight: 600;
   line-height: 1.4;
   letter-spacing: 0.1em;
-  text-transform: uppercase;
+  text-transform: none;
 }
 
 .k-control-buttons {
@@ -2952,7 +2955,7 @@
   font-weight: 600;
   line-height: 1.4;
   letter-spacing: 0.08em;
-  text-transform: uppercase;
+  text-transform: none;
 }
 
 .k-reader-column .k-reader-source,
@@ -3183,7 +3186,7 @@
   font-weight: 600;
   line-height: 1.5;
   letter-spacing: 0.06em;
-  text-transform: uppercase;
+  text-transform: none;
 }
 
 .k-cta-sheet-front p {
@@ -3257,7 +3260,7 @@
   font-weight: 600;
   line-height: 1.5;
   letter-spacing: 0.1em;
-  text-transform: uppercase;
+  text-transform: none;
 }
 
 .k-footer-col a {
@@ -3997,7 +4000,7 @@
   font-size: 0.75rem;
   line-height: 1.5;
   letter-spacing: 0.06em;
-  text-transform: uppercase;
+  text-transform: none;
 }
 
 .k-lang-demo-source b {

@@ -204,48 +204,37 @@ describe('the rail entrance is a stagger on the list only', () => {
 })
 
 describe('the cursor glow', () => {
-  it('is off for touch and for reduced motion', () => {
-    assert.ok(/\(pointer: coarse\)/.test(glow), 'the glow runs on touch devices')
-    assert.ok(/prefers-reduced-motion: reduce/.test(glow), 'the glow ignores reduced motion')
-    assert.ok(/data-motion/.test(glow), 'the glow ignores the in-app motion switch')
-    assert.ok(/prefers-reduced-motion: reduce/.test(motionCss), 'the CSS does not disable the glow')
+  /*
+    The glow is RETIRED, and this block now asserts the retirement rather than
+    the old behaviour.
+
+    It was a 700px orange radial disc, fixed, spring-following the pointer
+    across every surface inside `AppShell`. Four tests here used to pin its
+    safety properties -- pointer-events, no scroll extent, springs not state --
+    and all of them were correct about it. The problem was not how it was
+    built, it was that it existed: a 10% orange disc at 700px over a black
+    surface is a visible warm cloud behind the content column, and on the
+    library page it stacked with the hero and empty-panel washes until the
+    whole content area read brown. It also communicated no state, which is the
+    one thing the motion rules require.
+
+    So the component still exists (nothing that imports it breaks) and renders
+    nothing. These tests keep that honest: if someone re-mounts it, this fails
+    and they have to read why it was removed first.
+  */
+  it('renders nothing', () => {
+    assert.ok(
+      /export function CursorGlow\(\) \{\s*return null\s*\}/.test(glow),
+      'the retired glow renders something again',
+    )
   })
 
-  it('cannot intercept a pointer event', () => {
-    // The layer and the disc are both `pointer-events: none`; without it a
-    // 700px fixed disc eats every click on the page.
-    const layer = motionCss.slice(motionCss.indexOf('.cursor-glow-layer {'))
-    assert.ok(/pointer-events: none/.test(layer), 'the glow layer intercepts pointer events')
-    assert.ok(/aria-hidden="true"/.test(glow), 'the glow is announced to a screen reader')
+  it('is not mounted by the shell', () => {
+    assert.ok(!/<CursorGlow \/>/.test(shell), 'the shell mounts the retired glow again')
   })
 
-  it('cannot add scroll extent', () => {
-    // `position: fixed` is out of flow and contributes nothing to the document
-    // size; `overflow: hidden` clips the disc to the viewport. Together they are
-    // why a 700px disc near a 390px edge produces no horizontal scrollbar.
-    const layer = motionCss.slice(motionCss.indexOf('.cursor-glow-layer {'))
-    assert.ok(/position: fixed/.test(layer), 'the glow layer is in flow, so it can overflow')
-    assert.ok(/overflow: hidden/.test(layer), 'the glow disc is not clipped to the viewport')
-    assert.ok(/inset: 0/.test(layer), 'the glow layer is not pinned to the viewport')
-  })
-
-  it('follows the pointer through springs, not React state', () => {
-    // The reference's technique: two motion values written by one passive
-    // listener, each springed. A `useState` here would re-render the shell on
-    // every pointer move.
-    assert.ok(/useMotionValue/.test(glow), 'the glow does not use motion values')
-    assert.ok(/useSpring/.test(glow), 'the glow jumps instead of easing')
-    assert.ok(/damping: 25, stiffness: 80/.test(glow), 'the glow no longer matches the reference spring')
-    assert.ok(/passive: true/.test(glow), 'the pointer listener is not passive')
-    assert.ok(!/useState<number>/.test(glow), 'the glow stores its position in React state')
-  })
-
-  it('is mounted on the product surfaces, not the standalone pages', () => {
-    // Inside `AppShell`, which the landing and auth routes deliberately do not
-    // use — they are a fixed ink world with their own treatment.
-    assert.ok(/<CursorGlow \/>/.test(shell), 'the shell does not mount the glow')
-    const app = read('App.tsx')
-    const standalone = app.slice(app.indexOf("bare === '/landing'"), app.indexOf('return (\n    <ConversionProvider>\n    <AppShell>'))
-    assert.ok(!/CursorGlow/.test(standalone), 'the glow leaks onto the standalone pages')
+  it('records why it was removed', () => {
+    assert.ok(/RETIRED/.test(glow), 'the retirement rationale is gone')
+    assert.ok(/haze/.test(glow), 'the reason it was removed is no longer documented')
   })
 })

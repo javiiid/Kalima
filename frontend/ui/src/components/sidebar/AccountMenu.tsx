@@ -181,7 +181,7 @@ function useSession() {
   }
 }
 
-export function AccountMenu() {
+export function AccountMenu({ collapsed = false }: { collapsed?: boolean }) {
   const { t, lang, setLang } = useLanguage()
   const { choice, setThemeChoice } = useTheme()
   const navigate = useNavigate()
@@ -226,7 +226,7 @@ export function AccountMenu() {
       <button
         ref={anchorRef}
         type="button"
-        className="rail-account-trigger"
+        className={collapsed ? 'rail-account-trigger rail-account-trigger--collapsed' : 'rail-account-trigger'}
         /* The accessible name is the control's job, not the visible text's:
            the trigger reads "Account", and a screen reader should hear that it
            opens the account menu. */
@@ -337,11 +337,11 @@ export function AccountMenu() {
  * grace between triggers, `Escape` dismissal and the fixed-coordinate
  * positioning that lets it escape the rail's `overflow: hidden`.
  */
-export function AccountControl() {
+export function AccountControl({ visuallyCollapsed = false }: { visuallyCollapsed?: boolean }) {
   const { t } = useLanguage()
   return (
     <Tooltip label={t('shell.accountMenu')} side="top">
-      <AccountMenu />
+      <AccountMenu collapsed={visuallyCollapsed} />
     </Tooltip>
   )
 }

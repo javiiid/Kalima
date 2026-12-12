@@ -54,6 +54,7 @@ import { useLanguage } from '@/i18n/useLanguage.ts'
 import type { StringKey } from '@/i18n/fa.ts'
 import { useAnimatedHeight } from '@/hooks/useAnimatedHeight.ts'
 import { LandingLanguageSwitch } from '@/components/landing/LandingLanguageSwitch'
+import { KalimaMark, KalimaWordmark } from '@/components/AppShell'
 import { AuthCard } from '@/components/auth/AuthCard'
 import {
   AuthError,
@@ -112,18 +113,22 @@ function AppleMark(): React.JSX.Element {
 }
 
 /**
- * The card's masthead: the Kalima mark and wordmark.
+ * The card's masthead: the official Kalima symbol and wordmark.
  *
- * The mark is the same asset the landing nav and the brand half use, so the
- * product is named by one file rather than three drawings of a logo. It is
- * `alt=""` because the wordmark beside it is the accessible name; announcing
- * both would read the brand twice.
+ * Both come from the shared brand components in `AppShell`, so the product is
+ * named by the official artwork rather than by a per-page drawing of it. The
+ * auth card sits on the ink surface, so it asks for the `dark` variant — white
+ * artwork on a near-black card — rather than following the app theme, which
+ * would put black artwork on a black card.
+ *
+ * The symbol is `alt=""` and the wordmark carries the name, so the brand is
+ * announced once.
  */
 function CardBrand(): React.JSX.Element {
   return (
     <div className="k-auth-card-brand">
-      <img src="/brand/kalima-mark-dark.svg" alt="" width={34} height={34} />
-      <span className="k-auth-card-word">KALIMA</span>
+      <KalimaMark size={30} variant="dark" />
+      <KalimaWordmark width={96} variant="dark" className="k-auth-card-word" />
     </div>
   )
 }

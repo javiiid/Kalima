@@ -36,6 +36,8 @@ export const fa = {
   'shell.languageToFa': 'تغییر به فارسی',
   'shell.tagline': 'هر کتاب، هر زبان، هیچ چیز گم نمی‌شود',
   'shell.resizeNav': 'تغییر عرض نوار کنار',
+  'shell.railCollapse': 'جمع کردن نوار کنار',
+  'shell.railExpand': 'باز کردن نوار کنار',
   'shell.viewPrefs': 'نمایش',
   'shell.theme': 'پوسته',
   'shell.themeLight': 'روشن',

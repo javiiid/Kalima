@@ -1,0 +1,1217 @@
+================================================================================
+KALIMA — PRODUCT DISCOVERY & LANDING PAGE FACT AUDIT
+================================================================================
+Audit date        : 2026-12-11
+Repository        : /Users/mahan/Documents/Kalima
+Method            : read-only inspection of source, tests, config and docs
+Scope             : app/ (Python backend), frontend/ui/ (React), config/,
+                    readme.md, AGENTS.md, LAUNCH.md, PRICING_UPDATE.md
+Files modified    : none (this report only)
+
+LEGEND
+  [IMPLEMENTED]  code path exists and is reachable from the UI or API
+  [PARTIAL]      works, with a documented or code-visible limitation
+  [PLANNED]      named in code/docs but not reachable or not wired
+  [ABSENT]       no implementation found
+  [UNKNOWN]      cannot be determined from the codebase
+
+All file:line references are to the state of the repository on the audit date.
+
+================================================================================
+1. EXECUTIVE SUMMARY — WHAT KALIMA ACTUALLY DOES
+================================================================================
+
+Kalima is a self-hosted, single-machine book translation application. It takes
+one book file, cuts it into semantic chunks, translates those chunks through an
+OpenAI-compatible chat-completions endpoint, reassembles a translated book, and
+gives the user a browser reader plus file exports.
+
+The unit of work is a book, and the product is built around that: a calibration
+workshop that settles tone, glossary and model on 1-3 real samples before the
+full book runs; a resumable job engine with per-chunk state; a bilingual reader;
+and a multi-format exporter.
+
+WHAT IS GENUINELY DISTINCTIVE (verified in code)
+  - A calibration workshop, not a prompt box. The full book cannot start until
+    every current sample has been approved against the final model, and the
+    approved profile is hashed and frozen (app/calibration/service.py:555-580).
+  - Glossary snapshotting. Approved terms are frozen into the job at start, so
+    chunk 1 and chunk 300 use identical terminology
+    (app/calibration/routes.py:37-40, app/glossary/proposal.py:1-25).
+  - Structure-aware intake. EPUB spine order, chapter titles and media survive
+    the round trip; the translated EPUB is reassembled from the source archive
+    (app/pipeline/epub_handler.py:155-200, app/pipeline/epub_pipeline.py:5-53).
+  - A real reading surface: 4 display modes, 4 themes, RTL, bookmarks, glossary
+    highlighting, read-aloud (frontend/ui/src/pages/ReaderPage.tsx).
+  - Per-chunk quality scoring across six weighted dimensions
+    (app/pipeline/quality_scorer.py:48-60).
+
+WHAT IS NOT TRUE TODAY (verified in code)
+  - "Every Language" is not supported. The product UI offers five languages.
+  - Nothing is free until sealing: calibration samples are paid provider calls
+    and are debited from the credit ledger as they run.
+  - Real payments do not exist. Checkout returns status "pending" with the
+    message "Connect a payment provider before production billing."
+  - The application binds loopback only and refuses any other host.
+  - Markdown is not an accepted translation input, despite the landing page
+    listing it as a source format.
+
+OVERALL HONEST ONE-LINER
+  A working, local-first whole-book translation studio with an unusually serious
+  calibration and structure-preservation story, whose commercial layer (payments,
+  hosted multi-tenancy, broad language coverage) is not built yet.
+
+================================================================================
+2. COMPLETE USER JOURNEY
+================================================================================
+
+Route map (frontend/ui/src/App.tsx:30-87):
+  /landing, /login, /signup            public
+  /                                    dashboard
+  /workspace                           intake (upload only)
+  /calibrations/:id                    calibration workshop
+  /convert                             no-LLM file conversion
+  /jobs, /jobs/:id                     job list, job monitor
+  /library, /library/:id               library, book workspace
+  /reader/:id                          reader
+  /account, /settings, /help           account, settings, help
+
+STEP 1 — Arrive
+  /landing renders outside the app shell (LandingPage.tsx:1-20). It reads
+  api.authMe() to decide whether the CTA says "Start translating" or
+  "Open dashboard" (LandingPage.tsx:88-115).
+
+STEP 2 — Sign up / log in
+  /signup and /login both render AuthPage. Backend routes:
+  /api/auth/signup, /api/auth/login, /api/auth/logout, /api/auth/email-code/*,
+  /api/auth/password-reset/*, /api/auth/oauth/google/*, /api/auth/oauth/apple/*
+  (app/web.py:2432-2470).
+
+STEP 3 — Upload (intake only)
+  /workspace accepts .epub, .pdf, .txt and .zip (WorkspacePage.tsx:380).
+  A .zip is a rescue archive, not a book (WorkspacePage.tsx:213-218).
+  The file is POSTed to /api/jobs/upload, which stores it and returns
+  file_path / upload_id / filename / size (app/web.py:2623-2640).
+  No translation, no provider call, no job at this point
+  (WorkspacePage.tsx:107-118).
+
+STEP 4 — Calibration workshop
+  The client immediately calls POST /api/calibrations with the upload_id, model,
+  from_lang, to_lang and the requested outputs, then navigates to
+  /calibrations/:id (WorkspacePage.tsx:120-135).
+  The server prepares an immutable document: it normalizes the source into a
+  working EPUB, splits it into chunks, classifies each chunk and selects
+  samples (app/calibration/documents.py:174-267).
+  Four steps (frontend/ui/src/lib/calibrationSteps.ts:21+):
+    1. Tone        — 4 presets
+    2. Models      — sample model + final model
+    3. Glossary    — propose, review, approve, lock
+    4. Review/Seal — approve every sample, then seal
+  Each sample translation is a real, paid provider call.
+
+STEP 5 — Seal
+  approve() hashes {profile, document_hash, approvals, outputs} and stores it as
+  the approved artifact, moving the session to CALIBRATED_AND_ESTIMATED
+  (app/calibration/service.py:555-567).
+  claim_start() then re-checks the quote id and the source file hash, and moves
+  the session to FULL_PROCESSING with a durable job id
+  (app/calibration/service.py:569-582).
+
+STEP 6 — Full run
+  The job is created and submitted to the scheduler
+  (app/calibration/routes.py:32-57). Statuses are exactly queued, running,
+  stopping, paused, completed, failed, cancelled (app/lib/processing.ts:29).
+  The monitor shows progress, per-chunk rows, ETA, live log, QA and assets
+  (frontend/ui/src/pages/JobDetailPage.tsx:22, 51).
+
+STEP 7 — Read
+  /reader/:id opens the translated EPUB. Only EPUB jobs have a reader
+  (app/web.py:2059-2064, ReaderPage.tsx:645-647).
+
+STEP 8 — Export / keep
+  Outputs are generated at job end via generate_outputs
+  (app/calibration/runner.py:140). Downloads are served from /downloads/{id}.
+  The book lands in /library with the original and translated variants
+  (app/web.py:552-564, 1300-1345).
+
+================================================================================
+3. LANGUAGE SUPPORT
+================================================================================
+
+3.1 What the product UI actually offers
+  GET /api/languages returns exactly five entries (app/web.py:2192-2193):
+      EN English · FA فارسی · DE Deutsch · FR Français · AR العربية
+  The workspace language controls are populated from that endpoint
+  (WorkspacePage.tsx:100).
+
+  The legacy server-rendered dashboard (still present in app/web.py as an
+  embedded HTML page) offers twelve: EN, FA, AR, FR, DE, ES, IT, RU, TR, ZH, JA,
+  KO (app/web.py:1376). This is a second, older surface and is not the React
+  product.
+
+3.2 What the backend accepts
+  The calibration validator accepts any 2-3 letter code with optional subtags:
+      re.fullmatch(r'[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*', value)
+  (app/glossary/service.py:9-12)
+  So the engine is permissive; the UI is the limiting factor. A language not in
+  the five-item list is not reachable from the product interface.
+
+3.3 Automatic detection
+  [ABSENT] Source and target languages are selected manually. There is no
+  detection step in the calibration path. The only detection in the codebase is
+  a crude RTL-character regex used by the no-LLM converter
+  (app/output/convert.py:33-35), which is not part of translation.
+
+3.4 RTL support
+  RTL language set: FA, AR, UR, HE, PS, SD (app/output/typography.py:6;
+  app/output/docx.py:29). This is broader than the five UI languages.
+  Direction is applied per output: DOCX complex-script properties and PDF
+  direction handling (app/output/rtl_docx.py:95-110, app/output/pdf.py:405-447).
+
+3.5 OCR language coverage
+  Tesseract mapping is limited to EN, FA, DE, FR, AR
+  (app/calibration/documents.py:226). A scanned book in another language falls
+  back to an installed pack and emits a warning rather than failing
+  (app/calibration/documents.py:227-233).
+
+3.6 Verdict on "Every Language"
+  [INCORRECT AS WRITTEN] Five languages are selectable. The engine will accept
+  more codes, but nothing in the UI exposes them, and OCR, RTL shaping and font
+  embedding have only been exercised for the listed set.
+
+================================================================================
+4. INPUT FORMATS
+================================================================================
+
+4.1 Accepted for translation
+  Server-side allow-list for stored uploads: .epub, .pdf, .txt
+  (app/web.py:1552-1554).
+  Calibration prepare(): .epub, .pdf, .txt; anything else raises
+  "فقط EPUB، PDF و TXT پشتیبانی می‌شود." (app/calibration/documents.py:180-241).
+  Client-side gate matches: /\.(epub|pdf|txt)$/i (WorkspacePage.tsx:221).
+
+4.2 Accepted for the no-LLM converter (/api/convert)
+  .epub, .pdf, .srt, .txt, .md (app/web.py:2546; lib/conversion.ts:24).
+  This path does not translate. It re-renders an existing file into other
+  formats.
+
+4.3 Supported-format table
+
+  FORMAT   TRANSLATION   CONVERSION   EVIDENCE
+  ------   -----------   ----------   --------------------------------------
+  EPUB     Full          Yes          documents.py:180-197, epub_handler.py
+  PDF      Partial       Yes          documents.py:209-241
+  TXT      Full          Yes          documents.py:198-208
+  MD       No            Yes          web.py:2546 vs documents.py:241
+  SRT      No            Yes          web.py:2546; srt output only
+  DOCX     No            No           no DOCX extractor exists
+  ZIP      No (rescue)   No           WorkspacePage.tsx:213-218
+  MOBI/AZW No            No           no handler found
+
+4.4 Limits (all verified)
+
+  Limit                              Value            Evidence
+  ---------------------------------  ---------------  ----------------------
+  Upload ceiling per file (default)  1024 MB          core/config.py:61
+  Upload ceiling (hard max)          4096 MB          core/config.py:62
+  Expanded EPUB content             300 MB           documents.py:182
+  PDF page count                    3000 pages       documents.py:215
+  Chunks per book                   30000            documents.py:262
+  Per-user storage quota (default)   5 GB             web.py:166
+  Files per run                     1                conversion.ts:36-38
+
+4.5 Scanned PDFs and OCR
+  [IMPLEMENTED, OPTIONAL DEPENDENCY] A page with under 25 characters of text and
+  at least one image is re-read through Tesseract
+  (app/calibration/documents.py:225-241). If Tesseract or the language pack is
+  missing, the job fails with a message naming the page and the missing
+  component. It does not silently produce empty text.
+  A separate OCRmyPDF pre-layer exists for the legacy pipeline
+  (app/pipeline/pdf_ocr.py:1-40) and is invoked with --skip-text so text pages
+  cost nothing.
+
+4.6 EPUB structure preservation
+  Preserved:
+    - spine order and chapter files (documents.py:184-197)
+    - chapter titles from <h1> or <title> (reader/service.py:153)
+    - navigation/TOC rebuilt on output (pipeline/epub_pipeline.py:30-53)
+    - images and media, for docx / translated_pdf / markdown, because those are
+      rendered from the reassembled EPUB (output/formats.py:76-84)
+  Not preserved / caveated:
+    - mobile_pdf and bilingual_pdf are built from text-only segments and drop
+      images (readme.md:757-759)
+    - footnotes have no dedicated handling anywhere in the codebase
+      [UNKNOWN — see owner questions]
+    - non-UTF-8 chapters are now transcoded rather than skipped
+      (documents.py:187-197), which supersedes the older known-broken note
+
+4.7 PDF structure
+  [PARTIAL] PDF pages are read with PyMuPDF, reflowed into paragraphs and
+  written into a synthetic EPUB. The code itself warns the user:
+  "خروجی PDF بازچینی می‌شود؛ ترتیب متن، جدول‌ها و پانویس‌ها را در نمونه بررسی کنید."
+  (documents.py:240). Translation order, tables and footnotes therefore require
+  human review. For PDF sources, translated_pdf and bilingual_pdf copy each
+  source page and redact only the text layer, keeping images and line art
+  (readme.md:761-764).
+
+4.8 Malformed or unsupported input
+  Rejected with a specific message, never a silent skip:
+    - wrong extension → "Only EPUB, PDF and TXT files are accepted."
+    - encrypted PDF → "ابتدا رمز فایل PDF را بردارید."
+    - EPUB with no readable chapter → "کتاب فصل قابل‌خواندن ندارد."
+    - no translatable text → "متن قابل‌ترجمه‌ای پیدا نشد."
+    - oversized → explicit size message
+  (app/web.py:1552-1554; app/calibration/documents.py:186, 214, 260-263)
+
+4.9 Structure preview before translation
+  [IMPLEMENTED] The calibration payload exposes the prepared document: every
+  unit with its chapter title, position, role (narrative/technical/dialogue) and
+  the selected sample ids, plus up to 30 parser warnings
+  (documents.py:264-267; service.py:243-259). The workshop renders the sample
+  pairs from this. The user sees real chapters before committing.
+
+================================================================================
+5. TRANSLATION & CALIBRATION
+================================================================================
+
+5.1 Provider and models
+  One OpenAI-compatible endpoint, configured in config/config.yaml under
+  openai.base_url and openai.api_key (app/core/config.py; get_openai_config).
+  The local config points at https://api.gapgpt.app/v1 with default_model
+  gpt-5.6-luna.
+
+  SUPPORTED_MODELS — five entries (app/core/models.py:31-50):
+      gpt-5.6-terra          "High-quality translation model"
+      gpt-5.6-luna           "Primary translation model"
+      gemini-3.1-flash-lite  "Fast, lower-cost translation model"
+      deepseek-v4.1-flash    "Fast, low-cost DeepSeek translation model"
+      deepseek-v4.1-flash-low "DeepSeek V4.1 Flash, low reasoning (fast)"
+
+  Model selection is available to every user: GET /api/models returns the list
+  and the workshop's Models step renders it (web.py:2194-2195;
+  CalibrationWizard.tsx:335). An unknown model is a 400, never a silent
+  fallback (AGENTS.md §8).
+
+5.2 How translation is performed
+  Semantic chunking at max_tokens=550 with context_window=1
+  (documents.py:253). Each chunk carries the plain text of the preceding block
+  as context_before (pipeline/semantic_chunker.py:38, 723-733;
+  translator.py:813-817). Chunks are translated concurrently; the calibration
+  preview uses a small worker pool (service.py:28-40, 450-456) and the full run
+  uses the job engine.
+
+5.3 Contextual memory between chunks and chapters
+  Two real mechanisms, one absent one:
+    - context_before: preceding block text is sent as its own message ahead of
+      the chunk (translator.py:813-817). This is local, immediate context.
+    - Translation memory: exact-match lookup keyed on
+      (user_id, translation_fingerprint) where the fingerprint covers source
+      text, language pair and the whole profile (translation/memory.py:1-40,
+      152-190). A hit costs zero API calls. Fuzzy matching is explicitly out of
+      scope.
+    - [ABSENT] There is no rolling summary or cross-chapter semantic memory
+      beyond the above.
+
+5.4 Terminology, names and recurring phrases
+  Handled by the glossary, not by automatic learning during a run.
+  Proposal: 12 chunks sampled across the whole book → one LLM call → a draft of
+  at most 60 terms (glossary/proposal.py:32-36). The user ticks approvals. A
+  server-side filter drops terms that do not literally appear in the sampled
+  text. Approved terms are snapshotted into the job.
+  glossary_mode is off by default; deferred and inline exist for automatic
+  learning and each add one LLM call per chunk
+  (translator.py:1462-1480).
+
+5.5 Glossary: creation and editing
+  [IMPLEMENTED] Create, propose, approve, edit, lock/unlock, delete. Locked terms
+  cannot be changed without unlocking (service.py:318-341). Up to 500 terms per
+  session (service.py:319). Terms are typed: person, place, organization, term,
+  title (proposal.py:37).
+
+5.6 Tone / literary style
+  [IMPLEMENTED] Four presets with explicit rule text (calibration/engine.py:26-33):
+      modern    natural contemporary Persian, no summarizing or flattening
+      literary  preserve imagery, rhythm, narrator distance, character voices
+      academic  rigorous register, consistent technical terms, preserve citations
+      faithful  close semantic and rhetorical correspondence
+  The rules are injected into the system prompt (engine.py:111). Note: the
+  preset labels and descriptions are Persian-language strings; the rules are
+  English.
+
+5.7 Calibration and sample comparison
+  [IMPLEMENTED] sample_units() selects up to 3 samples, one each from the
+  narrative, technical and dialogue roles, spread across the book
+  (documents.py:278-289). A book with fewer eligible chunks yields fewer
+  samples, so "1-3" is accurate.
+  Samples can be regenerated against the sample model and the final model
+  separately (service.py:441-443), and each sample has a parallel editor for
+  hand-editing the translation (CalibrationExpert.tsx:99). Comparison is by
+  viewing and editing each sample, not by an automated diff score.
+
+5.8 Editing and approving a sample
+  [IMPLEMENTED] feedback() stores hand-edited translations; approve_sample()
+  records an approval digest bound to the exact compiled request and result
+  (service.py:525-553). Editing anything invalidates the approval
+  (service.py:307, 537).
+
+5.9 What sealing actually does
+  approve() requires that every currently selected sample has an approval digest
+  matching its current compiled request and result; otherwise it raises
+  "همهٔ نمونه‌های فعلی باید با مدل نهایی بررسی و تأیید شوند."
+  It then freezes {profile, document_hash, approvals, outputs} under a SHA-256
+  digest (service.py:555-567).
+  claim_start() verifies the quote id still matches and the source file hash is
+  unchanged, then creates the durable job id (service.py:569-582).
+  The runner re-verifies the sealed hash and the document hash before running
+  (calibration/runner.py:45-57).
+
+5.10 Changing settings after the job starts
+  [ABSENT BY DESIGN] editable() raises once a job id exists:
+  "این پروفایل وارد ترجمهٔ کامل شده و تغییرناپذیر است." (service.py:311-315).
+  Changing the model mid-book is impossible; a new run is required.
+
+5.11 Automatic quality checking
+  [IMPLEMENTED, OPT-IN] quality_scorer scores six weighted dimensions:
+  accuracy 0.30, fluency 0.25, terminology 0.15, format_preservation,
+  boundary_integrity, length_ratio (quality_scorer.py:48-60).
+  Modes: full (LLM scores all six), light (LLM scores accuracy and fluency, the
+  rest rule-based), and a rule-based fallback when the scorer errors
+  (quality_scorer.py:19-29, 89).
+  Caveat: the calibration workshop does not offer quality_report as an output
+  (output/formats.py:63-72), so a workshop-driven run does not produce a QA
+  report unless the job is started through another path.
+
+5.12 Retries and error handling
+  max_retries 5, retry_delay 5s, max_retry_delay 60s (config/config.yaml).
+  AdaptiveRateLimiter halves the ceiling on HTTP 429 and honours Retry-After
+  (app/core/rate_limit.py, per AGENTS.md §8). A truncated model response raises
+  ModelOutputError rather than storing partial text (service.py:383-384).
+
+5.13 Resume
+  [PARTIAL — EPUB ONLY] can_resume requires status paused/failed AND a pipeline
+  job id AND filetype == "epub" (app/web.py:1174). A PDF or TXT job cannot be
+  resumed. Stop is graceful: the in-flight request finishes and is committed
+  before the run halts. Resume identity is pinned to the sealed artifact hash,
+  so a resume cannot silently pick up different settings
+  (calibration/runner.py:66-78).
+
+5.14 What the user sees during translation
+  Status chip, percentage, completed/total chunks, start time, last activity,
+  ETA, health colour, error text, live log, per-chunk table with bilingual text,
+  QA tab, assets tab (web.py:1145-1178; JobDetailPage.tsx:22, 51;
+  monitor/VirtualChunkTable.tsx:11).
+
+5.15 "Preserving the author's voice" — what it means in code
+  Concretely: a chosen tone preset whose rule text forbids invention and
+  requires preserving rhythm, register, imagery and narrator distance
+  (engine.py:26-33); a system prompt that forbids summarizing, omitting,
+  adding explanation or translator notes (engine.py:34-40); an approved
+  glossary; and preceding-block context.
+  It is NOT a measured or guaranteed property. No metric in the codebase
+  evaluates voice fidelity. Any landing claim beyond "you choose the voice and
+  the book is held to it" is unsupported.
+
+================================================================================
+6. PRICING & BILLING
+================================================================================
+
+6.1 Model
+  Credit ledger, not subscription billing in practice.
+  CREDIT_USD = 0.05 per credit (app/account/billing.py:17).
+  DEFAULT_FREE_CREDITS = 100 (app/storage/database.py:44), i.e. $5 of notional
+  provider spend per account.
+
+6.2 Plan catalogue (display only)
+  free $0 · pro $19/mo · publisher $79/mo · enterprise (price None)
+  (app/account/service.py:18-22). These are catalogue rows rendered in the
+  account portal. No plan actually gates a feature in the translation path.
+
+6.3 Is there a price estimate before translation?
+  [IMPLEMENTED] POST /api/jobs/estimate runs the real chunker, estimates tokens
+  with a script-aware estimator, and returns a cost band. A model without a
+  price entry returns cost_known = False rather than a fabricated zero
+  (app/jobs/estimate.py:1-50, 547+).
+  The calibration quote returns sample_cost, remaining_cost_low/high,
+  spent_cost and reserved_cost (service.py:207-232).
+
+6.4 What determines the final cost
+  Measured provider usage per call: prompt_tokens + completion_tokens against
+  the PRICING table (app/core/pricing.py:15-45), converted to credits at
+  $0.05/credit. Unpriced models cannot be run under a dollar cap
+  (service.py:353-355).
+
+6.5 Are calibration samples charged?
+  [YES — THIS IS THE CRITICAL FINDING]
+  Every sample translation goes through call(), which:
+    1. checks the ledger has at least one credit before dispatch
+       (service.py:346-350, account_billing.check_credit)
+    2. settles the measured cost into the ledger after the call
+       (service.py:374-381, account_billing.spend_usd)
+  So running 1-3 samples costs money and consumes credits. The landing page
+  claim "Nothing is charged until you seal a profile" is false.
+
+6.6 At what exact point is the user charged?
+  Two points:
+    - Per provider call: samples during calibration, and every chunk during the
+      full run (service.py:374-381).
+    - On job creation: _charge_job_start debits at least one credit
+      (app/web.py:1562-1565, called at 2512 and 2987).
+  Sealing itself does not charge. Sealing is not the billing boundary.
+
+6.7 Cancel before or after sealing
+  Before sealing: the session can be edited freely; nothing is committed, but
+  credits already spent on samples are not refunded (no refund path exists).
+  After sealing: the profile is immutable and the job can be stopped or
+  cancelled; again no refund logic was found.
+
+6.8 What happens to payments if a job fails
+  [ABSENT] No refund, credit-back or compensation path exists. spend_usd records
+  the debit; grant() exists but is described as the admin/webhook path for a
+  completed purchase, not for refunds (billing.py:91-100).
+
+6.9 Free limits, trials, quotas
+  100 credits by default. A 5 GB storage quota per user (web.py:166). Job
+  concurrency is capped by config (max_parallel_jobs 2, max_jobs_per_user 1 in
+  the local config.yaml).
+
+6.10 Are payments implemented?
+  [ABSENT] start_checkout() returns:
+      {"status": "pending",
+       "message": "Checkout created. Connect a payment provider before production billing."}
+  (app/account/service.py:114-137)
+  No payment provider SDK, no webhook handler, no card flow exists anywhere in
+  the repository. Credits can only be added by grant(), which nothing in the
+  product calls.
+
+6.11 Verdict
+  Pricing is a working internal cost model with a display-only plan catalogue.
+  Commercial billing is not implemented.
+
+================================================================================
+7. OUTPUT & EXPORT
+================================================================================
+
+7.1 Registry
+  Ten output names are registered (app/output/formats.py:22-48):
+      json_segments, txt_bilingual, markdown, docx, translated_pdf,
+      mobile_pdf, bilingual_pdf, translated_epub, srt, quality_report
+
+  Three distinct sets matter:
+    TRANSLATION_OUTPUTS (9) — everything a job can add. translated_epub is
+      excluded because for an EPUB source the reassembled EPUB IS the job's
+      primary output, not an extra (formats.py:52-64).
+    CALIBRATION_OUTPUTS (7) — what the workshop offers:
+      json_segments, txt_bilingual, markdown, docx, translated_pdf,
+      mobile_pdf, bilingual_pdf (formats.py:66-74).
+      srt and quality_report are rejected by the workshop because neither has
+      final text until the full run completes.
+    CONVERT_OUTPUTS (5) — the no-LLM converter:
+      json_segments, txt_bilingual, markdown, docx, translated_pdf.
+
+7.2 Per-format reality
+
+  FORMAT           WORKS  CONTENT                      STRUCTURE / CAVEAT
+  ---------------  -----  ---------------------------  ----------------------
+  translated_epub  Yes    full translated book         primary EPUB output;
+                                                    nav rebuilt; images kept
+  translated_pdf   Yes    translation only, A4         EPUB source: rendered
+                                                    from reassembled EPUB,
+                                                    images kept. PDF source:
+                                                    page copied, text layer
+                                                    redacted, images kept
+  mobile_pdf       Yes    translation only, 360pt      TEXT ONLY — images
+                                                    dropped (readme.md:757)
+  bilingual_pdf    Yes    original + translation,      TEXT ONLY — images
+                           stacked pairs, A4            dropped
+  docx             Yes    translated Word doc          RTL complex-script
+                                                    properties, Vazirmatn
+  markdown         Yes    translated Markdown          structure preserved
+  txt_bilingual    Yes    alternating ORIGINAL/        plain text
+                           TRANSLATION blocks
+  json_segments    Yes    segment pairs + QA metadata  machine-readable
+  srt              Yes    translated subtitles         book timing is
+                                                    ESTIMATED (~17 chars/s)
+  quality_report   Yes    six-dimension QA JSON        requires the scorer
+
+7.3 Are the PDF options separate formats?
+  No. translated_pdf, mobile_pdf and bilingual_pdf are three configurations of
+  one engine. Only geometry and type scale differ for mobile
+  (app/output/pdf.py:9-11, 28-34, 430-473). Bilingual differs by pairing.
+
+7.4 RTL and typography
+  [IMPLEMENTED] Vazirmatn is embedded for RTL PDF and DOCX
+  (app/core/fonts.py, app/output/rtl_pdf.py:5, 92; app/output/rtl_docx.py:95-131).
+  DOCX sets bidi, rtl, rFonts and complex-script language tags explicitly
+  (rtl_docx.py:49-110).
+  Nuance worth knowing: app/output/pdf.py:210-229 documents that MuPDF renders
+  some paths with its bundled Noto Naskh rather than the embedded Vazirmatn.
+  RTL shaping is correct; the exact face can differ from the DOCX output.
+
+7.5 Page size and reading layout
+  [PARTIAL] Two page geometries only: A4 and phone-width. There is no arbitrary
+  page-size or margin control. Reader layout is separately configurable
+  (font size, line height, content width, direction).
+
+7.6 Is mobile PDF genuinely phone-optimised?
+  [PARTIAL] Yes in geometry: a 360pt page with larger type so it reads
+  fit-to-width on a 360-430px screen without pinching (pdf.py:32-34, 430-443).
+  But it is text-only, so an illustrated book loses its illustrations in this
+  format.
+
+7.7 Bilingual output
+  [IMPLEMENTED] bilingual_pdf (stacked pairs), txt_bilingual (alternating
+  blocks), and the reader's bilingual and columns modes.
+
+7.8 Are exports immediate?
+  Yes. Outputs are generated at job completion inside the run
+  (calibration/runner.py:140). There is no separate export job or queue. The
+  no-LLM converter is a separate synchronous endpoint (/api/convert).
+
+================================================================================
+8. READER & LIBRARY
+================================================================================
+
+8.1 Reader — formats
+  [EPUB ONLY] Every reader route rejects a non-EPUB job with
+  "Translated EPUB is not available yet." (app/web.py:2054-2064, 2090-2100).
+  The React reader states it plainly: "The reader only works for EPUB books"
+  (i18n/en.ts:1100).
+  A translated PDF has no in-app reader; the user downloads it.
+
+8.2 Reader — capabilities (all verified in ReaderPage.tsx)
+
+  CAPABILITY              STATUS   EVIDENCE
+  ----------------------  -------  --------------------------------------
+  Display modes           4        translation / original / bilingual /
+                                   columns (lib/reading.ts:18-42)
+  Bilingual paragraph     Yes      chapter_blocks pairs original chunks
+    pairing                         with translations (reader/service.py:213-243)
+  Side-by-side columns    Yes      'columns' mode + swap control
+                                   (i18n/en.ts:1094)
+  RTL                     Yes      direction auto/rtl/ltr (en.ts:1083-1085)
+  Reading themes          4        light, sepia, night, contrast
+                                   (lib/reading.ts:51; reader/page.py:15-17)
+  Font size               Yes      clamped 14-30 (lib/reading.ts:87-113)
+  Line height             Yes      clamped 1.4-2.6
+  Content width           Yes      clamped 560-1000
+  Reading progress saved  Yes      reading_last_location per job
+                                   (ReaderPage.tsx:337-405)
+  Chapter navigation      Yes      chapter list + prev/next (en.ts:1072, 1089)
+  Bookmarks with notes    Yes      reading_bookmarks, add/goto/delete/note
+                                   (en.ts:1108-1117; ReaderPage.tsx:282-411)
+  Glossary highlighting   Yes      approved terms marked in text
+                                   (ReaderPage.tsx:583; en.ts:1598-1599)
+  Read aloud              Yes      speechSynthesis, Persian voice preferred
+                                   (ReaderPage.tsx:255-459; en.ts:1119-1122)
+  In-text search          ABSENT   no search UI or endpoint in the React
+                                   reader (grep: 0 matches)
+  Chapter-list search     ABSENT   existed in the legacy Python reader
+                                   (reader/page.py:178) but not ported
+  Highlights/annotations  PARTIAL  bookmarks carry a note; there is no
+                                   free-text highlight over a range
+
+8.3 Library — organisation
+  A library_book is the container; files attach to it as variants
+  (original + one or more translated), each with its own job, status, model and
+  cost (app/web.py:1300-1330).
+  Multiple translations of one original are supported: variants are a list, and
+  the library exposes each variant's download and reader links.
+
+  CAPABILITY            STATUS   EVIDENCE
+  --------------------  -------  ---------------------------------------
+  Search titles         Yes      q param (web.py:1241, 1290)
+  Search inside         Yes      scope=content queries job_chunks
+    translated text                .translated_text with LIKE
+                                   (web.py:1248-1287)
+  Filter by status      Yes      status param
+  Filter by type        Yes      type param (file extension)
+  Filter by shelf       Yes      want / reading / finished
+                                   (library/shelves.py:20)
+  Filter by tag         Yes      tag param, max 20 tags/book, 40 chars
+  Filter by model       Yes      model param
+  Filter by date        Yes      since / until
+  Sort                  Yes      updated, created, title, size, cost, progress
+                                   (web.py:1258)
+  Rename                Yes      PATCH title/author/description
+                                   (web.py:3110-3116)
+  Delete                Yes      per book and bulk (web.py:3165, 2832)
+  Archive               Yes      /archive route (web.py:2738)
+  Batch download        Yes      kalima-library.zip (web.py:2910)
+  Covers                Yes      extracted from the source, initials fallback
+                                   (web.py:567-572, 1336-1341)
+  Pagination            Yes      page/limit, max 100 per page (web.py:1368)
+
+  Distinction between uploaded file, job and edition is real and visible: a book
+  can hold an original file with no job, a failed job, and one or more completed
+  translated variants at once.
+
+================================================================================
+9. PRIVACY & SECURITY
+================================================================================
+
+9.1 Where files are stored
+  Locally, on the machine running the server, under per-user directories:
+  user_upload_dir(user_id), user_output_dir(user_id), user_covers_dir(user_id)
+  (app/core/paths.py, app/web.py:1556-1560, 567-572).
+  Metadata lives in SQLite at data/kalima.db (app/storage/database.py:24-50).
+  Nothing is stored remotely. [IMPLEMENTED]
+
+9.2 Are uploaded books private to each user?
+  [IMPLEMENTED, RECENTLY] Queries are user-scoped throughout the paths inspected:
+  jobs are filtered by user_id (web.py:2189-2191), library files by user_id
+  (web.py:1273), translation memory by user_id (translation/memory.py:152-190),
+  calibration services are per-user (calibration/routes.py:14-28), and ownership
+  is asserted on book access (_owned_book, web.py:3111).
+  IMPORTANT DISCREPANCY: LAUNCH.md:14-16 still states that domain tables have no
+  user_id and that "/api/jobs lists every in-memory job to anyone". The code no
+  longer matches that statement. Treat LAUNCH.md as stale on this point, and
+  treat the code as authoritative — but have the owner confirm, because a
+  migration document that contradicts the schema is itself a risk.
+
+9.3 Is authentication required?
+  Yes for product routes. Cookie session tokens are digest-only, HttpOnly,
+  SameSite=Lax (app/auth/service.py:293-317; web.py:1805, 1943-1946).
+  Passwords use PBKDF2-HMAC-SHA256 with 210k iterations (auth/service.py:41-73).
+  Login failures are recorded and throttled; OTP is limited to 5 attempts and 3
+  sends per 10 minutes (auth/service.py:475-513).
+
+9.4 Are files sent to external translation providers?
+  [YES — MUST BE DISCLOSED] Chunk text, context and glossary terms are sent to
+  the configured OpenAI-compatible endpoint (app/translation/translator.py;
+  calibration/engine.py:111). In the local configuration that endpoint is a
+  third-party host (api.gapgpt.app). Book content therefore leaves the machine
+  during translation. Any privacy claim must say this.
+
+9.5 Retention
+  [PARTIAL / UNDOCUMENTED FOR USERS]
+    - Uploaded files and outputs are kept by default: storage.auto_cleanup is
+      opt-in and defaults to False (core/config.py:130-143).
+    - API call ledger rows are pruned after analytics.retention_days, default
+      180 (core/config.py:146-164).
+    - No user-facing retention policy document exists in the repository.
+    - No account-deletion endpoint was found; only job, book, glossary and
+      profile deletion exist (web.py:3156-3175).
+
+9.6 Can users permanently delete their files?
+  [PARTIAL] Books, jobs, glossaries and profiles can be deleted through the API
+  and library UI. There is no "delete my account and everything in it" flow.
+
+9.7 Encryption
+  In transit: [ABSENT TODAY] The server binds loopback only (web.py:3187-3197)
+  over plain HTTP. TLS is a documented launch task via a reverse proxy
+  (LAUNCH.md Phase B). Secure cookies are set only when KALIMA_ENV=prod or
+  KALIMA_SECURE_COOKIES is on (web.py:302-306).
+  At rest: [ABSENT] SQLite file and book files are unencrypted. No encryption
+  layer exists in the codebase.
+
+9.8 Access controls
+  Host header checked on all methods (DNS-rebinding defence); Origin and
+  Sec-Fetch-Site checked on mutating methods (web.py:1460-1489, per AGENTS.md
+  §4). Per-user ownership checks on book, job, glossary and profile routes.
+  Reader assets are served with a restrictive CSP sandbox for SVG
+  (web.py:2076-2085).
+
+9.9 Model-training policy
+  [UNKNOWN — requires owner confirmation] Nothing in the repository states
+  whether uploaded books or translations are used for training. This is a policy
+  question, not a code question.
+
+================================================================================
+10. ACCOUNTS & PLATFORM
+================================================================================
+
+10.1 Registration and login
+  Email + password signup (auth/service.py:108-126).
+  Passwordless email OTP (auth/service.py:507-513).
+  Google OAuth (auth/oauth.py:16-18) — enabled only when client_id and
+  redirect_uri are configured (oauth.py:27-45).
+  Apple OAuth — enabled only when client_id, team_id, key_id, private_key and
+  redirect_uri are all present (oauth.py:38-45).
+  Password reset request/confirm (web.py:2441-2452).
+  Change password, list sessions, revoke one session, revoke all
+  (web.py:2467-2470; auth/service.py:293-317).
+
+10.2 Guest access
+  [ABSENT] No anonymous or demo mode. authMe() returning no user sends the
+  landing CTA to /signup (LandingPage.tsx:88-115).
+
+10.3 User settings
+  /settings exposes preferences: interface language (fa/en only —
+  preferences/service.py:62), theme, and reader defaults
+  (font size, line height, width, direction, theme, mode, glossary highlighting).
+  /account exposes profile fields, provider configuration and the plan/credit
+  portal.
+
+10.4 Language preferences
+  Interface language is Persian or English only (preferences/service.py:62,
+  LANGUAGES = ("fa", "en")). Persian is the default and the source of the
+  translation string keys (i18n).
+
+10.5 Platform
+  Web application only. No native mobile or desktop app exists in the
+  repository. The React UI is responsive and tested at 375/768/1024/1440
+  (AGENTS.md §7 step 8), with a mobile bottom bar and a desktop rail.
+
+10.6 Real limitations users should know before signing up
+  - The server binds 127.0.0.1 only and refuses any other host
+    (web.py:3192-3196). It is not reachable from another machine as shipped.
+  - One global provider API key serves every account (config/config.yaml).
+  - Payments are not implemented; credits are seeded, not purchased.
+  - The reader is EPUB-only.
+  - Resume is EPUB-only.
+  - Five translation languages are selectable.
+
+================================================================================
+11. COMPLETE FEATURE INVENTORY
+================================================================================
+
+STATUS KEY: IMPL = Implemented · PART = Partially implemented ·
+            PLAN = Planned/placeholder · NONE = Not implemented · UNK = Unknown
+
+FEATURE                              STATUS  EVIDENCE
+------------------------------------  ------  --------------------------------
+Whole-book translation                IMPL    calibration/documents.py:174-267
+EPUB input                            IMPL    documents.py:180-197
+PDF input (text layer)                IMPL    documents.py:209-241
+PDF input (scanned, OCR)              PART    documents.py:225-241 (Tesseract
+                                              required; 5 languages)
+TXT input                             IMPL    documents.py:198-208
+Markdown input for translation        NONE    documents.py:241 rejects it
+SRT input for translation             NONE    documents.py:241 rejects it
+DOCX input                            NONE    no extractor
+Rescue archive (.zip) import          IMPL    web.py:1568-1601, 2787-2801
+No-LLM file conversion                IMPL    web.py:2546; lib/conversion.ts
+Semantic chunking                     IMPL    pipeline/semantic_chunker.py
+Preceding-block context               IMPL    translator.py:813-817
+Translation memory (exact match)      IMPL    translation/memory.py:1-40
+Translation memory (fuzzy)            NONE    memory.py:20-24 (out of scope)
+Calibration workshop (4 steps)        IMPL    calibrationSteps.ts:21+
+1-3 real samples                      IMPL    documents.py:278-289
+Tone presets (4)                      IMPL    calibration/engine.py:26-33
+Model selection (5 models)            IMPL    core/models.py:31-50
+Sample hand-editing                   IMPL    CalibrationExpert.tsx:99
+Per-sample approval                   IMPL    service.py:540-553
+Seal / freeze profile                 IMPL    service.py:555-567
+Immutable profile after start         IMPL    service.py:311-315
+Glossary proposal (12 chunks)         IMPL    glossary/proposal.py:32-36
+Glossary approve / lock / edit        IMPL    service.py:318-341
+Glossary snapshot at job start        IMPL    routes.py:37-40
+Auto-learn glossary mid-run           PART    translator.py:1462-1480 (off by
+                                              default; adds 1 call per chunk)
+Quality scoring (6 dimensions)        IMPL    pipeline/quality_scorer.py:48-60
+QA report as a workshop output        NONE    formats.py:66-74 excludes it
+Cost estimate before translation      IMPL    jobs/estimate.py:547+
+Token/cost budget caps                IMPL    service.py:296-305, 343-357
+Retries + adaptive rate limiting      IMPL    core/rate_limit.py, config.yaml
+Graceful stop                         IMPL    status "stopping"
+Resume (EPUB)                         IMPL    web.py:1174
+Resume (PDF/TXT)                      NONE    web.py:1174 requires epub
+Live progress + per-chunk monitor     IMPL    web.py:1145-1178
+Job statuses (7, exact)               IMPL    lib/processing.ts:29
+Reader (EPUB only)                    IMPL    web.py:2059-2064
+Reader 4 display modes                IMPL    lib/reading.ts:18-42
+Reader 4 themes                       IMPL    lib/reading.ts:51
+Reader typography controls            IMPL    lib/reading.ts:87-121
+Reader progress persistence           IMPL    ReaderPage.tsx:337-405
+Reader bookmarks + notes              IMPL    en.ts:1108-1117
+Reader glossary highlighting          IMPL    ReaderPage.tsx:583
+Reader read-aloud                     IMPL    ReaderPage.tsx:255-459
+Reader in-text search                 NONE    no UI or endpoint
+Reader (PDF)                          NONE    EPUB only
+Library: shelves / tags / covers      IMPL    library/shelves.py, web.py:1336
+Library: search titles                IMPL    web.py:1290
+Library: search inside translation    IMPL    web.py:1278-1287
+Library: filter / sort / paginate     IMPL    web.py:1241-1368
+Library: rename / delete / archive    IMPL    web.py:3110, 3165, 2738
+Library: multiple translations        IMPL    web.py:1300-1330 (variants)
+Export: translated_epub               IMPL    formats.py:22-48
+Export: translated_pdf (A4)           IMPL    output/pdf.py
+Export: mobile_pdf (phone width)      PART    text only, no images
+Export: bilingual_pdf (A4 pairs)      PART    text only, no images
+Export: docx (RTL, Vazirmatn)         IMPL    output/rtl_docx.py
+Export: markdown                      IMPL    output/markdown.py
+Export: txt_bilingual                 IMPL    output/txt.py
+Export: json_segments                 IMPL    output/json_segments.py
+Export: srt (estimated timing)        IMPL    output/srt.py
+Export: quality_report                IMPL    output/segments.py
+RTL shaping in DOCX/PDF               IMPL    rtl_docx.py, rtl_pdf.py
+Embedded Vazirmatn fonts              IMPL    core/fonts.py
+Arbitrary page size                   NONE    A4 or 360pt only
+Email + password auth                 IMPL    auth/service.py:108-126
+Email OTP (passwordless)              IMPL    auth/service.py:507-513
+Google OAuth                          PART    config-gated (oauth.py:27-45)
+Apple OAuth                           PART    config-gated (oauth.py:38-45)
+Password reset                        IMPL    web.py:2441-2452
+Session list / revoke                 IMPL    auth/service.py:293-317
+Guest / demo access                   NONE    none found
+Credit ledger                         IMPL    account/billing.py
+Plan catalogue (4 plans)              IMPL    account/service.py:18-22
+Real payment / checkout               NONE    account/service.py:114-137 stub
+Refund on failure                     NONE    no path found
+Per-user storage quota                IMPL    web.py:166, 272-299
+User-scoped data isolation            IMPL    web.py:2189, 1273; memory.py:152
+TLS in transit                        NONE    loopback HTTP only
+Encryption at rest                    NONE    plain SQLite + files
+Account deletion                      NONE    not implemented
+Retention policy (user-facing)        NONE    not documented
+Training-use policy                   UNK     policy question
+Native mobile / desktop app           NONE    web only
+Responsive UI                         IMPL    AGENTS.md §7; DESIGN_SYSTEM §11
+Multi-user hosted deployment          PLAN    LAUNCH.md Phase A/B
+API for third parties                 NONE    no public API
+
+================================================================================
+12. LANDING PAGE CLAIM AUDIT
+================================================================================
+
+Claims are taken from frontend/ui/src/i18n/en.ts (the landing copy source) and
+the landing components.
+
+--- CLAIM 1 ---------------------------------------------------------------
+"Every Book. Every Language. Nothing Lost."
+  Source: en.ts:424, 550-554, 569
+  VERDICT: MISLEADING (two of three clauses)
+    "Every Book"  — defensible: the unit is a book and EPUB/PDF/TXT are accepted.
+    "Every Language" — false. Five languages are selectable (web.py:2192-2193).
+    "Nothing Lost" — unverifiable and contradicted by the product's own warning
+      that PDF output reflows text order, tables and footnotes
+      (documents.py:240), and by mobile_pdf/bilingual_pdf dropping images.
+  SUGGESTED CORRECTION:
+    Keep the rhythm, change the scope. E.g. "Whole books. Five languages.
+    Structure carried through." Or keep the tagline as brand voice and add an
+    adjacent factual line that names the five languages and states that
+    illustrated books keep their images in EPUB, DOCX and A4 PDF.
+
+--- CLAIM 2 ---------------------------------------------------------------
+"Kalima translates whole books"
+  Source: en.ts:553
+  VERDICT: ACCURATE. The unit of work is a book; chunking is internal.
+
+--- CLAIM 3 ---------------------------------------------------------------
+"structure, voice and typography included"
+  Source: en.ts:553
+  VERDICT: ACCURATE BUT NEEDS CLARIFICATION.
+    Structure: true for EPUB; reflowed for PDF with a review warning.
+    Voice: true as "you choose a tone preset and the book is held to it"; there
+      is no measured voice fidelity.
+    Typography: true — Vazirmatn embedded, RTL shaping in DOCX/PDF.
+  SUGGESTED CORRECTION: "structure carried through, a tone you choose on real
+  pages, and typography that handles right-to-left properly."
+
+--- CLAIM 4 ---------------------------------------------------------------
+"1–3 samples" / "Before the full book runs"
+  Source: en.ts:560-561, 583
+  VERDICT: ACCURATE. sample_units(count=3) with role-based selection
+  (documents.py:278-289).
+
+--- CLAIM 5 ---------------------------------------------------------------
+"Nothing is charged until you seal a profile"
+  Source: en.ts:581, 655
+  VERDICT: INCORRECT. This is the most serious claim on the page.
+    Every sample translation is a paid provider call that checks the ledger
+    before dispatch and debits the measured cost after
+    (service.py:346-350, 374-381). Running 1-3 samples spends credits.
+    Sealing is not the billing boundary; the first sample is.
+  SUGGESTED CORRECTION: "Samples are the only thing you pay for before the book
+  runs — and you see the cost before you start." If the intent is genuinely to
+  make samples free, that requires a code change (a sample-cost waiver), not a
+  copy change.
+
+--- CLAIM 6 ---------------------------------------------------------------
+"7 output formats" with label "DOCX, PDF, EPUB and more"
+  Source: en.ts:558-559
+  VERDICT: ACCURATE COUNT, MISLEADING LABEL.
+    The count is right for the workshop: CALIBRATION_OUTPUTS has exactly seven
+    (formats.py:66-74).
+    But EPUB is NOT one of the seven selectable outputs. translated_epub is the
+    job's primary output for an EPUB source and is deliberately excluded from
+    the selectable set (formats.py:52-64).
+  SUGGESTED CORRECTION: "7 export formats — DOCX, PDF (A4, phone, bilingual),
+  Markdown, plain text and segment JSON — plus the translated EPUB itself."
+
+--- CLAIM 7 ---------------------------------------------------------------
+"4 reading themes" / "Plus bilingual columns"
+  Source: en.ts:562-563
+  VERDICT: ACCURATE. light/sepia/night/contrast (lib/reading.ts:51);
+  bilingual and columns are real display modes (lib/reading.ts:18-42).
+
+--- CLAIM 8 ---------------------------------------------------------------
+"Same meaning, same rhythm, six scripts."
+  Source: en.ts:569; the demo passage is in components/landing/languages.ts
+  VERDICT: MISLEADING.
+    The six-language passage is a hardcoded static array of pre-written
+    translations (languages.ts:47-105). It is not produced by the product at
+    runtime, and the file's own comment says the translations were written by
+    hand to read naturally.
+    It also advertises six languages while the product offers five.
+  SUGGESTED CORRECTION: Label the section as an illustration of the reading
+  experience, not of live output — the page already does this elsewhere
+  ("Illustrative interface. Real product terminology.", en.ts:554). Either add
+  the same label here, or replace the demo with a real translation of a real
+  uploaded passage.
+
+--- CLAIM 9 ---------------------------------------------------------------
+"Search inside translated text" (library)
+  Source: en.ts:635
+  VERDICT: ACCURATE. scope=content queries job_chunks.translated_text
+  (web.py:1248-1287). Note it is a LIKE match over stored chunks, not a ranked
+  full-text index.
+
+--- CLAIM 10 --------------------------------------------------------------
+"Live progress, per-chunk status and a log that says what actually happened"
+  Source: en.ts:633
+  VERDICT: ACCURATE. web.py:1145-1178; monitor tabs in JobDetailPage.tsx.
+
+--- CLAIM 11 --------------------------------------------------------------
+"with resume that never re-marks finished work"
+  Source: en.ts:633, 592
+  VERDICT: ACCURATE BUT NEEDS CLARIFICATION.
+    The guarantee is real: stop commits the in-flight chunk, and resume is
+    pinned to the sealed artifact hash (runner.py:66-78).
+    The limitation is not disclosed: resume requires filetype == "epub"
+    (web.py:1174). A PDF or TXT job cannot be resumed.
+  SUGGESTED CORRECTION: "Resume from the last finished chunk — on EPUB books."
+
+--- CLAIM 12 --------------------------------------------------------------
+"Bilingual reading, paragraph by paragraph"
+  Source: en.ts:595
+  VERDICT: ACCURATE. chapter_blocks pairs original chunks with translations
+  (reader/service.py:213-243). Caveat: pairing is chunk-level, not sentence
+  level, and a chapter that is not aligned shows a fallback message
+  (en.ts:1102).
+
+--- CLAIM 13 --------------------------------------------------------------
+"EPUB, PDF, TXT, MD — Source formats accepted"
+  Source: en.ts:556-557
+  VERDICT: INCORRECT. Markdown is not accepted for translation.
+    Upload allow-list is .epub/.pdf/.txt (web.py:1552-1554); calibration
+    prepare() rejects everything else (documents.py:241). MD is accepted only by
+    the no-LLM converter (web.py:2546).
+  SUGGESTED CORRECTION: "EPUB, PDF, TXT — plus Markdown in the converter."
+
+--- CLAIM 14 --------------------------------------------------------------
+"Glossary locked at start, so chapter 300 matches chapter 1"
+  Source: en.ts:593
+  VERDICT: ACCURATE. Approved terms are snapshotted into the job
+  (routes.py:37-40) and glossary_mode defaults to off (translator.py:1462-1480).
+
+--- CLAIM 15 --------------------------------------------------------------
+"Calibration, not a prompt box"
+  Source: en.ts:643-644
+  VERDICT: ACCURATE. The full run cannot start without approved samples and a
+  sealed profile (service.py:569-582).
+
+--- CLAIM 16 --------------------------------------------------------------
+"Exports carry correct RTL shaping and fonts"
+  Source: en.ts:596
+  VERDICT: ACCURATE WITH A NUANCE. RTL shaping is correct and Vazirmatn is
+  embedded (rtl_docx.py, rtl_pdf.py). app/output/pdf.py:210-229 documents that
+  MuPDF can substitute its bundled Noto Naskh on some paths, so the rendered
+  face may differ from the DOCX. Shaping is right; the exact typeface is not
+  guaranteed identical across formats.
+
+--- CLAIM 17 --------------------------------------------------------------
+"Any language" (and equivalents)
+  Source: en.ts:424, 569; hero sub at en.ts:425
+  VERDICT: UNSUPPORTED. See Claim 1. Five languages in the UI; OCR covers five;
+  RTL shaping covers six codes.
+
+--- CLAIM 18 --------------------------------------------------------------
+"Built for books, not snippets" / "The book is the unit"
+  Source: en.ts:430, 645-646
+  VERDICT: ACCURATE. Chunking, glossary snapshotting, resumability and cost
+  estimation all assume a long, interruptible job (AGENTS.md §1).
+
+--- CLAIM 19 --------------------------------------------------------------
+"Nothing charged at this step" (workspace mockup)
+  Source: en.ts:516
+  VERDICT: ACCURATE FOR THAT STEP ONLY. Uploading and preparing the document
+  costs nothing; the first sample does. The mockup is technically correct, but
+  it sits on the same page as the false blanket claim in Claim 5.
+
+================================================================================
+13. PRODUCT OWNER QUESTIONS — MAHAN MUST CONFIRM
+================================================================================
+
+LANGUAGE COVERAGE
+  Q1.  What does "Every Language" mean commercially? The UI ships five
+       (EN/FA/DE/FR/AR) and the engine accepts any 2-3 letter code. Is the
+       intent to expose more codes, and which ones, in what order?
+  Q2.  Is the legacy 12-language list (ES, IT, RU, TR, ZH, JA, KO) still a
+       product commitment? It exists only in the old server-rendered dashboard.
+  Q3.  Which languages have actually been quality-tested end to end? Code
+       presence is not evidence of translation quality.
+  Q4.  Is mixed-language content (a book with quoted passages in another
+       script) in scope? No handling was found.
+  Q5.  Which OCR language packs will be shipped? Code maps five; Tesseract
+       supports far more.
+
+QUALITY EXPECTATIONS
+  Q6.  What quality bar is Kalima willing to claim publicly? No metric in the
+       codebase measures voice fidelity or translation accuracy against a
+       reference.
+  Q7.  Is the QA scorer (six dimensions) meant to be user-facing? It is
+       implemented but excluded from the workshop's output list.
+  Q8.  For PDF sources the code itself warns that order, tables and footnotes
+       need review. Is that acceptable to ship, or is a PDF layout-preserving
+       mode planned?
+
+PRICING AND BILLING
+  Q9.  Should calibration samples be free? Today they are charged
+       (service.py:346-381), which contradicts the landing copy. This is a
+       product decision with a code change attached.
+  Q10. What is the real price of a credit and of a plan? The ledger uses
+       $0.05/credit and 100 free credits; the catalogue shows $19 and $79.
+       Neither is connected to a payment provider.
+  Q11. Is a refund policy intended for failed jobs? No refund path exists.
+  Q12. Is the 100-credit seed a permanent free tier or a temporary allowance?
+
+PRIVACY, OWNERSHIP AND RETENTION
+  Q13. Book text is sent to a third-party OpenAI-compatible endpoint. What may
+       the landing page say about this, and is a self-hosted/local-model option
+       planned?
+  Q14. Is uploaded content used for model training? Nothing in the repo says.
+  Q15. What is the retention policy for uploaded books and translations? Files
+       are kept indefinitely by default (auto_cleanup off).
+  Q16. Is account deletion required at launch? No endpoint exists.
+  Q17. Does the product need encryption at rest? None exists today.
+  Q18. LAUNCH.md says domain tables have no user_id; the code now scopes them.
+       Which is authoritative, and is a migration still pending?
+
+AVAILABILITY AND ROADMAP
+  Q19. Is the hosted launch still the plan? The server binds loopback only and
+       refuses any other host (web.py:3192-3196).
+  Q20. When does a real payment provider land?
+  Q21. Is multi-tenant hosting (LAUNCH.md Phase A) a launch blocker or a
+       post-launch item?
+
+AUDIENCE
+  Q22. Which audience leads the landing page — the everyday reader or the
+       professional translator/publisher? AGENTS.md describes both, and the
+       copy currently speaks to the professional while the tagline speaks to
+       everyone.
+  Q23. Is the Persian-first positioning intentional for launch, or should the
+       English page lead?
+
+OPERATIONAL LIMITS NOT ENFORCED IN CODE
+  Q24. What are the real per-book and per-user limits at launch? Code defaults
+       are 1024 MB upload, 3000 PDF pages, 30000 chunks, 5 GB storage — none of
+       these are stated to users.
+  Q25. What is the intended concurrency? Local config sets 2 parallel jobs and
+       1 per user, while the engine supports 12.
+  Q26. Is resume-for-PDF a requirement? It is EPUB-only today.
+
+CLAIMS DEPENDING ON POLICY, NOT CODE
+  Q27. May the page claim "Nothing Lost" given the PDF reflow warning and the
+       image-dropping PDF variants?
+  Q28. Is the six-language demo passage acceptable as illustrative content, or
+       must every language shown be a supported product language?
+  Q29. What is the approved legal wording for ownership of translated output?
+
+================================================================================
+14. RECOMMENDED LANDING PAGE MESSAGING — VERIFIED STRENGTHS ONLY
+================================================================================
+
+Every statement below is backed by code cited in this report.
+
+TIER 1 — SAFE TO STATE AS FACT
+
+  "Kalima translates whole books, not snippets."
+    The unit of work is a book; chunking, glossary snapshotting, resumability
+    and cost estimation all assume a long, interruptible job.
+
+  "You settle the voice on real pages before the book runs."
+    One to three real samples, chosen across narrative, technical and dialogue
+    passages, translated before the full run.
+
+  "The book cannot start until you approve every sample."
+    Sealing requires an approval digest per sample; the frozen profile is
+    hash-verified again at run time.
+
+  "Four tones: modern, literary, academic, faithful."
+    Each with explicit rules that forbid summarizing, omitting, or inventing.
+
+  "Your glossary is locked at the start, so chapter 300 reads like chapter 1."
+    Approved terms are snapshotted into the job.
+
+  "Stop any time. Resume from the last finished chunk — on EPUB books."
+    Graceful stop commits the in-flight chunk; resume is pinned to the sealed
+    profile.
+
+  "Five models, from fast and cheap to high quality."
+    gpt-5.6-terra, gpt-5.6-luna, gemini-3.1-flash-lite, deepseek-v4.1-flash,
+    deepseek-v4.1-flash-low.
+
+  "A real reader: translation, source, bilingual, or side-by-side columns."
+    Four display modes, four themes, adjustable type, saved progress.
+
+  "Right-to-left done properly, with fonts embedded."
+    Vazirmatn embedded in DOCX and PDF; bidi and complex-script properties set
+    explicitly.
+
+  "Seven export formats, plus the translated EPUB itself."
+    DOCX, A4 PDF, phone-width PDF, bilingual PDF, Markdown, bilingual text,
+    segment JSON — and the reassembled EPUB as the primary output.
+
+  "Search inside your translated books."
+    Library search can query the translated text, not just titles.
+
+  "Watch it work: per-chunk progress and a live log."
+    Seven exact statuses, per-chunk table, ETA, health signal.
+
+  "Cost estimated before you commit, from the real chunk count."
+    The estimator runs the same chunker the translator will.
+
+TIER 2 — TRUE WITH A DISCLOSURE ATTACHED
+
+  "Five languages today: English, Persian, German, French, Arabic."
+    State the number. Do not say "every language".
+
+  "Samples are the only thing you pay for before the book runs."
+    Accurate and honest; replaces the false "nothing is charged" claim.
+
+  "Illustrated books keep their illustrations in EPUB, DOCX and A4 PDF."
+    mobile_pdf and bilingual_pdf are text-only; say so or omit those two from
+    illustration claims.
+
+  "PDF intake reads the text layer, and scans through OCR when Tesseract is
+    installed."
+    Name the dependency; do not imply OCR is unconditional.
+
+  "Your books stay on your machine; the text you translate is sent to the model
+    provider you configure."
+    Both halves are true and both matter.
+
+TIER 3 — DO NOT SAY UNTIL THE CODE CHANGES
+
+  "Every Language"                      → five languages today
+  "Nothing Lost"                        → PDF reflow and text-only PDF variants
+  "Nothing is charged until you seal"   → samples are charged
+  "Any language"                        → same as above
+  "Markdown source"                     → converter only
+  "Free" / "Start free"                 → no payment system exists; credits are
+                                          seeded, not sold
+  "Resume any job"                      → EPUB only
+  "Read any translated book in the app" → EPUB only
+  "Private and encrypted"               → no encryption at rest; loopback HTTP
+  "Search inside any book"              → translated-text search only, LIKE-based
+  "Six scripts" as product capability   → the demo is a static illustration
+
+RECOMMENDED HERO DIRECTION
+
+  Lead with the calibration workshop, because it is the one thing here that
+  ordinary translators and chat tools genuinely do not have, and it is fully
+  built. Something in the shape of:
+
+    "Settle the voice before the book.
+     One to three real pages, translated and approved, then a profile the whole
+     book is held to. Stop any time; resume where you stopped."
+
+  Keep "Every Book. Every Language. Nothing Lost." only if it is treated as
+  brand voice with a factual line directly beneath it naming the five languages
+  and the structure guarantee. As a standalone factual claim it does not survive
+  this audit.
+
+================================================================================
+END OF REPORT
+================================================================================

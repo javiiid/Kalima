@@ -349,7 +349,7 @@ describe('palette provenance', () => {
     // provenance, so they are not listed here.
     const given = {
       // The brand accent, unmodified, as `--color-accent-brand` in both themes.
-      orange: '#FF6028',
+      periwinkle: '#A8B9F5',
       // The approved dark-mode foundation.
       black: '#000000',
       // The approved light-mode foundation, as `--color-background` in day mode.
@@ -362,14 +362,14 @@ describe('palette provenance', () => {
   })
 
   it('never uses the literal brand accent as a text or fill colour', () => {
-    // #FF6028 is 3.02:1 on white and 2.63:1 on ivory. On a light surface it is a
+    // #A8B9F5 is 1.92:1 on white and 1.67:1 on ivory. On a light surface it is a
     // mark and a large-fill colour only. `--color-accent-brand` is the one token
-    // allowed to hold it, so a component that wants "the brand orange" has to
+    // allowed to hold it, so a component that wants "the brand accent" has to
     // ask for that token by name rather than reaching for a text-safe step and
     // hoping it looks the same.
     //
     // DARK MODE IS DIFFERENT, and the difference is arithmetic rather than
-    // taste: on #000000 the brand orange measures 6.96:1, so it genuinely can
+    // taste: on #000000 the brand accent measures 10.92:1, so it genuinely can
     // carry text and a focus ring there. The roles that point at it in dark mode
     // are named below and exempted — but they are not left unchecked, because
     // the contrast pairs above already assert each of them against the dark
@@ -398,7 +398,7 @@ describe('palette provenance', () => {
         if (value === undefined) continue
         assert.notEqual(
           value.toLowerCase(),
-          '#ff6028',
+          '#a8b9f5',
           `${themeName}: ${role} is the literal brand accent, which cannot carry text here`,
         )
       }
@@ -406,14 +406,14 @@ describe('palette provenance', () => {
   })
 
   it('gives every primary fill a black ink, never white', () => {
-    // The one rule the whole palette hangs on. White on #FF6028 is 3.02:1 and
-    // fails AA; black is 6.56:1. If a future edit repoints `--color-primary-ink`
-    // at white "for contrast", this catches it by name.
+    // The one rule the whole palette hangs on. White on #A8B9F5 is 1.92:1 and
+    // fails AA; black is 5.52:1 at rest. If a future edit repoints
+    // `--color-primary-ink` at white "for contrast", this catches it by name.
     for (const [themeName, block] of [['day', day], ['dark', dark]] as const) {
       assert.equal(
         block['--color-primary-ink']?.toLowerCase(),
         '#0a0a0a',
-        `${themeName}: --color-primary-ink must be the black ink that orange can carry`,
+        `${themeName}: --color-primary-ink must be the black ink the accent can carry`,
       )
     }
   })

@@ -745,7 +745,7 @@
 .acc-chip[aria-pressed='true'] {
   border-color: var(--color-primary);
   background: var(--color-primary-subtle);
-  /* Orange-700 on the pale orange wash: the raw fill is only 2.9:1 as
+  /* Periwinkle-700 on the pale accent wash: the raw fill is only 1.7:1 as
      text, while this is the token the palette documents for brand copy. */
   color: var(--color-text-brand);
   font-weight: 600;

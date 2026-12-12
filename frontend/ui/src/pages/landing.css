@@ -190,7 +190,7 @@
 
 /* The scroll target receives focus so the jump is announced, but it is not a
    control: it is a `tabindex="-1"` landing point that no keyboard user can tab
-   to. The global `:focus-visible` ring would draw a 2px orange rectangle around
+   to. The global `:focus-visible` ring would draw a 2px accent rectangle around
    an entire full-width section, which reads as a rendering fault rather than as
    focus. The scroll itself — and the heading arriving at the top of the
    viewport — is the feedback, which is the accepted treatment for a skip-link
@@ -269,7 +269,7 @@
   color: var(--k-brand-ink);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.28),
-    0 10px 28px -14px rgba(255, 96, 40, 0.55);
+    0 10px 28px -14px rgba(168, 185, 245, 0.55);
 }
 
 .k-landing .k-btn-primary:hover {
@@ -394,13 +394,49 @@
   text-decoration: none;
 }
 
-.k-brand img {
-  width: 30px;
+/* The symbol only. `:not(.k-brand-word)` is load-bearing, not tidiness: this
+   rule used to be a bare `.k-brand img`, and at (0,1,1) it outranked the
+   `.k-brand-word` rule at (0,1,0). The wordmark therefore inherited
+   `height: 30px` and `width: auto`, and `auto` on a 738 × 104 master resolved
+   to its natural ratio — 212.9px wide, seven times the intended size. The
+   component's `width={94}` attribute never had a chance: a CSS declaration
+   beats a presentational attribute every time. Excluding the wordmark here
+   leaves one rule owning each image. */
+.k-brand img:not(.k-brand-word) {
+  /* The official symbol's master viewBox is 272 × 291, not 1:1. A square box
+     would stretch it, which the brand guidelines forbid, so the height is
+     fixed and the width follows the artwork's own ratio. */
+  width: auto;
   height: 30px;
   flex: none;
 }
 
-.k-brand-word {
+/* The official wordmark, as artwork rather than type.
+   It is an `<img>` now, so the previous type properties (font-size, weight,
+   letter-spacing) are dead and have been removed — leaving them would suggest
+   the element is still text. `height: auto` lets the master's own 738 × 104
+   ratio set the height from the width the component passes, so the lettering
+   is never squeezed; `display: block` removes the inline-image baseline gap
+   that would otherwise sit the wordmark a few pixels low against the symbol.
+
+   Scoped to `img` on purpose. The footer lockup reuses this class on a text
+   `<span>`, and the width below would have clamped that label to 92px. */
+.k-brand img.k-brand-word {
+  display: block;
+  /* The wordmark is a signature, not a headline: it sits at 92px beside a 30px
+     symbol, which puts the lettering's cap height level with the symbol's own
+     mass instead of above it. `width` is stated here rather than left to the
+     component's attribute because a CSS `width: auto` would override that
+     attribute and render the artwork at its natural 738px. `height: auto`
+     keeps the master's 738 × 104 ratio, so the lettering is never squeezed. */
+  width: 92px;
+  height: auto;
+  flex: none;
+}
+
+/* The footer's lockup is the product name as text, not the artwork. It keeps
+   the type treatment the image rule above replaced. */
+.k-brand span.k-brand-word {
   color: var(--k-text);
   font-size: 0.9375rem;
   font-weight: 600;
@@ -891,7 +927,7 @@
      is allowed more surface tint than the app; the blur is what made it read
      as a glow rather than a wash, so the blur is gone and the stop is softer.
      One warm field behind one hero, not a light source. */
-  background: radial-gradient(closest-side, rgba(255, 96, 40, 0.1), transparent 76%);
+  background: radial-gradient(closest-side, rgba(168, 185, 245, 0.1), transparent 76%);
   pointer-events: none;
 }
 
@@ -2350,7 +2386,7 @@
   border: 1px solid var(--k-line);
   border-radius: var(--k-radius);
   background:
-    radial-gradient(ellipse 60% 100% at 100% 50%, rgba(255, 96, 40, 0.07), transparent 70%),
+    radial-gradient(ellipse 60% 100% at 100% 50%, rgba(168, 185, 245, 0.07), transparent 70%),
     linear-gradient(180deg, var(--k-surface-2), var(--k-surface));
 }
 
@@ -3102,7 +3138,7 @@
   width: 38rem;
   height: 32rem;
   border-radius: 999px;
-  background: radial-gradient(closest-side, rgba(255, 96, 40, 0.17), transparent 72%);
+  background: radial-gradient(closest-side, rgba(168, 185, 245, 0.17), transparent 72%);
   pointer-events: none;
 }
 
@@ -3159,7 +3195,7 @@
 
 .k-cta-sheet-back {
   border: 1px solid var(--k-brand-line);
-  background: #2a1408;
+  background: #1a2340;
   transform: translate(-58%, -52%) rotate(-8deg);
 }
 
@@ -3740,13 +3776,18 @@
     display: none;
   }
 
-  .k-brand img {
+  /* The symbol only, for the same reason as the base rule: `.k-brand img` at
+     (0,1,1) outranks `.k-brand-word` at (0,1,0), so a bare selector here gave
+     the wordmark a 27 × 27 square and squashed the artwork's 7.1:1 ratio. */
+  .k-brand img:not(.k-brand-word) {
     width: 27px;
     height: 27px;
   }
 
-  .k-brand-word {
-    font-size: 0.875rem;
+  /* The wordmark steps down with the symbol on a phone (27px symbol, 78px
+     wordmark) so the lockup keeps the same proportion at every width. */
+  .k-brand img.k-brand-word {
+    width: 78px;
   }
 
   .k-hero-actions,
@@ -3973,7 +4014,7 @@
   border: 1px solid var(--k-line-strong);
   border-radius: var(--k-radius);
   background:
-    radial-gradient(ellipse 70% 100% at 50% 0%, rgba(255, 96, 40, 0.06), transparent 70%),
+    radial-gradient(ellipse 70% 100% at 50% 0%, rgba(168, 185, 245, 0.06), transparent 70%),
     linear-gradient(180deg, #101613 0%, #0a0e0c 100%);
   box-shadow:
     0 40px 100px -50px rgba(0, 0, 0, 0.9),
@@ -4436,7 +4477,7 @@
 .k-lang-btn:hover,
 .k-lang[data-open='true'] .k-lang-btn {
   border-color: var(--k-brand-line);
-  background: rgba(255, 96, 40, 0.06);
+  background: rgba(168, 185, 245, 0.06);
   color: var(--k-brand);
 }
 
@@ -4544,7 +4585,7 @@
 
 .k-lang-option[aria-selected='true']:hover,
 .k-lang-option[aria-selected='true']:focus-visible {
-  background: rgba(255, 96, 40, 0.18);
+  background: rgba(168, 185, 245, 0.18);
   color: var(--k-brand);
 }
 

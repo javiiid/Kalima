@@ -765,8 +765,9 @@ a.dash-tile:focus-visible::after {
 
    Every colour here is derived from a semantic token with `color-mix`, never a
    literal. Craft's own versions hardcode violet (`rgba(139,92,246,…)`); this
-   product's primary is orange, and a violet glow on an orange product is the
-   exact "unrelated clone" failure the brief's §7 names. Mixing off
+   product's primary is periwinkle, and a borrowed violet glow on a product
+   with its own accent is the exact "unrelated clone" failure the brief's §7
+   names. Mixing off
    `--color-primary` means the glow follows the theme and the reader's own
    accent, and the contrast audit can still see what it is made of.
    ========================================================================== */
@@ -1012,11 +1013,11 @@ a.dash-tile:focus-visible::after {
    WHY NOT VIOLET
    --------------
    Craft's menu is violet-tinted because Craft's primary is violet. This
-   product's primary is orange, and `DESIGN_SYSTEM.md` §3 puts the brand
+   product's primary is periwinkle, and `DESIGN_SYSTEM.md` §3 puts the brand
    colour on the active item only. So the surface is the elevated neutral, the
    hover wash is the neutral hover, and the one tinted thing is the
-   destructive row. A violet menu on an orange product is the "unrelated clone"
-   failure the brief names.
+   destructive row. A violet menu on a product with its own accent is the
+   "unrelated clone" failure the brief names.
    ========================================================================== */
 
 .menu-surface {
@@ -1140,7 +1141,7 @@ a.dash-tile:focus-visible::after {
    THE COLOUR
    ----------
    Craft hardcodes `rgba(139,92,246,0.10)` → `rgba(109,40,217,0.05)`. That is
-   its violet. This product's primary is orange, and §12 above already set the
+   its violet. This product's primary is periwinkle, and §12 above already set the
    rule for the ported Craft surfaces: derive from `--color-primary` with
    `color-mix`, never a literal. The alphas are the reference's (10% at the
    core, 5% at 40%, gone by 70%) because that falloff is what makes it read as
@@ -1244,6 +1245,21 @@ a.dash-tile:focus-visible::after {
 .rail-account-trigger:focus-visible {
   outline: 2px solid var(--color-focus-ring);
   outline-offset: 2px;
+}
+
+/* Collapsed rail: only the avatar fits in 76px. The text block and the
+   chevron are removed from the flow rather than faded, because a 76px box
+   cannot hold them and `overflow: hidden` on the rail would clip them
+   mid-row. The trigger keeps its accessible name from `aria-label`, so the
+   control is still announced as "Account". */
+.rail-account-trigger--collapsed {
+  justify-content: center;
+  padding-inline: 0;
+}
+
+.rail-account-trigger--collapsed .rail-account-text,
+.rail-account-trigger--collapsed .rail-account-chevron {
+  display: none;
 }
 
 /* The avatar is a disc with the initials, which is the one thing in the rail

@@ -20,7 +20,7 @@
      text-foreground        --color-text-primary            labels, hairlines
      border-border/50       --color-border                  the resize hairline
 
-   The orange stays selective on purpose: it appears on the active bar and the
+   The accent stays selective on purpose: it appears on the active bar and the
    hover wash only. The rail's own surface, its hairlines and its idle labels
    are neutral, which is the brand hierarchy DESIGN_SYSTEM.md §3 asks for.
 
@@ -67,7 +67,7 @@
    2. Hover highlight
 
    The reference's `bg-accent/50`. `--color-primary-subtle` is the same idea
-   already resolved for both themes (a pale orange wash by day, a deep one by
+   already resolved for both themes (a pale accent wash by day, a deep one by
    night), so the highlight does not need a per-theme rule here.
    -------------------------------------------------------------------------- */
 .sb-hover {
@@ -228,14 +228,33 @@
 }
 
 /* --------------------------------------------------------------------------
-   9. No content offset here
+   9. The content offset — one owner, and it follows the live rail width
 
-   The rail lives on the inline-end edge and `AppShell` already clears it with
-   `lg:me-60`. This file used to also set `margin-inline-start` for the old
-   resizable `Sidebar001` rail, which sat on the opposite edge; once the real
-   rail was restored, both margins applied and every page was 240px narrower
-   than the viewport with a blank strip on the other side. One owner.
+   The rail sits on the inline-start edge, so the content is pushed away from
+   that same edge with `margin-inline-start`. `ms` and not `me`: the rail used
+   to be anchored to `end-0` and cleared with `lg:me-60`, which is the exact
+   inverse, so in Persian the rail sat on the left and the content cleared the
+   right.
+
+   The width is no longer a fixed `lg:ms-60`. The rail expands on hover
+   (RIVA's interaction), so the offset has to track whatever width the rail is
+   currently showing or the content would sit under it for the duration of the
+   animation. `AppShell` publishes `--rail-width` on the shell element and this
+   rule consumes it.
+
+   There is deliberately NO transition here. `--rail-width` is written on every
+   frame of the rail's spring, so the offset already moves continuously; adding
+   a CSS transition on top would make the content lag one curve behind the rail
+   and detach from it mid-flight. One spring, one number, two readers.
+
+   Below `lg` the rail is `display: none`, so the offset is zero — the mobile
+   bar owns the bottom edge and nothing sits on the inline-start one.
    -------------------------------------------------------------------------- */
+@media (min-width: 64rem) {
+  #content {
+    margin-inline-start: var(--rail-width, 240px);
+  }
+}
 
 /* --------------------------------------------------------------------------
    10. Reduced motion
@@ -620,4 +639,33 @@
   place-items: center;
   flex: none;
   color: var(--color-text-brand);
+}
+
+/* ==========================================================================
+   THE ICON SLOT
+
+   The one thing that makes the rail's icons stationary.
+
+   Before this, a collapsed row was `justify-center px-0` and an expanded one
+   was `gap-2.5 px-3`. Both differences moved the glyph: dropping the 12px
+   inline padding and re-centring the row shifted every icon by several pixels,
+   and because the shift happened while the width was springing, the icons
+   visibly re-packed as the rail narrowed.
+
+   The fix is structural, not a transform. The row keeps identical padding and
+   gap in both states, and the icon is given a fixed-width slot whose size and
+   inline-start position depend on nothing but the row's own padding. The label
+   is the only element that appears or disappears, and it is a sibling *after*
+   the slot, so its `display: none` cannot reflow anything before it.
+
+   `inline-size` and `flex: none` are both load-bearing: a flex item defaults to
+   `min-width: auto`, so without `flex: none` a long label would squeeze the
+   slot and the icon would drift again — the exact bug, one layer down.
+   ========================================================================== */
+.rail-icon-slot {
+  display: grid;
+  inline-size: 1.75rem;
+  block-size: 1.75rem;
+  flex: none;
+  place-items: center;
 }

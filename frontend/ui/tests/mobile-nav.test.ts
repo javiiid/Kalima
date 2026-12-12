@@ -163,7 +163,7 @@ describe('the theme switch is in the bar, and is not a destination', () => {
   it('the rail keeps its own copy, so a desktop does not need the bar', () => {
     const shell = readFileSync(new URL('../src/components/AppShell.tsx', import.meta.url), 'utf8')
     assert.ok(
-      /<Sidebar \/>\s*<MobileNav \/>/.test(shell),
+      /<Sidebar rail=\{rail\} \/>\s*<MobileNav \/>/.test(shell),
       'AppShell no longer renders exactly one Sidebar and one MobileNav',
     )
     /* The rail footer's control changed shape, not job. It used to be a
@@ -176,9 +176,9 @@ describe('the theme switch is in the bar, and is not a destination', () => {
      * file: the previous version matched `/<ThemeToggle \/>/` anywhere, which
      * the component's own definition satisfied even after the footer stopped
      * rendering it — a test that passed while the thing it named was gone. */
-    const rail = shell.slice(shell.indexOf('export function Sidebar()'))
+    const rail = shell.slice(shell.indexOf('export function Sidebar({ rail }'))
     assert.ok(
-      /<AccountControl \/>/.test(rail),
+      /<AccountControl\s+visuallyCollapsed=\{visuallyCollapsed\}\s*\/>/.test(rail),
       'the rail footer has no account control',
     )
     assert.ok(

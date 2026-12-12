@@ -542,7 +542,7 @@
    above is (0,1,1) and would otherwise win over a bare class (0,1,0), so the
    label inherited the page's ivory instead of the ink this fill requires. That
    went unnoticed while the fill was emerald — ivory on emerald passed, so the
-   wrong colour was also a passing one. On orange it is 2.63:1 and fails. */
+   wrong colour was also a passing one. On the accent it is 1.67:1 and fails. */
 .k-auth .k-auth-submit {
   position: relative;
   display: inline-flex;
@@ -567,7 +567,7 @@
   cursor: pointer;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.26),
-    0 10px 26px -14px rgba(255, 96, 40, 0.6);
+    0 10px 26px -14px rgba(168, 185, 245, 0.6);
   transition:
     background-color 180ms var(--k-ease),
     transform 140ms var(--k-ease),
@@ -585,7 +585,7 @@
   transform: translateY(1px);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.18),
-    0 6px 16px -12px rgba(255, 96, 40, 0.5);
+    0 6px 16px -12px rgba(168, 185, 245, 0.5);
 }
 
 .k-auth-submit:focus-visible {
@@ -1006,30 +1006,30 @@
 }
 
 /* The warm pool behind the card's top edge. This is the landing hero's glow
-   (`rgba(255, 96, 40, 0.13)`) at a lower intensity, because here it is behind
+   (`rgba(168, 185, 245, 0.13)`) at a lower intensity, because here it is behind
    a form rather than behind a headline. */
 .k-auth-ambient-pool-a {
   top: -4rem;
   inset-inline-start: -2rem;
   width: 34rem;
   height: 26rem;
-  /* Was 0.16 orange behind the sign-in card, drifting on a 26s loop. Two
+  /* Was 0.16 of the accent behind the sign-in card, drifting on a 26s loop. Two
      blurred pools in motion behind a form is the definition of decoration
      that performs: it says nothing about the product, it costs a repaint
      every frame, and it put the accent on the background instead of on the
      one action the page exists for. The pools stay as a still, very faint
      warmth so the surface is not a flat rectangle, and the drift is gone. */
-  background: radial-gradient(closest-side, rgba(255, 96, 40, 0.05), transparent 72%);
+  background: radial-gradient(closest-side, rgba(168, 185, 245, 0.05), transparent 72%);
 }
 
-/* The cooler counter-pool, using the bright emerald the brand half already
+/* The cooler counter-pool, using the bright accent the brand half already
    uses for its second gradient stop. */
 .k-auth-ambient-pool-b {
   bottom: -6rem;
   inset-inline-end: -3rem;
   width: 30rem;
   height: 24rem;
-  background: radial-gradient(closest-side, rgba(255, 96, 40, 0.04), transparent 72%);
+  background: radial-gradient(closest-side, rgba(168, 185, 245, 0.04), transparent 72%);
 }
 
 @keyframes k-auth-drift-a {
@@ -1061,7 +1061,7 @@
   /* The surface is a lifted ink, one step above the page, so the card reads as
      an object on the room rather than a hole in it. */
   background:
-    radial-gradient(120% 90% at 50% -10%, rgba(255, 96, 40, 0.05), transparent 60%),
+    radial-gradient(120% 90% at 50% -10%, rgba(168, 185, 245, 0.05), transparent 60%),
     linear-gradient(180deg, var(--k-surface-2), var(--k-surface));
   box-shadow:
     0 1px 0 rgba(255, 255, 255, 0.045) inset,
@@ -1097,7 +1097,7 @@
   inset: -1px;
   z-index: -1;
   border-radius: inherit;
-  /* A 22% orange bloom that faded in on hover and focus-within. On a form,
+  /* A 22% accent bloom that faded in on hover and focus-within. On a form,
      the hover state should confirm the surface is live, not light it up; a
      coloured glow on the card is the single most recognisable generated-UI
      tell there is. It is now a neutral hairline lift, which is what the rest
@@ -1377,9 +1377,20 @@
 }
 
 .k-auth-card-brand img {
-  width: 34px;
-  height: 34px;
+  /* The symbol is 272 × 291, so its width is derived rather than forced to a
+     square. The wordmark beside it is a different ratio again; both are sized
+     by the component and this rule only stops the flex row from squeezing
+     them. */
+  width: auto;
+  height: 30px;
   flex: none;
+}
+
+.k-auth-card-brand img.k-auth-card-word {
+  /* The wordmark's master is 738 × 104, so its height follows its width
+     rather than being pinned to a square. */
+  width: auto;
+  height: 15px;
 }
 
 .k-auth-card-word {

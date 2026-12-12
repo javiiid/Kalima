@@ -30,8 +30,11 @@ const settingsTabs = read('components/settings/tabs.ts')
 
 describe('the rail footer is the Account menu', () => {
   it('renders the account control, and no longer the view-controls pill', () => {
-    const rail = shell.slice(shell.indexOf('export function Sidebar()'))
-    assert.ok(/<AccountControl \/>/.test(rail), 'the rail footer has no account control')
+    const rail = shell.slice(shell.indexOf('export function Sidebar({ rail }'))
+    /* The control now takes the rail's visual state, so the footer's account
+     * row can drop its text block at 76px instead of being clipped mid-row.
+     * The assertion is on the element and its wiring, not on a bare `< />`. */
+    assert.ok(/<AccountControl\s+visuallyCollapsed=\{visuallyCollapsed\}\s*\/>/.test(rail), 'the rail footer has no account control')
     assert.ok(
       !/<ViewControls compact \/>/.test(rail),
       'the rail footer still renders the old view-controls pill',
@@ -164,7 +167,7 @@ describe('the menu primitive keeps the keyboard contract', () => {
 
 describe('the rail entrance is a stagger on the list only', () => {
   it('the container carries the stagger and the items are its children', () => {
-    const rail = shell.slice(shell.indexOf('export function Sidebar()'))
+    const rail = shell.slice(shell.indexOf('export function Sidebar({ rail }'))
     assert.ok(/motion-stagger/.test(rail), 'the rail list has no stagger container')
     // The stagger only works if the animated elements are direct children of
     // the container; a wrapper between them silently does nothing.

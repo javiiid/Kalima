@@ -31,6 +31,8 @@ export const en: Record<StringKey, string> = {
   'shell.languageToFa': 'Switch to Persian',
   'shell.tagline': 'Every Book. Every Language. Nothing Lost.',
   'shell.resizeNav': 'Resize navigation rail',
+  'shell.railCollapse': 'Collapse navigation rail',
+  'shell.railExpand': 'Expand navigation rail',
   'shell.viewPrefs': 'View',
   'shell.theme': 'Theme',
   'shell.themeLight': 'Light',

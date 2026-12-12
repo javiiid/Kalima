@@ -47,8 +47,12 @@ function inspect(name, text) {
 
 const files = [
   join(publicDir, 'favicon.svg'),
-  join(publicDir, 'brand', 'kalima-mark-light.svg'),
-  join(publicDir, 'brand', 'kalima-mark-dark.svg'),
+  join(publicDir, 'brand', 'kalima-symbol-black.svg'),
+  join(publicDir, 'brand', 'kalima-symbol-white.svg'),
+  join(publicDir, 'brand', 'kalima-wordmark-black.svg'),
+  join(publicDir, 'brand', 'kalima-wordmark-white.svg'),
+  join(publicDir, 'brand', 'kalima-lockup-wordmark-black.svg'),
+  join(publicDir, 'brand', 'kalima-lockup-wordmark-white.svg'),
 ]
 
 let broken = 0
@@ -72,12 +76,21 @@ for (const path of files) {
   }
 }
 
-// A stray file in public/ is almost always a mistake: everything Vite copies
-// from there is published, so an unused draft of the mark would ship too.
+// A stray file in public/brand is almost always a mistake: everything Vite
+// copies from there is published, so an unused draft of the mark would ship
+// too. The official package ships six files: the symbol and the two distinct
+// wordmarks, each in black and white.
 const brandDir = join(publicDir, 'brand')
 try {
   const present = readdirSync(brandDir).filter((name) => name.endsWith('.svg'))
-  const expected = new Set(['kalima-mark-light.svg', 'kalima-mark-dark.svg'])
+  const expected = new Set([
+    'kalima-symbol-black.svg',
+    'kalima-symbol-white.svg',
+    'kalima-wordmark-black.svg',
+    'kalima-wordmark-white.svg',
+    'kalima-lockup-wordmark-black.svg',
+    'kalima-lockup-wordmark-white.svg',
+  ])
   const extra = present.filter((name) => !expected.has(name))
   if (extra.length > 0) {
     console.error(`  WARNING  unexpected file(s) in public/brand: ${extra.join(', ')}`)

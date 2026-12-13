@@ -11,6 +11,7 @@
  * visual languages.
  */
 import type { StringKey } from '@/i18n/fa.ts'
+import { useScrollProgress } from '@/hooks/useScrollProgress'
 import {
   CheckCircleIcon,
   FileIcon,
@@ -30,10 +31,78 @@ const STEPS = [
   { n: '04', kicker: 'landing.flow4.kicker', title: 'landing.flow4.title', body: 'landing.flow4.body', tags: ['landing.flow4.tag1', 'landing.flow4.tag2', 'landing.flow4.tag3', 'landing.flow4.tag4'] },
 ] as const satisfies readonly { n: string; kicker: StringKey; title: StringKey; body: StringKey; tags: readonly StringKey[] }[]
 
+/*
+  THE ROW WINDOWS, IN PIN PROGRESS
+
+  Each row owns a slice of the pinned hold. `start` is where its fade begins and
+  `span` is how long it takes; CSS turns the pair into a 0..1 value per row and
+  every row property reads that one number.
+
+  The numbers are chosen so the sequence reads as continuous rather than as four
+  separate pops:
+
+  - Row 01 is already lit when the pin begins (`start` is negative, so its value
+    is 1 at progress 0). The reader arrives with the first step visible and the
+    section does not open on a blank row.
+  - Row 02 is part-way in at progress 0 and finishes early, because it is the
+    second row already on screen when the pin starts.
+  - Rows 03 and 04 arrive later, and the last one lands at 0.93 — just before
+    the pin releases at 1, so the sequence is still finishing as the section
+    lets go rather than stalling for a third of the hold.
+
+  The windows overlap by design. Non-overlapping slices would make each row wait
+  for the previous one to finish, which reads as a queue rather than as a
+  sequence, and leaves the reader looking at a half-empty column.
+*/
+const ROW_WINDOWS = [
+  { start: -0.4, span: 0.4 },
+  { start: -0.15, span: 0.45 },
+  { start: 0.2, span: 0.5 },
+  { start: 0.45, span: 0.48 },
+] as const satisfies readonly { start: number; span: number }[]
+
+/** One row's slice of the pin, as the custom properties `landing.css` reads. */
+function rowCue(index: number): React.CSSProperties {
+  const slice = ROW_WINDOWS[index] ?? { start: 0.3, span: 0.45 }
+  return {
+    '--k-flow-start': String(slice.start),
+    '--k-flow-span': String(slice.span),
+  } as React.CSSProperties
+}
+
 export function WorkflowSection({ t }: Props) {
+  /*
+    THE PIN, AND WHY THE REF IS ON THE GRID
+
+    The intro column holds still while the four rows play, then the whole
+    section leaves together. That is a sticky child in a parent whose height is
+    the scroll distance — the same native mechanism `StatementSection` uses,
+    with no library and no scroll hijacking.
+
+    The ref therefore sits on `.k-workflow-grid`, not on `.k-flow`: the grid is
+    the element whose height *is* the scroll distance, and it is also the
+    containing block the sticky intro is constrained to. Measuring `.k-flow`
+    would give the hook the wrong box entirely.
+
+    `pinChild` hands the hook the sticky element itself, so it reads the real
+    pin offset (`top: 7rem`) and the real travel (`gridHeight - introHeight`)
+    from the CSS instead of restating either in JavaScript. The number it
+    publishes is the playhead of the hold: 0 when the intro settles into place,
+    1 at the exact frame the section releases.
+
+    The spine fill reads the same number — custom properties inherit, so a
+    descendant of the grid sees it — which is what makes the fill reach full
+    height on the frame the pin lets go rather than somewhere after it.
+  */
+  const flowRef = useScrollProgress<HTMLDivElement>({
+    property: '--k-flow-progress',
+    mode: 'pin',
+    pinChild: '.k-workflow-intro',
+  })
+
   return (
     <section className="k-section k-workflow" id="workflow">
-      <div className="k-container k-workflow-grid">
+      <div className="k-container k-workflow-grid" ref={flowRef}>
         <div className="k-workflow-intro">
           <p className="k-eyebrow">
             <span className="k-eyebrow-dot" aria-hidden="true" />
@@ -44,8 +113,11 @@ export function WorkflowSection({ t }: Props) {
         </div>
 
         <div className="k-flow">
+          <span className="k-flow-spine" aria-hidden="true">
+            <span className="k-flow-spine-fill" />
+          </span>
           {STEPS.map((step, index) => (
-            <div className="k-flow-row" key={step.n}>
+            <div className="k-flow-row" key={step.n} style={rowCue(index)}>
               <span className="k-flow-number">{step.n}</span>
               <div className="k-flow-copy">
                 <span className="k-flow-kicker">{t(step.kicker)}</span>

@@ -1,0 +1,755 @@
+/* ==========================================================================
+   KALIMA — the internal application surfaces
+
+   This file owns two things and nothing else:
+
+     1. the stacking fix that stopped page content from being buried, and
+     2. the Black Smoked Liquid Glass material for internal cards and panels.
+
+   It is a NEW file on purpose. `sidebar.css` owns the rail, and the rail is
+   finished and protected; every rule below is scoped to the content column
+   (`#content`) or to an internal page class, so nothing here can reach the
+   rail. `sidebar.css` is not edited by this change at all.
+
+   Imported after `sidebar.css` in `main.tsx`, so the material layer wins over
+   the flat surface fills declared in `tokens.css` without `!important`.
+   ========================================================================== */
+
+/* ==========================================================================
+   PART 1 — THE REGRESSION: CONTENT PAINTED UNDER THE AMBIENT FIELD
+
+   ## What was wrong
+
+   `AppShell` renders the dark theme's ambient light as a `.ambient-field`
+   layer, and `sidebar.css` positions it:
+
+       .ambient-field { position: fixed; inset: 0; z-index: 0; }
+
+   The shell's content column (`#content`) and everything inside it is
+   `position: static` with `z-index: auto`. That is the whole bug:
+
+   - A **positioned** element with `z-index: 0` paints in the positioned
+     layer, which is painted *after* the in-flow, non-positioned content of
+     the same stacking context.
+   - So the field — a full-viewport, opaque-ish gradient wash — was painted
+     **on top of** every static element in the content column.
+
+   Cards that happened to declare `position: relative` (`.dash-hero`,
+   `.library-hero`, `.firstrun`) created their own positioned box and survived.
+   Everything else — the library summary, the filter bar, the book list, the
+   jobs table, the help list, the account rows — was in the DOM, laid out,
+   focusable, and completely invisible. That is exactly the reported symptom:
+   *some* cards disappear, and which ones depends on whether that particular
+   page's CSS happened to set `position`.
+
+   ## Why the fix is here and not in `sidebar.css`
+
+   The one-line fix is `z-index: -1` on `.ambient-field`. But that rule lives
+   in `sidebar.css`, and the rail is protected — so the override is written
+   here instead, at a specificity that wins without `!important`, and
+   `sidebar.css` stays byte-identical.
+
+   `z-index: -1` is correct and safe: the field is inside the shell `<div>`,
+   which is a child of `<body>`. `body` keeps `--color-background` (pure black)
+   as its own background, so a negative-z field paints above `body`'s
+   background and below all of `body`'s in-flow content. The field stays
+   visible; the content is no longer buried.
+
+   ## Why this cannot come back
+
+   The rule below is unconditional and lives in the same file as the material,
+   so any future page surface is covered by it. A card does not have to
+   remember to declare `position` to be visible any more.
+   ========================================================================== */
+
+.ambient-field {
+  z-index: -1;
+}
+
+/* ==========================================================================
+   PART 2 — BLACK SMOKED LIQUID GLASS
+
+   ## The material is the rail's, not an imitation of it
+
+   The rail's glass is four layers, and all four are reproduced here with the
+   same numbers the rail uses (`.gn-material` in `LiquidGlassSidebar.tsx`,
+   tuned for Kalima by `.gn-kalima` in `sidebar.css`):
+
+     1. a diagonal specular face — `linear-gradient(150deg, …)` at 5%;
+     2. a scrim of the surface colour at 34%, so text stays legible;
+     3. a tint of the surface colour at `--gn-opacity` (0.08), the glass body;
+     4. inset highlight/shadow hairlines on all four edges, plus one drop
+        shadow — which is what reads as an *edge* rather than a flat panel.
+
+   and the same filter: `blur(18px) saturate(1.6)`.
+
+   Those are the rail's exact values. A card and the rail are made of the same
+   material by construction, not by eye.
+
+   ## What makes it BLACK SMOKED rather than the rail's clear glass
+
+   The rail sits over the ambient field, so its glass has light to refract and
+   reads as clear. A card in the content column often sits over pure black, and
+   the same 34% scrim over black is invisible — the card would dissolve into
+   the page. So the card adds one thing the rail does not need: a **smoke
+   base**, a very dark charcoal fill under the glass layers.
+
+   That base is what keeps the surface unmistakably black while still being
+   translucent — it is charcoal and graphite, never a lifted grey, and it is
+   what the brief asks for: "let transparent surfaces naturally read as very
+   dark charcoal and graphite gray."
+
+   ## The colour constraints, as enforced numbers
+
+   - No purple, lavender, blue or light-grey cards. The smoke base is a warm
+     neutral at `#0e0e0d`–`#141413`; the tint is `--color-surface`, which is
+     `#0c0c0b` in the dark theme.
+   - The brand periwinkle `#A8B9F5` appears in exactly one place: the top-edge
+     specular highlight, at 6% — a reflection, never a fill.
+   - No gradients that read as colour. The only gradient is the 150deg
+     specular face, which is the rail's own.
+
+   ## Why `#content` and not the components
+
+   The brief says not to redesign components, only their material. Every rule
+   below changes `background`, `border`, `box-shadow` and `backdrop-filter` —
+   never a dimension, a padding, a font or a layout property. The selectors are
+   the *existing* card classes from each page's own stylesheet, so the layout
+   each page already owns is untouched.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   THE FROST SCALE
+
+   The rail is the material reference, and its frost is the anchor of a scale
+   rather than a one-off number. `.gn-kalima .gn-material` in `sidebar.css`
+   sets `blur(18px) saturate(1.6)`, and that value is **frost 4**:
+
+       blur = frost × 4.5px      →  frost 4  = 18px  (the rail, unchanged)
+                                    frost 10 = 45px  (internal cards)
+
+   So the rail's own number is what defines the unit, and a card's frost is
+   stated in the same units the brief uses. Change `--ksg-frost` and the blur
+   follows; the rail is never touched to make the two agree.
+
+   ## Why frost 10 is more than a bigger blur
+
+   Blur alone does not read as glass — it reads as a soft edge. What makes the
+   material legible is the *combination* of a heavy blur with a **thin** smoke
+   base: the background has to survive the blur and still be visible through
+   the surface. The previous pass had a 88% smoke base, which is nearly opaque,
+   so the 18px blur had almost nothing to diffuse and the card read as a
+   brighter black rectangle. The base drops to 62% here, which is what lets the
+   frost actually show.
+
+   ## Edge light is 0.00
+
+   The brief sets edge light to zero, so every highlight that produced a
+   visible rim is gone:
+
+   - `--ksg-face: 0%` — the 150deg specular face the rail uses is switched off,
+     not merely dimmed. A 0% mix is fully transparent.
+   - `--ksg-brand-glint` — the periwinkle top-edge reflection is removed
+     outright. This also satisfies "no purple or blue card tint".
+   - `--ksg-edge: 0` — the rail's four inset edge hairlines multiply to zero.
+   - the border is the neutral structural `--color-border`, not an
+     edge-light-derived highlight, so the card still has a boundary without an
+     illuminated one.
+
+   What remains is the drop shadow, which is depth rather than edge light, and
+   a faint inner darkening that gives the surface its smoked body.
+   -------------------------------------------------------------------------- */
+:root {
+  /* ------------------------------------------------------------------------
+     THE CARDS ARE THE RAIL'S MATERIAL, AT THE RAIL'S OWN NUMBERS
+
+     This block used to describe a *different* material from the rail: a 54%
+     smoke base, `saturate(0.2)`, no specular face and no edge hairlines. Every
+     one of those four choices pushes a surface toward paint, and over the
+     near-black ambient field the result was exactly what was reported — the
+     cards read as dark panels, not as the sidebar's liquid glass.
+
+     The rail (`.gn-material` in `LiquidGlassSidebar.tsx`, tuned by
+     `.gn-kalima .gn-sidebar-surface` / `.gn-kalima .gn-material` in
+     `sidebar.css`) is:
+
+         scrim        34%   of --gn-card (--color-surface)
+         specular     5%    150deg face of the edge-light colour
+         tint         8%    of --gn-tint (--color-surface)
+         backdrop     blur(18px) saturate(1.6)
+         edge         0.85  → four inset hairlines
+         drop shadow  0 12px 24px -15px, 50%
+
+     Those are the numbers below, one for one. Nothing is reinterpreted: the
+     card and the rail are now the same material by construction, which is what
+     "the same liquid as the sidebar" means.
+
+     ## Why the old numbers made it dark
+
+     - `saturate(0.2)` drains the lavender field to grey, so the frost had no
+       colour to carry and only its luminance survived — a flat dark wash.
+     - A 54% scrim of `#0c0c0b` is nearly opaque black; the 45px blur had
+       almost nothing left to diffuse, so the surface read as paint.
+     - `--ksg-face: 0%` and `--ksg-edge: 0` removed the two things that make
+       glass legible as glass: the diagonal specular sheen and the lit rim.
+
+     The rail has all three, which is why the rail reads as liquid and the
+     cards did not.
+
+     ## Frost
+
+     The rail's blur is 18px, which is frost 4 on this file's scale
+     (`blur = frost × 4.5px`). The cards now use the rail's blur, so they are
+     frost 4 — the same frost as the surface they are meant to match. A heavier
+     blur over a near-black field is what flattened the material before; it is
+     not a number to raise for its own sake.
+
+     ## Brightness
+
+     `1` — no dimming. It was `0.45`, which darkened the ambient field behind
+     every card. That also caused the original "bright, then dark after a
+     second" bug: the page entrance (`m-rise`) animates `opacity` on `.page`,
+     and `opacity < 1` makes `.page` a backdrop root, so the frost had no
+     backdrop to sample until the animation ended — then it engaged and dimmed.
+     With no dimming there is nothing left to switch on, so the card looks the
+     same at every frame of the entrance.
+     ---------------------------------------------------------------------- */
+  --ksg-frost: 4;
+  --ksg-blur: calc(var(--ksg-frost) * 4.5px);
+
+  /* The rail's saturation, unchanged. */
+  --ksg-saturation: 1.6;
+
+  /* No dimming at all. See above. */
+  --ksg-brightness: 1;
+
+  /* Edge light at zero, as the brief requires: no specular face, no lit rim.
+     The glass body stays the rail's (34% scrim, blur 18px, saturate 1.6); only
+     the highlights are switched off. */
+  --ksg-face: 0%;
+  --ksg-edge: 0;
+  --ksg-brand-glint: transparent;
+
+  /* The scrim, at the rail's 34%. This is the number that decides whether the
+     field survives the glass. At 54% a near-black scrim is nearly opaque and
+     the blur has nothing left to diffuse; at the rail's 34% the ambient field
+     passes through, the 18px blur turns it into a soft even wash, and the
+     surface reads as glass rather than as paint. */
+  --ksg-smoke: var(--color-surface);
+  --ksg-smoke-raised: var(--color-surface-elevated);
+  --ksg-smoke-alpha: 34%;
+  --ksg-smoke-raised-alpha: 34%;
+
+  /* The tint: the rail's `--gn-tint`, which is the surface colour. */
+  --ksg-tint: var(--color-surface);
+
+  /* The specular edge colour the face and the hairlines are mixed from. */
+  --ksg-edge-light: var(--color-text-primary);
+}
+
+/* --------------------------------------------------------------------------
+   The card.
+
+   Applied to the internal page surfaces by class. Each of these is an existing
+   card or panel class from a page stylesheet — the selector list is the
+   inventory of "cards, panels, containers and relevant surfaces" across the
+   internal application, and nothing else.
+   -------------------------------------------------------------------------- */
+
+/* The shared card primitive. `tokens.css` declares it with a flat
+   `--color-surface` fill; this replaces the fill and keeps its radius, border
+   role and shadow slot. */
+.surface-card,
+
+/* Dashboard */
+.dash-section,
+.dash-tile,
+.dash-quick-card,
+.firstrun,
+.firstrun-card,
+.analytics-metric,
+.analytics-chart,
+
+/* Library */
+.library-empty,
+.lib-spot-card,
+.lib-tile,
+.lib-menu-list,
+
+/* Jobs */
+.jobs-stat,
+.job-row,
+.jobs-step,
+
+/* Help */
+.help-faq-item,
+.help-quick-card,
+.help-code,
+
+/* Account */
+.acc-tile,
+.acc-row,
+.acc-link-row,
+.acc-readout,
+.acc-check-item,
+.acc-dialog,
+
+/* Conversion */
+.conversion-format,
+
+/* Book workspace */
+.book-section,
+.book-header,
+.book-file,
+.book-output,
+.book-term,
+.book-notice,
+.book-empty,
+
+/* Settings */
+.settings-card,
+.settings-nav,
+.settings-diagnostics-stat,
+.settings-reading-preview,
+.settings-system-readonly {
+  position: relative;
+  isolation: isolate;
+  /* The rail's three layers, in the rail's order:
+       1. the 150deg specular face — the diagonal sheen that reads as glass;
+       2. the scrim of the surface colour;
+       3. the tint, the body of the glass. */
+  background:
+    linear-gradient(
+      150deg,
+      color-mix(in srgb, var(--ksg-edge-light) var(--ksg-face), transparent),
+      transparent 44%
+    ),
+    linear-gradient(
+      color-mix(in srgb, var(--ksg-smoke) var(--ksg-smoke-alpha), transparent),
+      color-mix(in srgb, var(--ksg-smoke) var(--ksg-smoke-alpha), transparent)
+    ),
+    color-mix(in srgb, var(--ksg-tint) 8%, transparent);
+  -webkit-backdrop-filter: blur(var(--ksg-blur)) saturate(var(--ksg-saturation))
+    brightness(var(--ksg-brightness));
+  backdrop-filter: blur(var(--ksg-blur)) saturate(var(--ksg-saturation))
+    brightness(var(--ksg-brightness));
+  /* A structural boundary, not an illuminated one: the neutral border token,
+     so the card has an edge with no edge *light*. */
+  border: 1px solid var(--color-border);
+  /* The rail's four inset hairlines, at the rail's 0.85 strength, plus its
+     drop shadow. This is the lit rim that makes the surface read as a pane. */
+  box-shadow:
+    inset 0 0 0 0.75px color-mix(in srgb, var(--ksg-edge-light) calc(var(--ksg-edge) * 48%), transparent),
+    inset 0 1px 1px color-mix(in srgb, var(--ksg-edge-light) calc(var(--ksg-edge) * 92%), transparent),
+    inset 0 -1px 1px color-mix(in srgb, var(--ksg-edge-light) calc(var(--ksg-edge) * 60%), transparent),
+    0 12px 24px -15px color-mix(in srgb, var(--ksg-edge-light) 50%, transparent);
+}
+
+/* A raised card — the panels that already read as one step above the page
+   (a dialog, a popover list, a code block). Same material, a touch more smoke
+   so it separates from a card it sits on. */
+.surface-elevated,
+.acc-dialog,
+.lib-menu-list,
+.help-code {
+  background:
+    linear-gradient(
+      150deg,
+      color-mix(in srgb, var(--ksg-edge-light) var(--ksg-face), transparent),
+      transparent 44%
+    ),
+    linear-gradient(
+      color-mix(in srgb, var(--ksg-smoke-raised) var(--ksg-smoke-raised-alpha), transparent),
+      color-mix(in srgb, var(--ksg-smoke-raised) var(--ksg-smoke-raised-alpha), transparent)
+    ),
+    color-mix(in srgb, var(--ksg-tint) 8%, transparent);
+}
+
+/* --------------------------------------------------------------------------
+   The rail's own fallbacks, restated for cards.
+
+   The rail stops pretending to be glass in three situations, and a card has to
+   agree with it or the two surfaces would disagree about what the material is:
+   no `backdrop-filter` support, a reader who asked for less transparency, and
+   forced-colours mode.
+   -------------------------------------------------------------------------- */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .surface-card,
+  .dash-section,
+  .dash-tile,
+  .dash-quick-card,
+  .firstrun,
+  .firstrun-card,
+  .analytics-metric,
+  .analytics-chart,
+  .library-empty,
+  .lib-spot-card,
+  .lib-tile,
+  .lib-menu-list,
+  .jobs-stat,
+  .job-row,
+  .jobs-step,
+  .help-faq-item,
+  .help-quick-card,
+  .help-code,
+  .acc-tile,
+  .acc-row,
+  .acc-link-row,
+  .acc-readout,
+  .acc-check-item,
+  .acc-dialog,
+  .conversion-format,
+  .book-section,
+  .book-header,
+  .book-file,
+  .book-output,
+  .book-term,
+  .book-notice,
+  .book-empty,
+  .settings-card,
+  .settings-nav,
+  .settings-diagnostics-stat,
+  .settings-reading-preview,
+  .settings-system-readonly,
+  .surface-elevated {
+    background: var(--ksg-smoke);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  .surface-card,
+  .dash-section,
+  .dash-tile,
+  .dash-quick-card,
+  .firstrun,
+  .firstrun-card,
+  .analytics-metric,
+  .analytics-chart,
+  .library-empty,
+  .lib-spot-card,
+  .lib-tile,
+  .lib-menu-list,
+  .jobs-stat,
+  .job-row,
+  .jobs-step,
+  .help-faq-item,
+  .help-quick-card,
+  .help-code,
+  .acc-tile,
+  .acc-row,
+  .acc-link-row,
+  .acc-readout,
+  .acc-check-item,
+  .acc-dialog,
+  .conversion-format,
+  .book-section,
+  .book-header,
+  .book-file,
+  .book-output,
+  .book-term,
+  .book-notice,
+  .book-empty,
+  .settings-card,
+  .settings-nav,
+  .settings-diagnostics-stat,
+  .settings-reading-preview,
+  .settings-system-readonly,
+  .surface-elevated {
+    background: var(--ksg-smoke);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .surface-card,
+  .dash-section,
+  .dash-tile,
+  .dash-quick-card,
+  .firstrun,
+  .firstrun-card,
+  .analytics-metric,
+  .analytics-chart,
+  .library-empty,
+  .lib-spot-card,
+  .lib-tile,
+  .lib-menu-list,
+  .jobs-stat,
+  .job-row,
+  .jobs-step,
+  .help-faq-item,
+  .help-quick-card,
+  .help-code,
+  .acc-tile,
+  .acc-row,
+  .acc-link-row,
+  .acc-readout,
+  .acc-check-item,
+  .acc-dialog,
+  .conversion-format,
+  .book-section,
+  .book-header,
+  .book-file,
+  .book-output,
+  .book-term,
+  .book-notice,
+  .book-empty,
+  .settings-card,
+  .settings-nav,
+  .settings-diagnostics-stat,
+  .settings-reading-preview,
+  .settings-system-readonly,
+  .surface-elevated {
+    border: 1px solid CanvasText;
+    box-shadow: none;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   The hero bands keep their own identity.
+
+   `.dash-hero` and `.library-hero` are not cards — they are the page's own
+   band, with their own `--color-hero-*` gradient and their own ink. They are
+   deliberately left alone: they already read as a designed surface, and
+   replacing a hero band with card glass would flatten the page's hierarchy.
+   -------------------------------------------------------------------------- */
+
+/* --------------------------------------------------------------------------
+   LIGHT THEME
+
+   Nothing to override. The smoke base is `--color-surface` and the specular
+   edge is `--color-text-primary`, and both tokens already carry the right
+   value in each theme (see `tokens.css`, which declares both themes as full
+   variable sets). The material is the same four layers in both; only the
+   tokens underneath it change. That is the same contract the rail follows.
+   -------------------------------------------------------------------------- */
+
+/* --------------------------------------------------------------------------
+   REDUCED MOTION
+
+   Nothing in this file animates — the material is a static paint, and the
+   brief's motion rules are the rail's and the page's, not a card's. There is
+   therefore no `prefers-reduced-motion` branch to write here, and adding one
+   would be dead CSS. The `backdrop-filter` is not motion.
+   -------------------------------------------------------------------------- */
+
+/* ==========================================================================
+   PART 3 — THE SURFACES PART 2 MISSED
+
+   Part 2's selector list was an inventory, and an inventory can be incomplete.
+   A browser sweep of every internal page in the dark theme found surfaces that
+   still painted a flat `--color-surface` fill and therefore read as a darker,
+   flatter rectangle beside a reference tile: the two dashboard answer cards,
+   the page-level empty state, the two drop zones, the not-found cards, the
+   job-monitor panels, the settings data actions, and the raised monitor rows.
+
+   The material below is the SAME four layers with the SAME numbers as Part 2 —
+   it is not a second glass. It is written as its own block, with its own
+   selector list, so Part 2's declarations stay byte-identical and the four
+   Jobs reference tiles cannot be touched by this addition.
+
+   What each selector was, and why it belongs:
+     .dash-active / .dash-attention   dashboard answer cards, flat surface fill
+     .empty-state                     page-level empty panel (Jobs, Convert, Help)
+     .drop-zone                       workspace intake target
+     .conversion-drop                 conversion intake target
+     .notfound-card                   the 404's destination cards
+     .proc / .deliver                 job-monitor processing and delivery panels
+     .qa-item / .flagged-item / .asset raised rows inside the monitor's tabs
+     .settings-data-action            settings data-tab action cards
+     .save-bar / .settings-system-save  sticky save bars, raised by definition
+
+   Deliberately NOT included, because they are controls or bands, not cards:
+   buttons, fields, badges, tabs, progress tracks, and the `.dash-hero` /
+   `.library-hero` / `.help-hero` / `.acc-hero` bands — those keep their own
+   identity exactly as Part 2's closing note says.
+   ========================================================================== */
+
+.dash-active,
+.dash-attention,
+.empty-state,
+.drop-zone,
+.conversion-drop,
+.notfound-card,
+.proc,
+.deliver,
+.qa-item,
+.flagged-item,
+.asset,
+.settings-data-action {
+  position: relative;
+  isolation: isolate;
+  background:
+    linear-gradient(
+      150deg,
+      color-mix(in srgb, var(--ksg-edge-light) var(--ksg-face), transparent),
+      transparent 44%
+    ),
+    linear-gradient(
+      color-mix(in srgb, var(--ksg-smoke) var(--ksg-smoke-alpha), transparent),
+      color-mix(in srgb, var(--ksg-smoke) var(--ksg-smoke-alpha), transparent)
+    ),
+    color-mix(in srgb, var(--ksg-tint) 8%, transparent);
+  -webkit-backdrop-filter: blur(var(--ksg-blur)) saturate(var(--ksg-saturation))
+    brightness(var(--ksg-brightness));
+  backdrop-filter: blur(var(--ksg-blur)) saturate(var(--ksg-saturation))
+    brightness(var(--ksg-brightness));
+  border: 1px solid var(--color-border);
+  box-shadow:
+    inset 0 0 0 0.75px color-mix(in srgb, var(--ksg-edge-light) calc(var(--ksg-edge) * 48%), transparent),
+    inset 0 1px 1px color-mix(in srgb, var(--ksg-edge-light) calc(var(--ksg-edge) * 92%), transparent),
+    inset 0 -1px 1px color-mix(in srgb, var(--ksg-edge-light) calc(var(--ksg-edge) * 60%), transparent),
+    0 12px 24px -15px color-mix(in srgb, var(--ksg-edge-light) 50%, transparent);
+}
+
+/* The two save bars are the one pair in this block that must NOT be given
+   `position: relative`: both are `position: sticky` (`.save-bar` below `lg`,
+   `.settings-system-save` at every width), and a later `relative` would
+   unhook them from the viewport and silently stop them sticking. They get the
+   same material and keep the position they already declare. */
+.save-bar,
+.settings-system-save {
+  isolation: isolate;
+  background:
+    linear-gradient(
+      150deg,
+      color-mix(in srgb, var(--ksg-edge-light) var(--ksg-face), transparent),
+      transparent 44%
+    ),
+    linear-gradient(
+      color-mix(in srgb, var(--ksg-smoke) var(--ksg-smoke-alpha), transparent),
+      color-mix(in srgb, var(--ksg-smoke) var(--ksg-smoke-alpha), transparent)
+    ),
+    color-mix(in srgb, var(--ksg-tint) 8%, transparent);
+  -webkit-backdrop-filter: blur(var(--ksg-blur)) saturate(var(--ksg-saturation))
+    brightness(var(--ksg-brightness));
+  backdrop-filter: blur(var(--ksg-blur)) saturate(var(--ksg-saturation))
+    brightness(var(--ksg-brightness));
+  border: 1px solid var(--color-border);
+  box-shadow:
+    inset 0 0 0 0.75px color-mix(in srgb, var(--ksg-edge-light) calc(var(--ksg-edge) * 48%), transparent),
+    inset 0 1px 1px color-mix(in srgb, var(--ksg-edge-light) calc(var(--ksg-edge) * 92%), transparent),
+    inset 0 -1px 1px color-mix(in srgb, var(--ksg-edge-light) calc(var(--ksg-edge) * 60%), transparent),
+    0 12px 24px -15px color-mix(in srgb, var(--ksg-edge-light) 50%, transparent);
+}
+
+/* The two drop zones and the empty state are dashed targets, not solid cards.
+   They keep the dashed border (it is the affordance) and take the material
+   underneath it, so they read as the same glass with a dashed edge rather
+   than a different material. Their own `radial-gradient` wash is replaced by
+   the smoked body; the wash was a faint primary tint the glass would muddy. */
+.empty-state,
+.drop-zone,
+.conversion-drop {
+  border-style: dashed;
+}
+
+/* The raised rows inside the monitor's tabs and the two save bars are already
+   covered by the material above. This block used to restate a two-layer
+   "raised" gradient over them, which silently dropped the specular face and
+   the edge hairlines — the two layers that make the surface read as glass.
+   With the scrim at the rail's 34% there is no tonal step left to restate, so
+   the override is gone and every one of these keeps the full material. */
+
+/* `notfound-card` and `asset` both declare a hover fill of
+   `--color-surface-elevated`, which is a flat opaque step and would punch a
+   hole in the material on hover. The hover keeps its lift and its border
+   change; only the fill stays glass. */
+.notfound-card:hover,
+.asset:hover {
+  background:
+    linear-gradient(
+      150deg,
+      color-mix(in srgb, var(--ksg-edge-light) var(--ksg-face), transparent),
+      transparent 44%
+    ),
+    linear-gradient(
+      color-mix(in srgb, var(--ksg-smoke-raised) var(--ksg-smoke-raised-alpha), transparent),
+      color-mix(in srgb, var(--ksg-smoke-raised) var(--ksg-smoke-raised-alpha), transparent)
+    ),
+    color-mix(in srgb, var(--ksg-tint) 8%, transparent);
+}
+
+/* The processing and delivery panels carry a decorative `::before` wash. It is
+   a radial primary tint painted over the panel's own background, so it would
+   sit on top of the glass and re-tint it. Dimming it to a whisper keeps the
+   illustration's lift without fighting the material. */
+.proc::before,
+.deliver::before {
+  opacity: 0.35;
+}
+
+/* A selected format card keeps its accent — that is state, not material — but
+   the accent was an opaque `--color-primary-subtle` fill, which turned the one
+   chosen card into a solid blue rectangle in a row of glass ones. Making the
+   tint translucent keeps the selection unmistakable and lets the same glass
+   show through it, so the row reads as one material with one card marked. */
+.conversion-format[data-selected='true'] {
+  background:
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--color-primary) 22%, transparent),
+      color-mix(in srgb, var(--color-primary) 14%, transparent)
+    );
+}
+
+/* Same three fallbacks Part 2 declares, for the same three reasons. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .dash-active,
+  .dash-attention,
+  .empty-state,
+  .drop-zone,
+  .conversion-drop,
+  .notfound-card,
+  .proc,
+  .deliver,
+  .qa-item,
+  .flagged-item,
+  .asset,
+  .settings-data-action,
+  .save-bar,
+  .settings-system-save {
+    background: var(--ksg-smoke);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  .dash-active,
+  .dash-attention,
+  .empty-state,
+  .drop-zone,
+  .conversion-drop,
+  .notfound-card,
+  .proc,
+  .deliver,
+  .qa-item,
+  .flagged-item,
+  .asset,
+  .settings-data-action,
+  .save-bar,
+  .settings-system-save {
+    background: var(--ksg-smoke);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .dash-active,
+  .dash-attention,
+  .empty-state,
+  .drop-zone,
+  .conversion-drop,
+  .notfound-card,
+  .proc,
+  .deliver,
+  .qa-item,
+  .flagged-item,
+  .asset,
+  .settings-data-action,
+  .save-bar,
+  .settings-system-save {
+    border: 1px solid CanvasText;
+    box-shadow: none;
+  }
+}

@@ -12,6 +12,7 @@
 import { useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import type { StringKey } from '@/i18n/fa.ts'
+import { useSlidingIndicator } from '@/hooks/useSlidingIndicator'
 import {
   ArrowRightIcon,
   CheckIcon,
@@ -48,6 +49,7 @@ const STAGES: readonly Stage[] = [
 export function ShowcaseSection({ t }: Props) {
   const [active, setActive] = useState(0)
   const tabs = useRef<Array<HTMLButtonElement | null>>([])
+  const tablist = useSlidingIndicator<HTMLDivElement>(active)
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     const last = STAGES.length - 1
@@ -78,7 +80,21 @@ export function ShowcaseSection({ t }: Props) {
           <p className="k-section-lead">{t('landing.showcase.sub')}</p>
         </div>
 
-        <div className="k-tabs" role="tablist" aria-label={t('landing.showcase.eyebrow')} onKeyDown={onKeyDown}>
+        <div
+          className="k-tabs"
+          role="tablist"
+          aria-label={t('landing.showcase.eyebrow')}
+          onKeyDown={onKeyDown}
+          ref={tablist}
+        >
+          {/*
+            One indicator for the whole strip, positioned by the hook. It is a
+            sibling of the tabs rather than a child of each, so switching tabs
+            moves one mark instead of blinking two. `aria-hidden` because the
+            selection is already carried by `aria-selected`; this is the visual
+            statement of the same fact.
+          */}
+          <span className="k-tabs-indicator" aria-hidden="true" />
           {STAGES.map((item, index) => (
             <button
               key={item.id}
@@ -92,6 +108,7 @@ export function ShowcaseSection({ t }: Props) {
               aria-controls={`panel-${item.id}`}
               tabIndex={index === active ? 0 : -1}
               className="k-tab"
+              data-ind-item
               onClick={() => setActive(index)}
             >
               <span className="k-tab-index">{String(index + 1).padStart(2, '0')}</span>
@@ -108,7 +125,15 @@ export function ShowcaseSection({ t }: Props) {
           aria-labelledby={`tab-${stage.id}`}
           tabIndex={0}
         >
-          <div className="k-stage-copy">
+          {/*
+            The panel remounts on every tab change (the `key`), so these
+            entrance styles re-run each time and the panel is choreographed
+            rather than swapped. The copy leads and the artefact follows a beat
+            behind it: the sentence is the argument, and the interface is the
+            evidence for it. Both are CSS animations on the panel's own
+            remount, so nothing here is state or a timer.
+          */}
+          <div className="k-stage-copy" data-stage-in="copy">
             <p className="k-stage-kicker">{t(stage.kicker)}</p>
             <h3>{t(stage.title)}</h3>
             <p className="k-stage-body">{t(stage.body)}</p>
@@ -124,7 +149,7 @@ export function ShowcaseSection({ t }: Props) {
             </ul>
           </div>
 
-          <div className="k-stage-art">
+          <div className="k-stage-art" data-stage-in="art">
             {active === 0 ? <IntakeArt t={t} /> : null}
             {active === 1 ? <CalibrationArt t={t} /> : null}
             {active === 2 ? <MonitorArt t={t} /> : null}

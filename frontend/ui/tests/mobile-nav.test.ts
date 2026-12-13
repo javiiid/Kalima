@@ -178,7 +178,7 @@ describe('the theme switch is in the bar, and is not a destination', () => {
      * rendering it — a test that passed while the thing it named was gone. */
     const rail = shell.slice(shell.indexOf('export function Sidebar({ rail }'))
     assert.ok(
-      /<AccountControl\s+visuallyCollapsed=\{visuallyCollapsed\}\s*\/>/.test(rail),
+      /<AccountControl\s+visuallyCollapsed=\{rail\.visuallyCollapsed\}\s*\/>/.test(rail),
       'the rail footer has no account control',
     )
     assert.ok(
@@ -223,7 +223,15 @@ describe('the bar and the rail are declared together', () => {
   it('the rail reads the same list', () => {
     const shell = readFileSync(new URL('../src/components/AppShell.tsx', import.meta.url), 'utf8')
     assert.ok(/from '\.\/nav'/.test(shell), 'AppShell does not import the shared model')
-    assert.ok(/\bNAV\.map\(/.test(shell), 'the rail does not map over NAV')
+    // The rail renders `NAV_GROUPS`, derived from `NAV` in `nav.ts`. The
+    // invariant is unchanged — the rail cannot offer a destination the model
+    // does not declare — so the assertion follows the data one hop.
+    assert.ok(/\bNAV_GROUPS\b/.test(shell), 'the rail does not read NAV_GROUPS')
+    const nav = readFileSync(new URL('../src/components/nav.ts', import.meta.url), 'utf8')
+    assert.ok(
+      /export const NAV_GROUPS[\s\S]*?pick\(WORK_ROUTES\)/.test(nav),
+      'NAV_GROUPS is not derived from NAV by route',
+    )
   })
 })
 
@@ -235,7 +243,10 @@ describe('both navigations are in the tree, one of them hidden', () => {
     // see. `hidden` takes it out of the accessibility tree.
     const shell = readFileSync(new URL('../src/components/AppShell.tsx', import.meta.url), 'utf8')
     const bar = readFileSync(new URL('../src/components/MobileNav.tsx', import.meta.url), 'utf8')
-    assert.ok(/hidden[^\n]*lg:flex/.test(shell), 'the rail is not hidden below lg')
+    // The glass panel is a block-level `<motion.nav>` with its own internal
+    // flex, so the aside is `lg:block`. What matters is the same: `hidden`
+    // (not `visibility`) below lg, so the landmark leaves the a11y tree.
+    assert.ok(/hidden[^\n]*lg:block/.test(shell), 'the rail is not hidden below lg')
     assert.ok(/lg:hidden/.test(bar), 'the bar is not hidden above lg')
   })
 

@@ -77,6 +77,16 @@ import { initials } from '@/lib/account.ts'
 import { useTheme, type ThemeChoice } from '@/hooks/useTheme'
 import { useLanguage } from '@/i18n/useLanguage.ts'
 import type { StringKey } from '@/i18n/fa.ts'
+import {
+  ChevronDown,
+  ChevronUp,
+  LogOut,
+  Monitor,
+  Moon,
+  Settings,
+  Sun,
+  User,
+} from 'lucide-react'
 import { Menu, MenuItem, MenuLabel, MenuRadioItem, MenuSeparator } from '@/components/ui/Menu'
 import { Tooltip } from '@/components/ui/Tooltip'
 
@@ -84,75 +94,48 @@ import { Tooltip } from '@/components/ui/Tooltip'
 /* Glyphs — the rail's own 24px / 1.75 stroke, so the menu matches it  */
 /* ------------------------------------------------------------------ */
 
+/*
+  These are `lucide-react` icons, not hand-drawn paths: the rail already draws
+  its chevrons and brand mark from the package, and the menu rows were the last
+  place in the shell carrying a private copy of the same drawings. The stroke
+  weight is passed explicitly because Lucide defaults to 2 and the rail draws at
+  1.75 — a menu glyph a quarter-stroke heavier than the destination beside it is
+  visible at 16px.
+*/
+
+const MENU_GLYPH = 16
+const MENU_STROKE = 1.75
+
 function UserIcon() {
-  return (
-    <svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
-      <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-      <circle cx="12" cy="7" r="4" />
-    </svg>
-  )
+  return <User size={MENU_GLYPH} strokeWidth={MENU_STROKE} aria-hidden="true" focusable="false" />
 }
 
 function GearIcon() {
-  return (
-    <svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
-      <circle cx="12" cy="12" r="3" />
-      <path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.11-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.55-1.11 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34H9a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V9a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z" />
-    </svg>
-  )
+  return <Settings size={MENU_GLYPH} strokeWidth={MENU_STROKE} aria-hidden="true" focusable="false" />
 }
 
-
-
 function LogOutIcon() {
-  return (
-    <svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
-      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-      <path d="m16 17 5-5-5-5M21 12H9" />
-    </svg>
-  )
+  return <LogOut size={MENU_GLYPH} strokeWidth={MENU_STROKE} aria-hidden="true" focusable="false" />
 }
 
 function ChevronUpIcon() {
-  return (
-    <svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
-      <path d="m18 15-6-6-6 6" />
-    </svg>
-  )
+  return <ChevronUp size={14} strokeWidth={2} aria-hidden="true" focusable="false" />
 }
 
 function ChevronDownIcon() {
-  return (
-    <svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
-      <path d="m6 9 6 6 6-6" />
-    </svg>
-  )
+  return <ChevronDown size={14} strokeWidth={2} aria-hidden="true" focusable="false" />
 }
 
 function SunIcon() {
-  return (
-    <svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
-      <circle cx="12" cy="12" r="4" />
-      <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
-    </svg>
-  )
+  return <Sun size={MENU_GLYPH} strokeWidth={MENU_STROKE} aria-hidden="true" focusable="false" />
 }
 
 function MoonIcon() {
-  return (
-    <svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
-      <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
-    </svg>
-  )
+  return <Moon size={MENU_GLYPH} strokeWidth={MENU_STROKE} aria-hidden="true" focusable="false" />
 }
 
 function SystemIcon() {
-  return (
-    <svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
-      <rect x="2" y="4" width="20" height="13" rx="2" />
-      <path d="M8 21h8M12 17v4" />
-    </svg>
-  )
+  return <Monitor size={MENU_GLYPH} strokeWidth={MENU_STROKE} aria-hidden="true" focusable="false" />
 }
 
 const THEME_OPTIONS: ReadonlyArray<{ value: ThemeChoice; labelKey: StringKey; icon: () => React.ReactElement }> = [
@@ -265,10 +248,12 @@ export function AccountMenu({ collapsed = false }: { collapsed?: boolean }) {
           <span className="rail-account-head-avatar" aria-hidden="true">
             {avatar}
           </span>
-          <span className="min-w-0">
+          <span className="rail-account-head-text">
             <span className="rail-account-head-name">{name}</span>
             {user?.email ? (
-              <span className="rail-account-head-mail">{user.email}</span>
+              <span className="rail-account-head-mail" dir="ltr">
+                {user.email}
+              </span>
             ) : null}
           </span>
         </div>

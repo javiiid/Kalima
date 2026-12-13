@@ -347,7 +347,14 @@ export function WorkspacePage() {
             data-dragging={dragging ? 'true' : 'false'}
             style={{
               borderColor: dragging ? 'var(--color-primary)' : 'var(--color-border-strong)',
-              background: dragging ? 'var(--color-primary-subtle)' : 'var(--color-surface)',
+              /* The resting fill is the shared glass material, owned by
+                 `surfaces.css`; setting it here would be an inline style and
+                 would outrank the material. Only the drag feedback is inline,
+                 and it is a translucent tint so the glass still reads through
+                 it. */
+              background: dragging
+                ? 'color-mix(in srgb, var(--color-primary) 18%, transparent)'
+                : undefined,
             }}
             onDragOver={(event) => {
               event.preventDefault()

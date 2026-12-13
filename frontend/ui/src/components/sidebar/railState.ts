@@ -63,6 +63,17 @@ export const RAIL_WIDTH_EXPANDED = 240
 export const RAIL_WIDTH_COLLAPSED = 76
 
 /**
+ * The rail's inline padding, in px — `ps-2` on the `<aside>` that holds it.
+ *
+ * The panel is inset from the viewport edge by this much so the glass has
+ * somewhere to breathe, which means the space the rail actually occupies is
+ * the panel's width *plus* this padding. The content offset has to clear the
+ * whole footprint: publishing only the panel width leaves the panel's outer
+ * 8px sitting under the content's edge.
+ */
+export const RAIL_INSET = 8
+
+/**
  * The width the rail should animate to.
  *
  * `collapsed && !hovered` — RIVA's `displayedCollapsed`, negated. Written as a

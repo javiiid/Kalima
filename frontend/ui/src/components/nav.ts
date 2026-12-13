@@ -104,3 +104,71 @@ export const MOBILE_NAV: readonly NavItem[] = [
 export function primaryItem(items: readonly NavItem[]): NavItem | undefined {
   return items.find((item) => item.primary)
 }
+
+/**
+ * The rail's grouped shape.
+ *
+ * ## Why this is derived, not a second list
+ *
+ * The rail could carry its own hand-written group structure, and then it would
+ * be a third place that knows what destinations exist — after `NAV` and
+ * `MOBILE_NAV`. The moment one of them is edited the others silently disagree,
+ * which is exactly the failure `tests/mobile-nav.test.ts` was written to stop.
+ * So the groups are built from `NAV` by route, and a route that is not in `NAV`
+ * cannot appear in a group.
+ *
+ * ## Why two groups and not seven peers
+ *
+ * The reference's sidebar is built around grouped navigation, and Kalima's seven
+ * destinations genuinely split: four are places you work in, three are places you
+ * go to configure or get help. That is a real distinction a reader can use, not
+ * a decoration — and it is the reason the rail now has group headings at all.
+ *
+ * `account` is deliberately NOT in a group. It is the rail's footer control
+ * (`AccountMenu`), pinned below the scrolling list, so listing it twice would
+ * give one destination two active states.
+ *
+ * ## Why the labels are keys
+ *
+ * Same reason as `NAV`: `node --test` cannot render `t()`, and a group heading
+ * hardcoded in Persian would be wrong the moment the UI is in English. The
+ * component resolves these through the dictionary.
+ */
+export interface NavGroup {
+  /** The dictionary key for the heading. */
+  labelKey: 'shell.navGroupWork' | 'shell.navGroupMore'
+  items: readonly NavItem[]
+}
+
+/** The routes that make up each group, in rail order. */
+const WORK_ROUTES = ['/', '/workspace', '/convert', '/jobs', '/library'] as const
+const MORE_ROUTES = ['/help'] as const
+
+function pick(routes: readonly string[]): NavItem[] {
+  return routes
+    .map((route) => NAV.find((item) => item.to === route))
+    .filter((item): item is NavItem => item !== undefined)
+}
+
+/** The rail's groups, derived from `NAV`. */
+export const NAV_GROUPS: readonly NavGroup[] = [
+  { labelKey: 'shell.navGroupWork', items: pick(WORK_ROUTES) },
+  { labelKey: 'shell.navGroupMore', items: pick(MORE_ROUTES) },
+]
+
+/**
+ * The route id for a pathname, for the rail's `activeId`.
+ *
+ * `/jobs/abc123` is the monitor's detail view, so the monitor stays current.
+ * `/library/abc123` is a book, so the library stays current. Exact match wins
+ * first, then the longest prefix, so `/` never swallows every route.
+ */
+export function activeNavId(pathname: string): string | undefined {
+  const bare = pathname.replace(/\/+$/, '') || '/'
+  const exact = NAV.find((item) => item.to === bare)
+  if (exact) return exact.to
+  const prefixed = NAV
+    .filter((item) => item.to !== '/' && bare.startsWith(`${item.to}/`))
+    .sort((a, b) => b.to.length - a.to.length)
+  return prefixed[0]?.to
+}

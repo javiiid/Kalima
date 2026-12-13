@@ -30,6 +30,11 @@ import './styles/motion.css'
 // The rail's own layer: the Sidebar001 port's colours, its resize handle and
 // the live content offset. After motion.css because it owns `.sb-*` outright.
 import './styles/sidebar.css'
+// The internal application surfaces: the stacking fix that keeps page content
+// above the ambient field, and the Black Smoked Liquid Glass material for
+// internal cards. After sidebar.css so the material wins over the flat surface
+// fills in tokens.css. It never edits the rail -- see the file's header.
+import './styles/surfaces.css'
 
 // Must run before the first paint, otherwise a dark-mode user sees a white
 // flash while React boots -- and an English user sees an RTL flash.

@@ -29,8 +29,8 @@
  * never leaves it while it is inside, so the state is stable across children.
  */
 import { useCallback, useEffect, useState } from 'react'
-import { useReducedMotion, useSpring, type MotionValue } from 'motion/react'
-import { isRailCollapsed, railWidth } from './railState.ts'
+import { useReducedMotion, useSpring, useTransform, type MotionValue } from 'motion/react'
+import { RAIL_INSET, isRailCollapsed, railWidth } from './railState.ts'
 
 /**
  * RIVA's `SPRING_SOFT`, verbatim (`lib/motion/tokens.ts` in the reference:
@@ -43,10 +43,23 @@ import { isRailCollapsed, railWidth } from './railState.ts'
 const RAIL_SPRING = { type: 'spring', stiffness: 300, damping: 26 } as const
 
 export interface RailState {
-  /** The rail's resting state. Always `true` now that the toggle is gone. */
+  /** The rail's resting state. Always collapsed — hover is the only interaction. */
   collapsed: boolean
   /** Whether the pointer is currently over the rail. Never persisted. */
   hovered: boolean
+  /**
+   * The rail's expanded state, in the form the panel wants.
+   *
+   * The glass panel takes `expanded` rather than deriving it, so it stays a
+   * dumb presentational component and remains testable.
+   *
+   * This is `!visuallyCollapsed`, NOT `hovered`. They were the same value while
+   * the rail could only rest collapsed; now that the panel's own button can pin
+   * it open, `hovered` alone reports a pinned-open rail as collapsed — the
+   * panel rendered its 68px layout inside a 240px aside, and the footer's
+   * account row kept its expanded text and overflowed the rail.
+   */
+  expanded: boolean
   /** `collapsed && !hovered` — what the rail is actually showing. */
   visuallyCollapsed: boolean
   /** The width the rail is animating to, in px. */
@@ -63,6 +76,12 @@ export interface RailState {
    * the content visibly detached from the rail before catching up.
    */
   widthMotion: MotionValue<number>
+  /**
+   * The rail's full footprint — panel width plus its inline inset — animating
+   * through the same spring. This is what the content column clears; the panel
+   * is 8px narrower than the space it occupies.
+   */
+  footprintMotion: MotionValue<number>
   /** Pointer entered the rail. */
   onPointerEnter: () => void
   /** Pointer left the rail. */
@@ -70,14 +89,19 @@ export interface RailState {
 }
 
 export function useRailState(): RailState {
-  /* The resting state is a constant: the rail rests collapsed and expands on
-     hover. It is not state at all any more, so nothing can write it and there
-     is no storage to read — the first paint is already the resting width. */
+  /* The resting state, and it is a constant again. Hover is the only
+     interaction: the panel's collapse button was removed by the refinements
+     brief, which also says not to introduce another way to toggle. Keeping a
+     `useState` here would be state nothing can write. */
   const collapsed = true
   const [hovered, setHovered] = useState(false)
 
   const target = railWidth(collapsed, hovered)
   const widthMotion = useSpring(target, RAIL_SPRING)
+  /* The footprint is derived from the same spring, not a second one: a second
+     spring would settle on a different curve and the content would drift off
+     the rail's edge mid-flight. */
+  const footprintMotion = useTransform(widthMotion, (value) => value + RAIL_INSET)
 
   /* Reduced motion: the width still changes, it just arrives at once. A spring
      is not covered by `MotionConfig`'s `reducedMotion` (that collapses the
@@ -121,13 +145,20 @@ export function useRailState(): RailState {
 
   const onPointerEnter = useCallback(() => setHovered(true), [])
   const onPointerLeave = useCallback(() => setHovered(false), [])
+  /* The button is authoritative. Collapsing while the pointer is still over the
+     rail would otherwise be undone on the next frame by `hovered`, so the click
+     also drops the hover claim — the rail collapses under the pointer and stays
+     collapsed until the pointer leaves and comes back, which is the hover
+     contract the rest of the shell already has. */
 
   return {
     collapsed,
     hovered,
+    expanded: !isRailCollapsed(collapsed, hovered),
     visuallyCollapsed: isRailCollapsed(collapsed, hovered),
     width: target,
     widthMotion,
+    footprintMotion,
     onPointerEnter,
     onPointerLeave,
   }

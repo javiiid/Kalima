@@ -65,6 +65,12 @@
   --k-brand-ink: #0a0a0a;
   --k-brand-soft: rgba(168, 185, 245, 0.12);
   --k-brand-line: rgba(168, 185, 245, 0.34);
+  /* The highlighter wash. The landing's statement band paints a text
+     highlight behind a line of type, and a highlight is a different weight
+     from a surface tint: at 30% the brand reads as a marker stroke over ivory
+     text, where `--k-brand-soft`'s 12% would read as a card background. Same
+     hue, different job, so it gets its own role rather than a literal. */
+  --k-brand-wash: rgba(168, 185, 245, 0.26);
 
   /* --- status ------------------------------------------------------- */
   /* Unchanged. These are semantic, not brand: a warning must not read as a
@@ -95,6 +101,10 @@
      first in --k-font-fa, which every RTL sample opts into explicitly. */
   --k-font: 'Geist', 'Vazirmatn', system-ui, -apple-system, sans-serif;
   --k-font-fa: 'Vazirmatn', 'Geist', system-ui, -apple-system, sans-serif;
+  /* The landing's mono role. The statement band's readout is a file path and
+     a set of Markdown lines, and it has to read as a terminal rather than as
+     body copy. Points at the app's mono stack so there is one definition. */
+  --k-font-mono: var(--font-mono);
 
   /* --- rhythm ------------------------------------------------------- */
   --k-gutter: clamp(1.25rem, 4vw, 3rem);

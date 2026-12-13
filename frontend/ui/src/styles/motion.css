@@ -1311,16 +1311,26 @@ a.dash-tile:focus-visible::after {
 }
 
 /* The menu is wider than the rail: the rail is 15rem and the identity block
-   needs room for an address. `min-width` overrides the primitive's 12rem. */
+   needs room for an address. `min-width` overrides the primitive's 12rem.
+
+   The surface is rendered INSIDE the rail (it is anchored to the footer
+   trigger), so it inherits the rail's control rules. `sidebar.css` excludes
+   `.menu-item` from the rail's 44px square-button rule; this block owns the
+   rest of the composition — one row per item, the icon in a fixed column, the
+   label on one line, and the identity block aligned to the same grid. */
 .rail-account-menu {
   min-width: 16rem;
 }
 
+/* The identity block. The avatar and the text share one baseline grid with the
+   menu rows below, so the name, the address and every row label start at the
+   same inline offset. */
 .rail-account-head {
   display: flex;
   align-items: center;
   gap: var(--spacing-2);
   padding: var(--spacing-2);
+  min-inline-size: 0;
 }
 
 .rail-account-head-avatar {
@@ -1334,6 +1344,16 @@ a.dash-tile:focus-visible::after {
   color: var(--color-text-brand);
   font-size: var(--text-caption);
   font-weight: 600;
+}
+
+/* The identity text column. `min-inline-size: 0` is what lets the name and the
+   address ellipsise instead of widening the menu — the same `min-w-0` rule the
+   rest of the product follows. */
+.rail-account-head-text {
+  display: grid;
+  min-inline-size: 0;
+  gap: 2px;
+  line-height: 1.35;
 }
 
 .rail-account-head-name {
@@ -1353,6 +1373,9 @@ a.dash-tile:focus-visible::after {
   color: var(--color-text-muted);
   text-overflow: ellipsis;
   white-space: nowrap;
+  /* An address is Latin text in a possibly-RTL menu: `dir` on the element keeps
+     the ellipsis at the address's own end rather than the menu's. */
+  unicode-bidi: plaintext;
 }
 
 /* The rail's destinations.

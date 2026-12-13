@@ -669,3 +669,1395 @@
   flex: none;
   place-items: center;
 }
+
+/* ==========================================================================
+   THE LIQUID GLASS RAIL
+
+   Ported from the supplied "Liquid Glass Expandable Sidebar" (MIT, Troy
+   Lorents / Automate Flows). The reference ships its stylesheet as a template
+   string injected by a `<style>` element on every mount; it lives here instead,
+   beside the rail's other rules, so there is one owner of the rail's styling
+   and no duplicate stylesheet in the DOM.
+
+   WHAT THE GLASS IS, AND WHAT IT IS NOT
+   -------------------------------------
+   The reference's material is four layers, and all four are kept:
+
+     1. a diagonal specular face (`linear-gradient(150deg, …)` at 4–7%);
+     2. a scrim of the surface colour at 66%, so text stays legible over
+        whatever is behind the rail;
+     3. a tint at `--gn-opacity`, the actual body of the glass;
+     4. inset highlight/shadow hairlines on all four edges, which is what reads
+        as an edge rather than a flat panel.
+
+   What is NOT kept is the SVG `feDisplacementMap` refraction. The reference
+   builds a canvas edge map and feeds it to `backdrop-filter: url(#…)`, which
+   is Chrome-desktop only — the reference itself feature-detects it and notes
+   that "CSS glass remains available when SVG backdrop displacement is
+   unavailable". It is ~150 lines of canvas/SVG that re-runs on every resize,
+   and the blur/saturation/edge stack is what actually reads as glass. Dropped
+   deliberately, not by omission.
+
+   WHY THE COLOURS ARE KALIMA'S
+   ----------------------------
+   The reference names shadcn roles this project does not have (`--color-card`,
+   `--color-primary`, `--color-ring`). Each maps to the semantic token already
+   carrying that job. No hex, no Tailwind colour utilities — the repo's rule.
+
+   WHY EVERY PROPERTY IS LOGICAL
+   -----------------------------
+   Kalima is RTL by default and the rail sits on the inline-start edge — the
+   right in Persian, the left in English. `inline-size`, `padding-inline`,
+   `inset-inline-start` and `margin-inline-start` resolve per direction with no
+   JS and no `dir` branch, which is why the collapsed tooltips land on the
+   inward side in both languages.
+   ========================================================================== */
+
+.ks-sidebar {
+  /* The rail's own material, as custom properties so the glass layer below
+     reads as one block rather than seven magic numbers. */
+  --ks-scrim: 66%;
+  --ks-face: 5%;
+  --ks-blur: 14px;
+  --ks-saturation: 1.25;
+  --ks-edge: 0.85;
+
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  block-size: 100%;
+  padding: var(--spacing-3);
+  border-radius: var(--radius-panel);
+  color: var(--color-text-primary);
+  font: inherit;
+  min-inline-size: 0;
+  /* A collapsed rail is 4.5rem: the 44px control plus the rail's own padding.
+     The reference's 68px is the same idea at its own spacing scale. */
+  min-block-size: 0;
+}
+
+.ks-sidebar *,
+.ks-sidebar *::before,
+.ks-sidebar *::after {
+  box-sizing: border-box;
+}
+
+.ks-sidebar [hidden] {
+  display: none !important;
+}
+
+.ks-sidebar a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.ks-sidebar button,
+.ks-sidebar input {
+  font: inherit;
+  color: inherit;
+}
+
+.ks-sidebar button {
+  cursor: pointer;
+}
+
+/* ── The material ────────────────────────────────────────────────────────── */
+
+.ks-sidebar-surface {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background:
+    linear-gradient(
+      150deg,
+      color-mix(in srgb, var(--color-surface-elevated) var(--ks-face), transparent),
+      transparent 44%
+    ),
+    linear-gradient(
+      color-mix(in srgb, var(--color-surface) var(--ks-scrim), transparent),
+      color-mix(in srgb, var(--color-surface) var(--ks-scrim), transparent)
+    ),
+    color-mix(in srgb, var(--color-surface) 92%, transparent);
+  -webkit-backdrop-filter: blur(var(--ks-blur)) saturate(var(--ks-saturation));
+  backdrop-filter: blur(var(--ks-blur)) saturate(var(--ks-saturation));
+  box-shadow:
+    inset 0 0 0 0.75px color-mix(in srgb, var(--color-border) calc(var(--ks-edge) * 100%), transparent),
+    inset 0 1px 1px color-mix(in srgb, var(--color-surface-elevated) calc(var(--ks-edge) * 90%), transparent),
+    inset 0 -1px 1px color-mix(in srgb, var(--color-border) calc(var(--ks-edge) * 70%), transparent),
+    0 12px 24px -15px color-mix(in srgb, var(--color-text-primary) 22%, transparent);
+}
+
+/* Every child sits above the surface. */
+.ks-sidebar > :not(.ks-sidebar-surface) {
+  position: relative;
+}
+
+/* Without backdrop-filter the material would be a translucent panel over
+   whatever is behind it, which is unreadable. Fall back to the solid surface. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .ks-sidebar-surface {
+    background: var(--color-surface);
+  }
+}
+
+/* Reduced transparency, high contrast and forced colours all mean the same
+   thing here: stop pretending to be glass and be a panel. */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  .ks-sidebar-surface {
+    background: var(--color-surface);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .ks-sidebar-surface {
+    border: 1px solid CanvasText;
+    box-shadow: none;
+  }
+}
+
+/* ── Focus and selection ─────────────────────────────────────────────────── */
+
+.ks-sidebar :focus-visible {
+  outline: var(--ring-width) solid var(--color-focus);
+  outline-offset: -2px;
+  border-radius: var(--radius-control);
+}
+
+.ks-sidebar ::selection {
+  background: var(--color-primary);
+  color: var(--color-primary-ink);
+}
+
+/* The moving selection marker. It is positioned by `motion` on `y`/`height`,
+   so this rule owns only its appearance. */
+.ks-sidebar-selection {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-start: 0;
+  block-size: 44px;
+  border-radius: var(--radius-control);
+  pointer-events: none;
+  background: color-mix(in srgb, var(--color-primary) 14%, transparent);
+  box-shadow:
+    inset 0 1px 1px color-mix(in srgb, var(--color-surface-elevated) 60%, transparent),
+    inset 0 -1px 1px color-mix(in srgb, var(--color-border) 60%, transparent);
+}
+
+/* ── Brand ───────────────────────────────────────────────────────────────── */
+
+/* The brand row is a FIXED height in both states.
+   It used to be content-sized, so dropping the wordmark on collapse shrank it
+   by ~20px and pulled every destination below it up the rail. The collapse
+   then read as a different sidebar rather than the same one, narrower. The
+   height is the symbol's 32px box plus the row's own breathing room, and the
+   copy is hidden by visibility rather than unmounted, so the box never
+   changes. */
+.ks-sidebar-brand {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
+  padding-block-end: var(--spacing-3);
+  flex-shrink: 0;
+  min-block-size: 2rem;
+}
+
+.ks-sidebar-mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: 2rem;
+  block-size: 2rem;
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--color-primary) 14%, transparent);
+  color: var(--color-text-primary);
+}
+
+/* The official wordmark, as artwork. It is an <img>, so it has no font metrics
+   to inherit: the width is what sizes it, and the height follows the master's
+   738x104 ratio from the component.
+
+   The copy is always in the DOM and always occupies its box; only its
+   visibility changes. `visibility: hidden` (not `display: none`) is what keeps
+   the row's height stable, and it also takes the artwork out of the
+   accessibility tree so the collapsed rail does not announce a logo it is not
+   showing. */
+.ks-sidebar-brand-copy {
+  min-inline-size: 0;
+  visibility: hidden;
+}
+
+.ks-sidebar-brand-copy[data-visible='true'] {
+  visibility: visible;
+}
+
+.ks-sidebar-brand-copy img {
+  display: block;
+  max-inline-size: 100%;
+  block-size: auto;
+}
+
+.ks-sidebar-brand-copy strong {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: var(--text-small);
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+/* ── Controls ────────────────────────────────────────────────────────────── */
+
+.ks-sidebar :is(button, input, a) {
+  min-block-size: 44px;
+}
+
+.ks-sidebar :is(button, a) {
+  min-inline-size: 44px;
+  touch-action: manipulation;
+}
+
+/* The square icon buttons: the search clear and the group disclosures. The
+   account trigger is deliberately NOT one of them — it is a full-width row
+   (`.rail-account-trigger` in `motion.css`) and this rule's `inline-size: 44px`
+   outranks it on specificity, which squashed the account row into a 44px
+   column and stacked its avatar, text and chevron vertically.
+
+   The account MENU is excluded for the same reason, one level deeper: the menu
+   surface is rendered inside this rail (it is anchored to the footer trigger),
+   so every `role="menuitem"` row inside it is a descendant `button` here. This
+   rule was forcing each menu row to `inline-size: 44px` with `display: grid`,
+   which is why the popup's rows wrapped one word per line with their icons
+   stacked above the text. The exclusions are the fix; keep them when editing
+   this block. */
+.ks-sidebar button:not(.rail-account-trigger):not(.menu-item) {
+  display: grid;
+  place-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-control);
+  inline-size: 44px;
+  padding: 0;
+  flex: 0 0 44px;
+  color: var(--color-text-secondary);
+}
+
+/* The menu's own rows keep the primitive's geometry. Restated at the rail's
+   specificity so nothing above can shrink them, and so the icon/text/check
+   order stays a single row. */
+.ks-sidebar .menu-item {
+  display: flex;
+  inline-size: 100%;
+  min-inline-size: 0;
+  flex: 1 1 auto;
+  gap: var(--spacing-2);
+  padding: var(--spacing-1) var(--spacing-2);
+  color: inherit;
+  text-align: start;
+}
+
+.ks-sidebar .menu-item-radio {
+  padding-inline-start: var(--spacing-1);
+}
+
+/* The rail's icon sizing must not reach into the menu: a menu glyph is 16px
+   and its check column is 20px, and the 17px/1.8 rule below would override
+   both. */
+.ks-sidebar .menu-item svg {
+  inline-size: 16px;
+  block-size: 16px;
+  stroke-width: 1.75;
+}
+
+.ks-sidebar .menu-radio-check svg {
+  inline-size: 14px;
+  block-size: 14px;
+}
+
+.ks-sidebar :is(button, a):hover {
+  background: color-mix(in srgb, var(--color-surface-elevated) 70%, transparent);
+}
+
+/* A menu row's hover is the primitive's wash, not the rail's. */
+.ks-sidebar .menu-item:hover,
+.ks-sidebar .menu-item:focus-visible {
+  background: var(--color-surface-sunken);
+}
+
+.ks-sidebar button:hover {
+  color: var(--color-text-primary);
+}
+
+.ks-sidebar svg {
+  inline-size: 17px;
+  block-size: 17px;
+  stroke-width: 1.8;
+  flex: none;
+}
+
+/* The panel chevron points "inward" in both directions: in RTL the rail is on
+   the right and collapsing moves toward the right edge. One flip, no JS. */
+[dir='rtl'] .ks-mirror {
+  transform: scaleX(-1);
+}
+
+/* ── Search ──────────────────────────────────────────────────────────────── */
+
+/* The search field's box is part of the rail's vertical layout, so it keeps its
+   height when the rail collapses and only its visibility changes. `inert` on
+   the element (set in the component) removes it from the tab order and the
+   accessibility tree, which `visibility: hidden` alone does not do for a
+   nested input in every engine. */
+.ks-sidebar-search {
+  min-inline-size: 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-block-end: var(--spacing-3);
+  padding-inline-start: 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--color-surface-elevated) 60%, transparent);
+  flex-shrink: 0;
+  min-block-size: 44px;
+}
+
+.ks-sidebar-search[data-visible='false'] {
+  visibility: hidden;
+  border-color: transparent;
+  background: transparent;
+}
+
+
+.ks-sidebar-search svg {
+  color: var(--color-text-secondary);
+  inline-size: 15px;
+  block-size: 15px;
+}
+
+.ks-sidebar-search input {
+  inline-size: 100%;
+  min-inline-size: 0;
+  padding: 0 5px;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-label);
+}
+
+.ks-sidebar-search input::placeholder {
+  color: var(--color-text-secondary);
+  opacity: 1;
+}
+
+.ks-sidebar-search input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.ks-sidebar-search button {
+  margin-inline-start: -7px;
+  inline-size: 36px;
+  flex: 0 0 36px;
+}
+
+/* ── The scrolling list ──────────────────────────────────────────────────── */
+
+.ks-sidebar-body {
+  --ks-fade-start: 0px;
+  --ks-fade-end: 0px;
+  position: relative;
+  flex: 1 1 auto;
+  min-block-size: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--color-text-primary) 28%, transparent) transparent;
+}
+
+/* The fade says "there is more" without a scrollbar in the way. It is a scroll
+   affordance, not decoration, and it is suppressed while focus is inside the
+   list so a focused row is never half-faded. */
+.ks-sidebar-body[data-scrollable='true'] {
+  mask-image: linear-gradient(
+    transparent,
+    black var(--ks-fade-start),
+    black calc(100% - var(--ks-fade-end)),
+    transparent
+  );
+}
+
+.ks-sidebar-body[data-scroll-start='true'] {
+  --ks-fade-start: 12px;
+}
+
+.ks-sidebar-body[data-scroll-end='true'] {
+  --ks-fade-end: 16px;
+}
+
+.ks-sidebar-body:focus-within {
+  mask-image: none;
+}
+
+.ks-sidebar[data-expanded='false'] .ks-sidebar-body[data-scrollable='false'] {
+  overflow: visible;
+}
+
+/* ── Groups and rows ─────────────────────────────────────────────────────── */
+
+.ks-sidebar-group + .ks-sidebar-group {
+  margin-block-start: 9px;
+  padding-block-start: 9px;
+  border-block-start: 1px solid var(--color-border);
+}
+
+/* The group heading keeps its line box when the rail collapses, so the first
+   destination of each group does not jump upward. Only its visibility changes. */
+.ks-sidebar-group p {
+  margin: 0 9px 3px;
+  color: var(--color-text-secondary);
+  font-size: var(--text-caption);
+  font-weight: 650;
+  line-height: var(--text-caption--line-height);
+}
+
+.ks-sidebar-group p[data-visible='false'] {
+  visibility: hidden;
+}
+
+.ks-sidebar-group ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.ks-sidebar-row {
+  display: flex;
+  align-items: center;
+}
+
+.ks-sidebar-row a,
+.ks-sidebar-children a {
+  display: flex;
+  align-items: center;
+  position: relative;
+  gap: 9px;
+  padding-inline: 10px;
+  border-radius: var(--radius-control);
+  min-inline-size: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--text-label);
+}
+
+.ks-sidebar-row a {
+  flex: 1;
+}
+
+.ks-sidebar-row a:hover,
+.ks-sidebar-children a:hover {
+  color: var(--color-text-primary);
+}
+
+.ks-sidebar-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 18px;
+}
+
+.ks-sidebar-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-label);
+}
+
+/* The current page is carried by weight AND colour AND `aria-current` — never
+   by colour alone, which a screen reader never hears. */
+.ks-sidebar a[data-selected='true'] {
+  font-weight: 700;
+  color: var(--color-text-primary);
+}
+
+.ks-sidebar a[data-selected='true']::after {
+  content: '';
+  margin-inline-start: auto;
+  flex: 0 0 4px;
+  block-size: 4px;
+  border-radius: 50%;
+  background: var(--color-primary);
+}
+
+.ks-sidebar-disclosure {
+  inline-size: 32px !important;
+  flex: 0 0 32px !important;
+  min-inline-size: 32px !important;
+}
+
+.ks-sidebar-disclosure svg {
+  inline-size: 14px;
+  block-size: 14px;
+  transition: transform var(--motion-fast, 150ms) var(--ease-out, ease);
+}
+
+.ks-sidebar-disclosure[aria-expanded='false'] svg {
+  transform: rotate(-90deg);
+}
+
+.ks-sidebar-group .ks-sidebar-children {
+  margin-inline-start: 18px;
+  border-inline-start: 1px solid var(--color-border);
+  padding-inline-start: 5px;
+}
+
+.ks-sidebar-children a {
+  padding-inline-start: 8px;
+}
+
+.ks-sidebar-children svg {
+  inline-size: 14px;
+  block-size: 14px;
+}
+
+.ks-sidebar-badge {
+  inline-size: 6px;
+  block-size: 6px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--color-primary);
+}
+
+.ks-sidebar-empty {
+  margin: 0;
+  padding: 10px 4px;
+  color: var(--color-text-secondary);
+  font-size: var(--text-label);
+}
+
+/* Visually hidden, still announced. Used by the search live region. */
+.ks-sr-only {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ── Footer ──────────────────────────────────────────────────────────────── */
+
+.ks-sidebar-footer {
+  flex-shrink: 0;
+  margin-block-start: var(--spacing-3);
+  padding-block-start: var(--spacing-2);
+  border-block-start: 1px solid var(--color-border);
+}
+
+/* ── Collapsed rail ──────────────────────────────────────────────────────── */
+
+/* THE COLLAPSE CHANGES WIDTH AND NOTHING ELSE.
+   Every box above the list — the brand row, the search field, each group
+   heading — keeps its height in both states, and the rows keep their 44px and
+   their padding. What used to happen: the brand copy and the search field were
+   *unmounted* on collapse, so the list started ~104px higher and every
+   destination moved up with it. The rail read as a different sidebar rather
+   than the same one, narrower. That is the bug this block fixes.
+
+   The inline padding is the expanded 12px, not a narrower 8px, so the icon
+   column does not shift either: an icon sits 31px from the rail's inline-start
+   edge in both states, which is what "the same sidebar with a different width"
+   means. Only the free edge moves. */
+.ks-sidebar[data-expanded='false'] {
+  padding-inline: 12px;
+  border-radius: var(--radius-modal);
+}
+
+/* The selected dot moves to the row's free edge, where it is still visible in
+   a 52px row. */
+.ks-sidebar[data-expanded='false'] .ks-sidebar-row a[data-selected='true']::after {
+  position: absolute;
+  inset-inline-end: 5px;
+}
+
+/* The label becomes a tooltip on hover/focus. It is `display: none` at rest so
+   it is neither focusable nor selectable while the rail is narrow, and it is
+   revealed by the same rule for pointer and keyboard so a keyboard user gets
+   the same affordance. */
+.ks-sidebar[data-expanded='false'] .ks-sidebar-label {
+  display: none;
+  position: absolute;
+  inset-inline-start: calc(100% + 8px);
+  z-index: 2;
+  inline-size: max-content;
+  max-inline-size: 144px;
+  padding: 6px 9px;
+  background: var(--color-surface-elevated);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--color-text-primary) 18%, transparent);
+  color: var(--color-text-primary);
+  font-size: var(--text-label);
+}
+
+.ks-sidebar[data-expanded='false'] a:is(:hover, :focus-visible) .ks-sidebar-label {
+  display: block;
+}
+
+/* ── Forced colours ──────────────────────────────────────────────────────── */
+
+@media (forced-colors: active) {
+  .ks-sidebar a {
+    color: LinkText;
+  }
+
+  .ks-sidebar a[data-selected='true'] {
+    border: 1px solid Highlight;
+  }
+
+  .ks-sidebar-search {
+    border-color: CanvasText;
+  }
+
+  .ks-sidebar :focus-visible {
+    outline-color: Highlight;
+  }
+}
+
+/* ── Reduced motion ──────────────────────────────────────────────────────── */
+
+@media (prefers-reduced-motion: reduce) {
+  .ks-sidebar-disclosure svg {
+    transition: none;
+  }
+}
+
+/* The in-app "animations off" switch, the same attribute `ui.css` collapses
+   every other duration from. */
+[data-motion='off'] .ks-sidebar-disclosure svg {
+  transition: none;
+}
+
+/* ==========================================================================
+   THE LIQUID GLASS SIDEBAR — Kalima's token mapping
+
+   The component is the supplied reference, reproduced in
+   `components/sidebar/LiquidGlassSidebar.tsx`. Its stylesheet is injected by
+   the component itself, exactly as the reference does, and it is written
+   against shadcn role names this project does not have:
+
+     reference role            falls back to   Kalima token
+     ------------------------  --------------  ---------------------------
+     --color-card              Canvas          --color-surface
+     --color-card-foreground   CanvasText      --color-text-primary
+     --color-primary           Highlight       --color-primary
+     --color-ring              Highlight       --color-focus-ring
+     --color-border            ink mix         --color-border
+
+   The reference is *designed* to be re-pointed: "Omit theme to use your host's
+   semantic colors." This block is that re-pointing, and nothing else — the
+   material, the geometry, the effect strengths and every interaction stay as
+   the reference wrote them. `.gn-scope.gn-kalima` out-specifies the injected
+   `.gn-scope` rule, so these win without `!important`.
+
+   WHY THE RAIL IS NOT 260px
+   -------------------------
+   The reference's expanded width (260px) and collapsed width (68px) are kept
+   as the component's own defaults, and the shell passes neither: this rail is
+   driven by `useRailState`, whose 240/76 pair the content offset, the toast
+   inset and the account menu's clamp are all built around. Changing those
+   numbers would move the content column, so the rail keeps Kalima's.
+   ========================================================================== */
+
+.gn-scope.gn-kalima {
+  --gn-card: var(--color-surface);
+  --gn-ink: var(--color-text-primary);
+  --gn-accent: var(--color-primary);
+  --gn-ring: var(--color-focus-ring);
+  --gn-line: var(--color-border);
+  --gn-tint: var(--color-surface);
+  /* The specular edge. Light surfaces catch white; the dark theme's edge is a
+     warm off-white, which is the same job `--color-text-primary` does there. */
+  --gn-edge-light: var(--color-text-primary);
+  --gn-shadow: var(--color-text-primary);
+
+  /* ------------------------------------------------------------------------
+     RIVA'S LABEL MOTION, VERBATIM
+
+     The rail's width is a spring (see `useRailState`), and that half of the
+     interaction was already ported exactly. The other half is what happens to
+     the text while the width moves: in RIVA every label is a `motion.span`
+     that fades in on `DURATION.base` + `EASE_OUT` from its `lib/motion/tokens.ts`
+     — 0.18s on `cubic-bezier(0.16, 1, 0.3, 1)`.
+
+     That curve is NOT Kalima's `--ease-out` (`cubic-bezier(0.22, 1, 0.36, 1)`).
+     It is close enough to look similar in isolation and different enough to
+     change the feel of the settle, so the reference's own curve is declared
+     here rather than substituted. This is a port; the curve is the thing being
+     ported.
+
+     The duration is RIVA's 180ms, not one of Kalima's `--duration-*` steps
+     (150/200/260). Rounding it to `--duration-base` would be 200ms, which is a
+     different animation.
+     ------------------------------------------------------------------------ */
+  --gn-label-duration: 180ms;
+  --gn-label-ease: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* The label fade itself.
+
+   WHY AN ANIMATION AND NOT A TRANSITION
+   -------------------------------------
+   RIVA toggles `display` between `none` and `inline-block` alongside the
+   opacity, and `display` is not interpolable — so the fade only ever runs in
+   one direction: the label is put back into the flow and then fades up. A CSS
+   `transition` cannot reproduce that, because an element that goes from
+   `display: none` to `display: block` in the same frame has no previous
+   computed opacity to transition from. An `animation` restarts whenever the
+   element re-enters the flow, which is exactly the reference's behaviour.
+
+   Collapsed, `.gn-sidebar-label` is `display: none` (the reference's own rule,
+   kept for the hover tooltip), so there is nothing to fade out — the label
+   leaves with the panel's `overflow: hidden` clipping it as the rail narrows.
+   That is RIVA's behaviour too, and it is why the collapse reads as clean
+   rather than as text hanging in a gap. */
+@keyframes gn-rail-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* The brand wordmark, which RIVA fades in over 0.15s with a 4px slide
+   (`initial={{ opacity: 0, x: -4 }}`). The slide is physical in the reference;
+   it is written here as a logical offset so the artwork arrives from the
+   panel's own inline-start edge in Persian too, instead of from the outside. */
+@keyframes gn-rail-brand-in {
+  from {
+    opacity: 0;
+    translate: -4px 0;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+@keyframes gn-rail-brand-in-rtl {
+  from {
+    opacity: 0;
+    translate: 4px 0;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+.gn-kalima .gn-sidebar[data-expanded='true'] .gn-sidebar-label {
+  animation: gn-rail-fade-in var(--gn-label-duration) var(--gn-label-ease) both;
+}
+
+.gn-kalima .gn-sidebar-brand-copy[data-visible='true'] {
+  animation: gn-rail-brand-in 150ms var(--gn-label-ease) both;
+}
+
+[dir='rtl'] .gn-kalima .gn-sidebar-brand-copy[data-visible='true'] {
+  animation-name: gn-rail-brand-in-rtl;
+}
+
+/* The group headings fade on the same curve. They are `visibility: hidden`
+   while collapsed (see the reserved-line-box rule below), so the same
+   one-directional fade applies. */
+.gn-kalima .gn-sidebar-group p[data-visible='true'] {
+  animation: gn-rail-fade-in var(--gn-label-duration) var(--gn-label-ease) both;
+}
+
+/* The footer's account row is Kalima's own control rather than the reference's
+   `account` link, but it is the same slot in the same composition, so its text
+   gets the same fade instead of the hard `display: none` it had. */
+.gn-kalima .rail-account-trigger:not(.rail-account-trigger--collapsed) .rail-account-text,
+.gn-kalima .rail-account-trigger:not(.rail-account-trigger--collapsed) .rail-account-chevron {
+  animation: gn-rail-fade-in var(--gn-label-duration) var(--gn-label-ease) both;
+}
+
+/* Reduced motion, and the in-app "animations off" switch. The width still
+   arrives (it is a spring, honoured in `useRailState`); the text just appears
+   with it instead of fading. */
+@media (prefers-reduced-motion: reduce) {
+  .gn-kalima .gn-sidebar[data-expanded='true'] .gn-sidebar-label,
+  .gn-kalima .gn-sidebar-brand-copy[data-visible='true'],
+  [dir='rtl'] .gn-kalima .gn-sidebar-brand-copy[data-visible='true'],
+  .gn-kalima .gn-sidebar-group p[data-visible='true'],
+  .gn-kalima .rail-account-trigger:not(.rail-account-trigger--collapsed) .rail-account-text,
+  .gn-kalima .rail-account-trigger:not(.rail-account-trigger--collapsed) .rail-account-chevron {
+    animation: none;
+  }
+}
+
+[data-motion='off'] .gn-kalima .gn-sidebar[data-expanded='true'] .gn-sidebar-label,
+[data-motion='off'] .gn-kalima .gn-sidebar-brand-copy[data-visible='true'],
+[data-motion='off'] .gn-kalima .gn-sidebar-group p[data-visible='true'],
+[data-motion='off'] .gn-kalima .rail-account-trigger:not(.rail-account-trigger--collapsed) .rail-account-text,
+[data-motion='off'] .gn-kalima .rail-account-trigger:not(.rail-account-trigger--collapsed) .rail-account-chevron {
+  animation: none;
+}
+
+/* The rail fills the shell's footprint instead of sizing itself. The reference
+   sizes the panel (260px / 68px); here the `<aside>` owns the width and springs
+   it, so the panel has to follow rather than argue. */
+.gn-kalima {
+  block-size: 100%;
+  min-block-size: 0;
+}
+
+/* --------------------------------------------------------------------------
+   THE MATERIAL, TUNED FOR THE AMBIENT FIELD
+
+   The reference's defaults are calibrated for a photograph: a 66% scrim of the
+   card colour over a busy image still reads as glass because the image is
+   bright and detailed. Over Kalima's near-black field those same numbers hide
+   the field completely — 66% of `#0c0c0b` is almost opaque black, and a 2px
+   blur has nothing left to soften. The panel measured as a flat dark rectangle
+   with a faint edge, which is the "glass is invisible" report.
+
+   So the scrim drops and the blur rises: the field shows through, the blur
+   turns it into a soft wash rather than a visible gradient, and the specular
+   edges have a real tonal difference to catch. The panel still reads as a
+   distinct surface — the inset edges and the drop shadow do that work — it
+   just reads as *glass* now instead of as paint.
+
+   These are the only material numbers this integration changes. Geometry,
+   radii, effect strengths and every interaction stay as the reference wrote
+   them. */
+.gn-kalima .gn-sidebar-surface {
+  --gn-scrim: 34%;
+  --gn-face-light: 5%;
+}
+
+.gn-kalima .gn-material {
+  -webkit-backdrop-filter: blur(18px) saturate(1.6);
+  backdrop-filter: blur(18px) saturate(1.6) var(--gn-displacement, blur(0px));
+}
+
+/* The rule above is more specific than the reference's own
+   `@media (prefers-reduced-transparency: reduce)` branch, so it would win and
+   leave a reader who asked for less transparency with the blurred material
+   anyway. Restated here at the same specificity, so the fallback survives:
+   an opaque surface, no blur. */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  .gn-kalima .gn-material {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+.gn-kalima .gn-sidebar {
+  inline-size: 100%;
+  max-inline-size: none;
+  block-size: 100%;
+  min-block-size: 0;
+  max-block-size: none;
+}
+
+/* The reference's 26px panel radius is kept — it is part of the material's
+   read — but the collapsed state's 32px is a *pill* radius that only works at
+   the reference's 68px. At Kalima's 76px it is the same idea; at the shell's
+   narrower footprint it would clip the rows, so it is capped.
+
+   `padding-inline` is restated at the expanded 12px. The reference drops it to
+   8px when collapsed, which moved every row's inline-start edge 4px and made
+   the icon column sit off-centre in the narrower panel. One padding, both
+   states: the content box is 44px wide collapsed, which is exactly the row's
+   `min-inline-size`, so nothing is squeezed. */
+.gn-kalima .gn-sidebar[data-expanded='false'] {
+  /* THE COLLAPSE WAS SNAPPING HERE, AND THIS LINE IS WHY.
+
+     The reference sizes the panel itself: `inline-size: 260px` normally and
+     `inline-size: 68px` when `data-expanded="false"`. Kalima does not — the
+     `<aside>` owns the width and springs it, and the panel is meant to follow
+     it at `inline-size: 100%` (see the rule above).
+
+     Those two rules are a specificity TIE: `.gn-kalima .gn-sidebar` is
+     (0,2,0) and `.gn-sidebar[data-expanded="false"]` is (0,2,0). The
+     reference's rule is injected later, so it won — but only in the collapsed
+     state. Measured in the browser before this fix: on mouse-leave the aside
+     sprang 240 → 234 → 225 → … → 76 over ~560ms while the panel jumped
+     232 → 68 in a single frame, because `68px` is a fixed length and a fixed
+     length cannot follow a spring. The rail's frame stayed wide and the glass
+     inside it collapsed instantly — the "collapse is not animated" report.
+
+     Expanding looked fine only by accident: `data-expanded="true"` matches no
+     rule, so the panel fell back to the `100%` above and tracked the spring.
+
+     Restating `100%` here wins on specificity (0,3,0) and makes the panel a
+     follower in both directions. It is a percentage, so it re-resolves on every
+     frame of the aside's spring — no transition of its own is needed, and
+     adding one would put the panel a curve behind the rail.
+
+     The reference's other two collapsed declarations are already neutralised
+     below for the same reason: its 32px pill radius and its 8px
+     `padding-inline` both assume a panel that sizes itself. */
+  inline-size: 100%;
+  border-radius: 26px;
+  padding-inline: 12px;
+}
+
+/* --------------------------------------------------------------------------
+   THE COLLAPSED STATE MUST NOT MOVE THE ROWS
+
+   The reference collapses by *reflowing*: it centres each row, drops the
+   group headings and the search field, and turns the brand row into a
+   column. Every one of those changes the vertical rhythm, so a destination
+   sits at a different height in the two states — the rail looks like a
+   different sidebar rather than the same one, narrower.
+
+   The contract here is the opposite: **nothing above, between or inside the
+   rows changes height**. Only two things differ between the states —
+
+     1. the panel's `inline-size`, and
+     2. whether the label text is painted.
+
+   So every box that holds text keeps its reserved height when collapsed, and
+   the labels are hidden with `visibility` rather than removed from the flow.
+   `visibility: hidden` also takes them out of the accessibility tree and the
+   tab order, which is what we want: the anchor's `aria-label` already names
+   the destination.
+   -------------------------------------------------------------------------- */
+
+/* The brand row keeps its exact height in both states. The reference turns it
+   into a 3px-gap column, which moves the whole list up by the wordmark's
+   height. Here the row is a fixed-height flex row in both states and only the
+   wordmark's visibility changes.
+
+   Collapsed, the row centres its mark in the narrower content column. The
+   wordmark leaves the flow entirely (`display: none` below) rather than
+   sitting there invisible at its own width — that invisible box was what
+   pushed the mark 9px off the panel's centre line. The row's `min-block-size`
+   is what keeps the destinations below it at the same vertical position. */
+.gn-kalima .gn-sidebar-brand {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.6rem;
+  min-block-size: 46px;
+  padding-block-end: 12px;
+}
+
+.gn-kalima .gn-sidebar[data-expanded='false'] .gn-sidebar-brand {
+  flex-direction: row;
+  justify-content: center;
+  gap: 0;
+}
+
+/* The wordmark box is reserved in both states — see the block comment above.
+   `overflow: hidden` is what stops the artwork painting outside the collapsed
+   panel; `visibility` is what stops it being read.
+
+   Collapsed, the box leaves the flow (`display: none`). It used to stay in the
+   row at its full 92px width with `visibility: hidden`, which is invisible but
+   still occupies 92px — in a 44px content column that pushed the mark off
+   centre and made the row overflow. The row's height is set by
+   `min-block-size`, not by this box, so removing it moves nothing. */
+.gn-kalima .gn-sidebar-brand-copy {
+  display: flex;
+  align-items: center;
+  min-inline-size: 0;
+  overflow: hidden;
+}
+
+.gn-kalima .gn-sidebar-brand-copy[data-visible='false'] {
+  display: none;
+}
+
+/* The landing topbar's wordmark treatment, reused: the artwork sets its own
+   height from its 738x104 master so the lettering is never squeezed. */
+.gn-kalima .gn-brand-word {
+  display: block;
+  inline-size: 92px;
+  block-size: auto;
+  flex: none;
+}
+
+/* The group heading's line box is reserved while collapsed. The reference drops
+   it with `{expanded && <p>}`, which pulls the first destination of every group
+   upward — the exact failure this brief is about. */
+.gn-kalima .gn-sidebar-group p[data-visible='false'] {
+  visibility: hidden;
+}
+
+/* The row itself: one fixed height in both states, and the icon column
+   centred in the collapsed panel.
+
+   The reference centres the row and zeroes its padding when collapsed, which
+   is right; the previous pass pinned it to `flex-start` with 10px padding to
+   keep the icon's absolute x identical, and that left the icon 3px off the
+   panel's centre line in a 68px pill — the "misaligned" look. The row's own
+   box (44px wide, 44px tall, same y) is unchanged either way; only the 18px
+   glyph inside it moves to the middle, which is what a collapsed rail wants. */
+.gn-kalima .gn-sidebar[data-expanded='false'] .gn-sidebar-row a {
+  justify-content: center;
+  padding-inline: 0;
+}
+
+/* The label is hidden, not removed. `display: none` would let the row's content
+   box shrink and the icon drift; `visibility` keeps the box and the icon's
+   position identical. */
+.gn-kalima .gn-sidebar[data-expanded='false'] .gn-sidebar-row .gn-sidebar-label {
+  visibility: hidden;
+}
+
+/* The reference's collapsed tooltip is a `display: block` on hover. With the
+   label hidden by `visibility` instead, the tooltip has to restore it — and it
+   must not be clipped by the panel, so it is positioned against the row. */
+.gn-kalima .gn-sidebar[data-expanded='false'] a:is(:hover, :focus-visible) .gn-sidebar-label {
+  display: block;
+  visibility: visible;
+}
+
+/* The selection dot sits at the row's inline end in both states, so it does not
+   jump when the rail narrows. */
+.gn-kalima .gn-sidebar[data-expanded='false'] .gn-sidebar-row a[data-selected='true']::after {
+  position: absolute;
+  inset-inline-end: 5px;
+}
+
+/* --------------------------------------------------------------------------
+   THE ACCOUNT MENU IS NOT A RAIL BUTTON
+
+   The menu surface is rendered inside the panel (it is anchored to the footer
+   trigger), so the reference's `.gn-sidebar button { display: grid;
+   inline-size: 44px }` rule was applying to every menu row. Measured in the
+   browser before this fix: each row computed to `display: grid` and
+   `inline-size: 44px` inside a 256px surface, so the label wrapped to one
+   character per line and the rows grew to 81/61/106px tall and overlapped.
+
+   The rule is correct for the rail's icon squares and wrong for everything in
+   a menu. Restored here to the primitive's own contract.
+   -------------------------------------------------------------------------- */
+.gn-kalima .gn-sidebar .menu-surface button,
+.gn-kalima .gn-sidebar .menu-surface .menu-item {
+  display: flex;
+  inline-size: 100%;
+  min-inline-size: 0;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--spacing-2);
+  padding: var(--spacing-1) var(--spacing-2);
+  border-radius: var(--radius-md);
+  text-align: start;
+  white-space: nowrap;
+}
+
+/* The radio rows keep their reserved check column. */
+.gn-kalima .gn-sidebar .menu-surface .menu-item-radio {
+  padding-inline-start: var(--spacing-1);
+}
+
+/* The menu's own rows are not 44px tall: a menu row is a label, not a target
+   square, and forcing 44px on a six-row menu makes it a wall. */
+.gn-kalima .gn-sidebar .menu-surface .menu-item {
+  min-block-size: 0;
+}
+
+/* The identity block's text must be allowed to ellipsise rather than wrap. */
+.gn-kalima .gn-sidebar .menu-surface .rail-account-head-text {
+  display: grid;
+  min-inline-size: 0;
+}
+
+/* The menu surface itself is not part of the rail's flow. */
+.gn-kalima .gn-sidebar .menu-surface {
+  min-block-size: 0;
+}
+
+/* The footer slot. The reference's account row is a link with its own top
+   hairline and 54px floor; Kalima's footer is the account *menu* trigger, which
+   already carries its own padding. The wrapper only reserves the same pinned
+   position and the same hairline above it. */
+.gn-kalima .gn-sidebar-footer {
+  flex-shrink: 0;
+  margin-block-start: 12px;
+  padding-block-start: 8px;
+  border-block-start: 1px solid var(--gn-line);
+}
+
+/* The account trigger is a full-width row inside the rail, not a 44px square:
+   the reference's `.gn-sidebar button` rule would otherwise squeeze it. */
+.gn-kalima .gn-sidebar-footer .rail-account-trigger {
+  inline-size: 100%;
+  min-inline-size: 0;
+  flex: 1 1 auto;
+  min-block-size: 44px;
+  border-radius: 15px;
+}
+
+/* The reference's `.gn-sidebar button` rule sets `inline-size: 44px` on every
+   button in the panel, which is right for its 44px icon squares and wrong for
+   the footer's account trigger — a full-width row that was being squeezed to a
+   square and clipping its own name. The trigger is a row, not a square. */
+.gn-kalima .gn-sidebar-footer .rail-account-trigger {
+  display: flex;
+  inline-size: 100%;
+  padding: var(--spacing-1) var(--spacing-2);
+}
+
+/* Collapsed, the trigger centres its avatar in the same 44px column the nav
+   rows use, so the avatar sits on the rail's centre line with the icons above
+   it. Its text block is removed by `motion.css`'s own `--collapsed` rule; the
+   box it occupied collapses, which is the one place a width change is correct
+   — the footer is pinned, not part of the list. */
+.gn-kalima .gn-sidebar-footer .rail-account-trigger--collapsed {
+  justify-content: center;
+  padding-inline: 0;
+}
+
+/* The reference's hover wash is `--gn-card` at 20%, which over a glass panel is
+   nearly invisible. The rail's rows get the product's own hover wash instead —
+   the same one the rest of the app uses. */
+.gn-kalima .gn-sidebar :is(.gn-sidebar-row a, .gn-sidebar-children a):hover {
+  background: var(--color-primary-subtle);
+}
+
+.gn-kalima .gn-sidebar :is(.gn-sidebar-row a, .gn-sidebar-children a):focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: -2px;
+}
+
+/* The reference hides the label on collapse and reveals it as a tooltip on
+   hover/focus. That is kept, but the tooltip surface has to be opaque enough to
+   read over the content behind the rail. */
+.gn-kalima .gn-sidebar[data-expanded='false'] .gn-sidebar-label {
+  background: var(--color-surface-elevated);
+  border: 1px solid var(--color-border);
+  color: var(--color-text-primary);
+}
+
+/* The brand mark: the reference wraps the icon in a 34px tinted tile with an
+   inset specular shadow. Kalima's landing topbar shows the symbol bare on the
+   page, so the tile is removed here — no fill, no ring, no shadow, no radius.
+   The box is kept at 34px so the row's geometry is unchanged; only the frame
+   around the artwork goes. */
+.gn-kalima .gn-sidebar-mark {
+  background: none;
+  box-shadow: none;
+  border: 0;
+  border-radius: 0;
+}
+
+.gn-kalima .gn-sidebar-mark img {
+  inline-size: 24px;
+  block-size: auto;
+}
+
+/* The wordmark is artwork, so it sets its own size and the copy block must not
+   ellipsis it. */
+.gn-kalima .gn-sidebar-brand-copy img {
+  display: block;
+  max-inline-size: 100%;
+  block-size: auto;
+}
+
+/* The in-app "animations off" switch, which the reference does not know about.
+   `useNavigationReducedMotion` reads the OS preference only; the product's own
+   toggle writes `data-motion='off'` on `<html>`. */
+[data-motion='off'] .gn-kalima .gn-sidebar-disclosure svg {
+  transition: none;
+}
+
+/* ==========================================================================
+   THE AMBIENT FIELD — the light the glass is made of
+
+   WHY THIS EXISTS
+   ---------------
+   A glass panel is only legible against something. Over a flat `#000000` the
+   rail's blur has nothing to blur, its specular edges have no gradient to
+   catch, and the material reads as a slightly lighter rectangle — the
+   transparency is technically on and visually absent.
+
+   So the app's dark surface gets a light environment behind it: three very
+   large, very soft fields of Kalima's lavender-blue (`#a8b9f5`, the same hue
+   as `--color-primary` in the dark theme) over the black ground, plus one
+   warm counter-tone so the result is not a single-hue wash.
+
+   WHAT KEEPS IT FROM BEING A PURPLE UI
+   ------------------------------------
+   - The fields are **background only**. They sit on a fixed layer at `z-index:
+     0` behind the shell's content, and no surface token changes. Panels, cards,
+     the rail and the menus keep their own neutral colours.
+   - Peak alpha is 0.42 at the strongest core and every field is blurred by
+     110px, so it reads as illumination rather than as a coloured shape. The
+     first pass used 0.16 and measured as `rgb(27,30,39)` over black — visually
+     still black, which is the failure this whole change exists to fix.
+   - The hue is the brand's own, not a new one: `#a8b9f5` is the dark theme's
+     `--color-primary`. Nothing is introduced that the palette did not already
+     have.
+   - The warm counter-tone is a desaturated amber at 0.05 — enough to keep the
+     blacks from going blue, far too little to read as a second accent.
+
+   WHY IT IS FIXED AND NOT ABSOLUTE
+   --------------------------------
+   `position: fixed` means the field does not scroll with the page, so a long
+   library list does not drag a bright band across the rail. It also means the
+   field costs one paint, not one per scroll frame.
+
+   WHY IT IS DARK-THEME ONLY
+   -------------------------
+   The light theme is ivory paper with its own hierarchy; a lavender glow behind
+   it would be a stain, not an atmosphere. The layer is `display: none` there.
+
+   WHY `prefers-reduced-transparency` MATTERS
+   ------------------------------------------
+   A reader who has asked their OS for less transparency gets a flat surface
+   instead: the field is removed and the rail's material already falls back to
+   an opaque fill (the reference's own `@media` branch in `navigationStyles`).
+   The two decisions have to agree, or the fallback would sit on a glow.
+   ========================================================================== */
+
+.ambient-field {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  /* The layer is decoration, and it is behind everything the shell renders. */
+  contain: strict;
+}
+
+/* The base wash. A vertical lift from near-black at the top to a deeper
+   blue-black at the bottom, so the page has a floor and a ceiling rather than
+   one flat value. It carries no directional light of its own — the three
+   fields below do that, in logical coordinates, so the composition follows the
+   rail when the interface flips to LTR. */
+.ambient-field::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, #04050a 0%, #070a14 52%, #0a0e1c 100%);
+}
+
+/* The light fields. Each is one element with a radial gradient and a heavy
+   blur; `border-radius: 50%` is what keeps the blur's falloff round instead of
+   square. Sizes are in `vmax` so the composition holds its shape on a laptop
+   and on a 4K panel.
+
+   `inset-inline-*` rather than `left`/`right`: the rail is anchored to the
+   inline-start edge, so the field that lights it has to be too. In Persian the
+   rail is on the right and the glow follows it; in English both move to the
+   left with no second rule. */
+.ambient-field span {
+  position: absolute;
+  display: block;
+  border-radius: 50%;
+  filter: blur(var(--ambient-blur, 110px));
+  will-change: transform;
+}
+
+/* Primary: the lavender core, sitting directly behind the rail.
+
+   This is the field the glass actually refracts, so its bright centre has to
+   be *under the rail*, not near it. Two things had to change from the previous
+   placement:
+
+   1. **Horizontally**, the core was about 320px inboard of the rail's edge, so
+      the panel sat in the gradient's 76% falloff and read as a flat dark
+      rectangle. It is now centred ~140px from the inline-start edge, which puts
+      the rail's own centre line inside the core.
+   2. **Vertically**, the ellipse was shorter than the rail, so only the panel's
+      top third caught light and the rest faded into black. The field is now
+      taller than the viewport and centred on the rail's mid-height, so the
+      whole panel sits inside the core rather than on its shoulder.
+
+   `inset-inline-*` rather than `left`/`right`: the rail is anchored to the
+   inline-start edge, so the field that lights it has to be too. In Persian the
+   rail is on the right and the glow follows it; in English both move to the
+   left with no second rule. */
+.ambient-field .ambient-a {
+  inset-block-start: -50vh;
+  block-size: 200vh;
+  inset-inline-start: -38vmax;
+  inline-size: 86vmax;
+  background: radial-gradient(
+    44% 48% at 50% 50%,
+    color-mix(in srgb, #a8b9f5 50%, transparent) 0%,
+    color-mix(in srgb, #a8b9f5 34%, transparent) 32%,
+    color-mix(in srgb, #a8b9f5 17%, transparent) 56%,
+    color-mix(in srgb, #a8b9f5 6%, transparent) 74%,
+    transparent 92%
+  );
+}
+
+/* Secondary: a deeper, cooler blue low and to the content side. It gives the
+   lower half of the rail something to sit against, so the panel's bottom edge
+   has a gradient to catch rather than a void, and it keeps the composition
+   from being one hue at one height. */
+.ambient-field .ambient-b {
+  inset-block-end: -26vmax;
+  inset-inline-end: -20vmax;
+  inline-size: 86vmax;
+  block-size: 72vmax;
+  background: radial-gradient(
+    55% 55% at 50% 50%,
+    color-mix(in srgb, #7f93e0 40%, transparent) 0%,
+    color-mix(in srgb, #7f93e0 22%, transparent) 36%,
+    color-mix(in srgb, #7f93e0 8%, transparent) 62%,
+    transparent 82%
+  );
+}
+
+/* Counter-tone: a restrained warm ember, far from the rail, so the composition
+   is not one hue. At 12% it is felt rather than seen — it keeps the blacks from
+   reading as blue-grey without ever reading as a second accent. */
+.ambient-field .ambient-c {
+  inset-block-start: 26%;
+  inset-inline-end: 4%;
+  inline-size: 54vmax;
+  block-size: 48vmax;
+  background: radial-gradient(
+    50% 50% at 50% 50%,
+    color-mix(in srgb, #f0c9a8 13%, transparent) 0%,
+    color-mix(in srgb, #f0c9a8 5%, transparent) 46%,
+    transparent 74%
+  );
+}
+
+/* A fine grain over the whole field. Gradients this large band visibly on an
+   8-bit display; a 2% noise texture breaks the steps without being visible as
+   texture. Generated inline so it costs no request. */
+.ambient-field::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  opacity: 0.028;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* Dark theme only. `useTheme` writes the `.dark` class on `<html>`
+   (`applyThemeChoice`), not a `data-theme` attribute — reading the wrong one
+   left the field permanently hidden, which is how this was caught.
+
+   The light theme is ivory paper with its own hierarchy; a lavender glow behind
+   it would be a stain, not an atmosphere. */
+.ambient-field {
+  display: none;
+}
+
+html.dark .ambient-field {
+  display: block;
+}
+
+/* The reader asked for less transparency, or their system forces a contrast
+   mode: the field goes and the surfaces are flat. */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  .ambient-field {
+    display: none;
+  }
+}
+
+/* The in-app "animations off" switch does not remove the field — it is not
+   motion, it is light — but nothing in it is animated, so there is nothing to
+   stop. */

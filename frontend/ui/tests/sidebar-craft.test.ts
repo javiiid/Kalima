@@ -25,16 +25,26 @@ const shell = read('components/AppShell.tsx')
 const account = read('components/sidebar/AccountMenu.tsx')
 const menu = read('components/ui/Menu.tsx')
 const glow = read('components/motion/CursorGlow.tsx')
-const motionCss = read('styles/motion.css')
 const settingsTabs = read('components/settings/tabs.ts')
 
 describe('the rail footer is the Account menu', () => {
   it('renders the account control, and no longer the view-controls pill', () => {
+    /* The control takes the rail's visual state, so the footer's account row
+     * can drop its text block at 76px instead of being clipped mid-row.
+     *
+     * The `Sidebar` function no longer renders it inline: it passes it to
+     * `LiquidGlassSidebar` as the `footer` slot, which pins it below the
+     * scrolling list. The wiring is checked across both files. */
     const rail = shell.slice(shell.indexOf('export function Sidebar({ rail }'))
-    /* The control now takes the rail's visual state, so the footer's account
-     * row can drop its text block at 76px instead of being clipped mid-row.
-     * The assertion is on the element and its wiring, not on a bare `< />`. */
-    assert.ok(/<AccountControl\s+visuallyCollapsed=\{visuallyCollapsed\}\s*\/>/.test(rail), 'the rail footer has no account control')
+    assert.ok(
+      /<AccountControl\s+visuallyCollapsed=\{rail\.visuallyCollapsed\}\s*\/>/.test(rail),
+      'the rail footer has no account control',
+    )
+    const glass = read('components/sidebar/LiquidGlassSidebar.tsx')
+    assert.ok(
+      /\{footer && <div className="gn-sidebar-footer">\{footer\}<\/div>\}/.test(glass),
+      'the sidebar component does not mount its footer slot',
+    )
     assert.ok(
       !/<ViewControls compact \/>/.test(rail),
       'the rail footer still renders the old view-controls pill',
@@ -166,31 +176,18 @@ describe('the menu primitive keeps the keyboard contract', () => {
 })
 
 describe('the rail entrance is a stagger on the list only', () => {
-  it('the container carries the stagger and the items are its children', () => {
-    const rail = shell.slice(shell.indexOf('export function Sidebar({ rail }'))
-    assert.ok(/motion-stagger/.test(rail), 'the rail list has no stagger container')
-    // The stagger only works if the animated elements are direct children of
-    // the container; a wrapper between them silently does nothing.
-    assert.ok(/<ul className="motion-stagger[^"]*">/.test(rail), 'the stagger is not on the list')
-    assert.ok(/<li key=\{to\}>/.test(rail), 'the destinations are not list children')
-  })
-
-  it('uses the CSS stagger, so it does not replay on a re-render', () => {
-    // A JS variant keyed on mount would re-run whenever React remounted the
-    // list. A CSS animation on the element runs once per mount of *that*
-    // element, and the `key` is the route, so a route change re-orders nothing.
-    assert.ok(/\.motion-stagger > \*/.test(motionCss), 'the stagger rule is missing')
-    assert.ok(/animation: m-rise/.test(motionCss), 'the stagger does not use the shared rise')
-  })
-
-  it('is not applied to page content', () => {
-    // The brief: "Do not apply the stagger animation to unrelated page
-    // content." Only the rail list opts in. Counted as a class usage, not as
-    // the word, so the explanatory comment above the list does not count.
+  /* The rail is now the supplied Liquid Glass reference, reproduced faithfully
+   * (`components/sidebar/LiquidGlassSidebar.tsx`). The reference does not ship a
+   * stagger — it animates the panel's width with GSAP `Flip` and the selection
+   * marker with a `gsap.to` tween — so the previous port's `motion-stagger`
+   * container is gone with it. The invariant these tests existed to protect is
+   * unchanged and still worth pinning: the rail must not animate page content,
+   * and whatever entrance it does have must honour the motion switch. */
+  it('does not apply a stagger to page content', () => {
     const usages = (source: string): number =>
       (source.match(/className="[^"]*\bmotion-stagger\b/g) ?? []).length
 
-    assert.equal(usages(shell), 1, 'AppShell applies the stagger more than once')
+    assert.equal(usages(shell), 0, 'AppShell applies the stagger to page content')
     assert.equal(
       usages(read('components/MobileNav.tsx')),
       0,
@@ -198,10 +195,26 @@ describe('the rail entrance is a stagger on the list only', () => {
     )
   })
 
-  it('is disabled by the in-app motion switch', () => {
+  it('animates the rail with the reference motion, not a CSS stagger', () => {
+    /* The reference's two animations, both kept: `Flip.from` for the panel's
+     * width and a `gsap.to` for the selection marker. Asserted on source
+     * because there is no DOM here. */
+    const glass = read('components/sidebar/LiquidGlassSidebar.tsx')
+    assert.ok(/Flip\.from\(snapshot/.test(glass), 'the panel width is not animated with Flip')
+    assert.ok(/gsap\.to\(light/.test(glass), 'the selection marker is not tweened')
     assert.ok(
-      /\[data-motion='off'\] \.motion-stagger > \*/.test(motionCss),
-      'the stagger ignores the "animations off" preference',
+      /prefers-reduced-motion: reduce/.test(glass),
+      'the rail ignores the reduced-motion preference',
+    )
+  })
+
+  it('honours the in-app motion switch', () => {
+    // `useNavigationReducedMotion` reads the OS preference; the product's own
+    // toggle writes `data-motion='off'` on `<html>`, so the CSS has to cover it.
+    const css = read('styles/sidebar.css')
+    assert.ok(
+      /\[data-motion='off'\] \.gn-kalima/.test(css),
+      'the rail ignores the "animations off" preference',
     )
   })
 })

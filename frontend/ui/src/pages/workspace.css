@@ -42,7 +42,7 @@
   border: 1px solid var(--color-border);
   border-radius: 50%;
   font-size: var(--text-caption);
-  font-weight: 800;
+  font-weight: 600;
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }
@@ -55,7 +55,7 @@
 
 .intake-flow-step[data-state='current'] {
   color: var(--color-text-primary);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .intake-flow-step[data-state='current'] .intake-flow-index {
@@ -86,7 +86,7 @@
   padding: clamp(1.75rem, 5vw, 3.25rem) var(--spacing-5);
   border-style: dashed;
   background:
-    radial-gradient(ellipse 60% 90% at 50% 0%, var(--color-primary-subtle) 0%, transparent 65%),
+    radial-gradient(ellipse 60% 90% at 50% 0%, color-mix(in oklab, var(--color-primary) 4%, transparent) 0%, transparent 65%),
     var(--color-surface);
   transition:
     border-color var(--duration-fast) var(--ease-out),
@@ -115,7 +115,7 @@
 
 .drop-title {
   font-size: var(--text-h3);
-  font-weight: 800;
+  font-weight: 600;
   line-height: var(--text-h3--line-height);
   letter-spacing: -0.01em;
   color: var(--color-text-primary);
@@ -144,7 +144,7 @@
   background: var(--color-surface);
   color: var(--color-text-muted);
   font-size: var(--text-caption);
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: 0.06em;
 }
 
@@ -162,7 +162,7 @@
   align-items: center;
   gap: var(--spacing-2);
   font-size: var(--text-h3);
-  font-weight: 800;
+  font-weight: 600;
   line-height: var(--text-h3--line-height);
   letter-spacing: -0.01em;
   color: var(--color-text-primary);
@@ -179,7 +179,7 @@
   border: 1px solid var(--color-border);
   color: var(--color-text-muted);
   font-size: var(--text-caption);
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }
@@ -229,7 +229,7 @@
   background: var(--color-primary-subtle);
   color: var(--color-text-brand);
   font-size: var(--text-caption);
-  font-weight: 800;
+  font-weight: 600;
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }
@@ -237,7 +237,7 @@
 .intake-guide-title {
   display: block;
   font-size: var(--text-label);
-  font-weight: 700;
+  font-weight: 600;
   color: var(--color-text-primary);
 }
 

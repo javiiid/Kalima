@@ -909,15 +909,33 @@ export function LibraryPage() {
 
       {isEmptyLibrary ? (
         <section className="library-empty" aria-labelledby="library-empty-heading">
+          {/* An open book, drawn as one object.
+              This slot used to hold four vertical bars of different heights
+              standing on a baseline, which is a bar chart -- and a bar chart
+              on the screen that says "there is no data yet" is the worst
+              thing that slot could contain. An open book is the product's own
+              object, it cannot be read as a chart, and the bookmark is the
+              one place the accent appears in this panel. */}
           <div className="library-empty-art" aria-hidden="true">
-            <span className="library-spine" data-hue="ink" />
-            <span className="library-spine" data-hue="primary" />
-            <span className="library-spine" data-hue="paper" />
-            <span className="library-spine" data-hue="muted" />
-            <span className="library-empty-shelf" />
+            <svg className="library-empty-book" viewBox="0 0 132 96" role="presentation">
+              <path
+                className="library-empty-page"
+                d="M66 22C53 13 33 11 13 14v58c20-3 40-1 53 7z"
+              />
+              <path
+                className="library-empty-page"
+                d="M66 22c13-9 33-11 53-8v58c-20-3-40-1-53 7z"
+              />
+              <path className="library-empty-spine" d="M66 22v57" />
+              <g className="library-empty-lines">
+                <path d="M24 30h30M24 40h30M24 50h22" />
+                <path d="M78 30h30M78 40h30M78 50h22" />
+              </g>
+              <path className="library-empty-ribbon" d="M88 14v22l6-5 6 5V14z" />
+            </svg>
           </div>
           <div className="library-empty-copy">
-            <p className="library-empty-eyebrow">{t('library.eyebrow')}</p>
+            <p className="library-empty-eyebrow">{t('library.emptyEyebrow')}</p>
             <h2 id="library-empty-heading" className="library-empty-title">
               {t('library.emptyTitle')}
             </h2>

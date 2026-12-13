@@ -180,7 +180,10 @@ describe('wiring (static: the route, the rail, the dialog)', () => {
 
   it('the rail carries /help but the bottom bar stays five', () => {
     assert.match(nav, /to: '\/help'/)
-    assert.ok(!/MOBILE_NAV[^;]*\/help/s.test(nav), '/help took a mobile-bar slot')
+    // `MOBILE_NAV` is a hand-picked five, not a slice of `NAV`. A `/help`
+    // entry added to `NAV` must not leak into the bar by index arithmetic.
+    const bar = nav.slice(nav.indexOf('export const MOBILE_NAV'), nav.indexOf('primaryItem'))
+    assert.ok(!/\/help/.test(bar), '/help took a mobile-bar slot')
   })
 
   it('the dialog owns the shortcut and cleans it up', () => {

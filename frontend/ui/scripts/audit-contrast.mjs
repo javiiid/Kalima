@@ -356,6 +356,13 @@ function computedAt(element, ancestors, property) {
   let best = null
   for (const rule of RULES) {
     if (/:{1,2}(hover|active|focus|focus-visible|focus-within|visited)\b/i.test(rule.selector)) continue
+    /* A pseudo-ELEMENT is not the element. `.ks-sidebar a[data-selected]::after`
+       paints a 4px selection dot; measuring its `background: var(--color-primary)`
+       as the anchor's own backdrop reported every rail label as near-white on
+       indigo at 1.30:1, which is a pairing the browser never renders. The
+       attribute selector is stripped by `matches()` below, so the rule would
+       otherwise match every anchor in the scope. */
+    if (/::[a-z-]+/i.test(rule.selector)) continue
     const value = rule.declarations[property]
     if (!value) continue
     if (!matches(rule.selector, element, ancestors)) continue
@@ -471,7 +478,16 @@ const measure = (page, html) => {
         }
       }
     }
-    return '#ffffff'
+    // The page ground, not a hardcoded white.
+    //
+    // The shell stopped painting `--color-background` when the ambient field
+    // was introduced (an opaque shell would sit on top of the field and hide
+    // it), so an element whose ancestors declare no background now falls
+    // through to here. `body` still owns `--color-background` as the ground in
+    // both themes, so that is what the browser actually renders behind these
+    // elements — returning `#ffffff` measured dark-theme muted text against
+    // white and reported 16 pairings that do not exist on screen.
+    return resolveVar('var(--color-background)', new Set()) ?? '#ffffff'
   }
 
   const effectiveColour = (element, ancestors) => {

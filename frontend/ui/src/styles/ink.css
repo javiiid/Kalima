@@ -53,18 +53,24 @@
   --k-faint: #8f8b82;
 
   /* --- brand -------------------------------------------------------- */
-  /* #FF6028, unmodified. On black it measures 6.96:1, so here it genuinely can
+  /* #A8B9F5, unmodified. On black it measures 10.92:1, so here it genuinely can
      carry text as well as a fill — which is why the accent, the links and the
      focus ring all point straight at it on this surface. */
-  --k-brand: #ff6028;
-  --k-brand-bright: #ff7a47;
-  /* The on-primary ink. Never white on orange: #FF6028 is a light colour and
-     white on it measures about 3.0:1, and ivory on it is worse at 2.63:1. Black
-     is 6.56:1. This is the token that exists so a primary button never has to
+  --k-brand: #a8b9f5;
+  --k-brand-bright: #b4c3f6;
+  /* The on-primary ink. Never white on the accent: #A8B9F5 is a light colour and
+     white on it measures about 1.92:1, and ivory on it is worse at 1.67:1. Black
+     is 10.30:1. This is the token that exists so a primary button never has to
      make that mistake. */
   --k-brand-ink: #0a0a0a;
-  --k-brand-soft: rgba(255, 96, 40, 0.12);
-  --k-brand-line: rgba(255, 96, 40, 0.34);
+  --k-brand-soft: rgba(168, 185, 245, 0.12);
+  --k-brand-line: rgba(168, 185, 245, 0.34);
+  /* The highlighter wash. The landing's statement band paints a text
+     highlight behind a line of type, and a highlight is a different weight
+     from a surface tint: at 30% the brand reads as a marker stroke over ivory
+     text, where `--k-brand-soft`'s 12% would read as a card background. Same
+     hue, different job, so it gets its own role rather than a literal. */
+  --k-brand-wash: rgba(168, 185, 245, 0.26);
 
   /* --- status ------------------------------------------------------- */
   /* Unchanged. These are semantic, not brand: a warning must not read as a
@@ -76,18 +82,18 @@
 
   /* --- paper (the light counter-surface) ---------------------------- */
   /* The approved ivory, not the old off-white. The brand step on paper is
-     orange-700 (#B03C0C): 5.23:1 here, where #FF6028 would be 2.63:1 and
+     periwinkle-700 (#3D57C4): 5.44:1 here, where #A8B9F5 would be 1.67:1 and
      unreadable. */
   --k-paper: #f2efe8;
   --k-paper-2: #e7e2d7;
   --k-paper-line: rgba(10, 10, 10, 0.14);
   --k-paper-text: #0a0a0a;
   --k-paper-muted: #5c5c54;
-  --k-paper-brand: #b03c0c;
+  --k-paper-brand: #3d57c4;
 
   /* --- focus -------------------------------------------------------- */
-  --k-focus: #ff6028;
-  --k-focus-paper: #b03c0c;
+  --k-focus: #a8b9f5;
+  --k-focus-paper: #3d57c4;
 
   /* --- type stacks -------------------------------------------------- */
   /* Geist for Latin, Vazirmatn for Persian. Geist has no Arabic-script
@@ -95,6 +101,10 @@
      first in --k-font-fa, which every RTL sample opts into explicitly. */
   --k-font: 'Geist', 'Vazirmatn', system-ui, -apple-system, sans-serif;
   --k-font-fa: 'Vazirmatn', 'Geist', system-ui, -apple-system, sans-serif;
+  /* The landing's mono role. The statement band's readout is a file path and
+     a set of Markdown lines, and it has to read as a terminal rather than as
+     body copy. Points at the app's mono stack so there is one definition. */
+  --k-font-mono: var(--font-mono);
 
   /* --- rhythm ------------------------------------------------------- */
   --k-gutter: clamp(1.25rem, 4vw, 3rem);

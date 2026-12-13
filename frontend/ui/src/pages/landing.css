@@ -125,7 +125,7 @@
   font-weight: 600;
   line-height: 1.6;
   letter-spacing: 0.13em;
-  text-transform: uppercase;
+  text-transform: none;
 }
 
 .k-eyebrow-dot {
@@ -190,7 +190,7 @@
 
 /* The scroll target receives focus so the jump is announced, but it is not a
    control: it is a `tabindex="-1"` landing point that no keyboard user can tab
-   to. The global `:focus-visible` ring would draw a 2px orange rectangle around
+   to. The global `:focus-visible` ring would draw a 2px accent rectangle around
    an entire full-width section, which reads as a rendering fault rather than as
    focus. The scroll itself — and the heading arriving at the top of the
    viewport — is the feedback, which is the accepted treatment for a skip-link
@@ -269,7 +269,7 @@
   color: var(--k-brand-ink);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.28),
-    0 10px 28px -14px rgba(255, 96, 40, 0.55);
+    0 10px 28px -14px rgba(168, 185, 245, 0.55);
 }
 
 .k-landing .k-btn-primary:hover {
@@ -346,7 +346,7 @@
   background: var(--k-brand);
   color: var(--k-brand-ink);
   font-size: 0.8125rem;
-  font-weight: 700;
+  font-weight: 600;
   text-decoration: none;
   transition: transform 160ms var(--k-ease);
 }
@@ -394,16 +394,52 @@
   text-decoration: none;
 }
 
-.k-brand img {
-  width: 30px;
+/* The symbol only. `:not(.k-brand-word)` is load-bearing, not tidiness: this
+   rule used to be a bare `.k-brand img`, and at (0,1,1) it outranked the
+   `.k-brand-word` rule at (0,1,0). The wordmark therefore inherited
+   `height: 30px` and `width: auto`, and `auto` on a 738 × 104 master resolved
+   to its natural ratio — 212.9px wide, seven times the intended size. The
+   component's `width={94}` attribute never had a chance: a CSS declaration
+   beats a presentational attribute every time. Excluding the wordmark here
+   leaves one rule owning each image. */
+.k-brand img:not(.k-brand-word) {
+  /* The official symbol's master viewBox is 272 × 291, not 1:1. A square box
+     would stretch it, which the brand guidelines forbid, so the height is
+     fixed and the width follows the artwork's own ratio. */
+  width: auto;
   height: 30px;
   flex: none;
 }
 
-.k-brand-word {
+/* The official wordmark, as artwork rather than type.
+   It is an `<img>` now, so the previous type properties (font-size, weight,
+   letter-spacing) are dead and have been removed — leaving them would suggest
+   the element is still text. `height: auto` lets the master's own 738 × 104
+   ratio set the height from the width the component passes, so the lettering
+   is never squeezed; `display: block` removes the inline-image baseline gap
+   that would otherwise sit the wordmark a few pixels low against the symbol.
+
+   Scoped to `img` on purpose. The footer lockup reuses this class on a text
+   `<span>`, and the width below would have clamped that label to 92px. */
+.k-brand img.k-brand-word {
+  display: block;
+  /* The wordmark is a signature, not a headline: it sits at 92px beside a 30px
+     symbol, which puts the lettering's cap height level with the symbol's own
+     mass instead of above it. `width` is stated here rather than left to the
+     component's attribute because a CSS `width: auto` would override that
+     attribute and render the artwork at its natural 738px. `height: auto`
+     keeps the master's 738 × 104 ratio, so the lettering is never squeezed. */
+  width: 92px;
+  height: auto;
+  flex: none;
+}
+
+/* The footer's lockup is the product name as text, not the artwork. It keeps
+   the type treatment the image rule above replaced. */
+.k-brand span.k-brand-word {
   color: var(--k-text);
   font-size: 0.9375rem;
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1;
   letter-spacing: 0.14em;
 }
@@ -887,8 +923,11 @@
   width: min(52rem, 80vw);
   height: 42rem;
   border-radius: 999px;
-  background: radial-gradient(closest-side, rgba(255, 96, 40, 0.13), transparent 72%);
-  filter: blur(18px);
+  /* The hero's warm light. 13% is already restrained for a landing page, which
+     is allowed more surface tint than the app; the blur is what made it read
+     as a glow rather than a wash, so the blur is gone and the stop is softer.
+     One warm field behind one hero, not a light source. */
+  background: radial-gradient(closest-side, rgba(168, 185, 245, 0.1), transparent 76%);
   pointer-events: none;
 }
 
@@ -1130,6 +1169,35 @@
   white-space: nowrap;
 }
 
+/*
+  THE HERO WINDOW'S BAR ON A PHONE
+
+  The bar is a flex row: the file block on one side, the sealed pill on the
+  other. The pill is `flex: none` and `nowrap`, which is right — it is a status,
+  and a wrapped status reads as broken. But the file block was allowed to
+  shrink to nothing, so at 390px the bar's contents were wider than the card:
+  the pill was pushed out over the EPUB badge and the two overlapped, which is
+  what a real phone showed.
+
+  Below the two-column breakpoint the bar stacks instead. The file block keeps
+  the full width it needs to show the filename, and the pill sits under it on
+  its own line, where it still reads as a status rather than a collision.
+*/
+@media (max-width: 42rem) {
+  .k-window-bar {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .k-window-file {
+    flex: 1 1 100%;
+  }
+
+  .k-live-pill {
+    align-self: flex-start;
+  }
+}
+
 .k-live-dot {
   position: relative;
   width: 5px;
@@ -1167,7 +1235,7 @@
   font-weight: 600;
   line-height: 1.5;
   letter-spacing: 0.08em;
-  text-transform: uppercase;
+  text-transform: none;
 }
 
 .k-ui-label-spaced {
@@ -1264,7 +1332,7 @@
   font-size: 0.75rem;
   line-height: 1.5;
   letter-spacing: 0.06em;
-  text-transform: uppercase;
+  text-transform: none;
 }
 
 .k-pair {
@@ -1451,6 +1519,51 @@
   border-bottom: 1px solid var(--k-line);
 }
 
+/*
+  THE SLIDING MARK
+
+  One indicator for the strip, positioned by `useSlidingIndicator` from the real
+  measured box of the selected tab. It replaces a per-tab `::after` underline,
+  which made switching tabs read as two marks blinking rather than one mark
+  travelling along a row -- and this row is a sequence, so travel is the honest
+  motion.
+
+  It is hidden until the hook has measured and committed a position
+  (`data-indicator="on"`), so the first paint never animates it in from the
+  container's left edge. From then on it eases with the same curve as the rest
+  of the page.
+
+  `will-change` is deliberately absent: the mark moves on a click, not per
+  frame, and promoting a layer for a 200ms transition costs more than it saves.
+*/
+.k-tabs-indicator {
+  position: absolute;
+  bottom: -1px;
+  left: 0;
+  width: var(--k-ind-w, 0px);
+  height: 2px;
+  background: var(--k-brand);
+  opacity: 0;
+  transform: translateX(var(--k-ind-x, 0px));
+  pointer-events: none;
+}
+
+.k-tabs[data-indicator='on'] .k-tabs-indicator {
+  opacity: 1;
+  transition:
+    transform 320ms var(--k-ease),
+    width 320ms var(--k-ease),
+    opacity 200ms var(--k-ease);
+}
+
+/*
+  The mark is positioned from the container's physical left edge, because the
+  offset the hook measures is physical too (`rect.left - box.left`). There is
+  deliberately no RTL override: an earlier version anchored it to `right: 0` in
+  RTL and then applied the same positive `translateX`, which pushed the mark a
+  full container-width past the strip. One coordinate system, both directions.
+*/
+
 .k-tab {
   position: relative;
   display: inline-flex;
@@ -1476,22 +1589,13 @@
   color: var(--k-text);
 }
 
-.k-tab[aria-selected='true']::after {
-  content: '';
-  position: absolute;
-  right: 0.65rem;
-  bottom: -1px;
-  left: 0.65rem;
-  height: 2px;
-  background: var(--k-brand);
-}
-
 .k-tab-index {
   color: var(--k-faint);
   font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.06em;
   font-variant-numeric: tabular-nums;
+  transition: color 200ms var(--k-ease);
 }
 
 .k-tab[aria-selected='true'] .k-tab-index {
@@ -1502,13 +1606,109 @@
   display: none;
 }
 
+/*
+  THE SPREAD
+
+  The panel is a two-page spread: the argument on the recto, the artefact on
+  the verso, and a spine between them. It used to be two grid columns with a
+  wide gap, which left a 220px void under the shorter column and read as a
+  layout that had run out of content rather than a page that had been composed.
+
+  The spine is the fix, and it is the right one for this product: a book is
+  bound, and the two halves of this panel are the two halves of the same idea.
+  It is drawn as a gradient from the gutter rather than as a border, so it
+  fades out at both ends instead of stopping at the panel's edge.
+
+  `align-items: center` stays. Centring the shorter column against the taller
+  one is what makes the spread read as deliberate; the spine is what makes the
+  space between them belong to something.
+*/
 .k-stage-panel {
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
   gap: clamp(2rem, 5vw, 5rem);
   align-items: center;
   padding-block: clamp(2rem, 4vw, 3.5rem);
   animation: k-panel-in 360ms var(--k-ease) both;
+}
+
+/*
+  THE PANEL'S TWO HALVES ARRIVE IN ORDER
+
+  The panel remounts on every tab change, so these animations re-run each time
+  and the panel is choreographed rather than swapped. The copy leads; the
+  artefact follows a beat behind. That order is the argument: the sentence says
+  what the stage is, and the interface is the evidence for it. Arriving together
+  would flatten the two into one block and lose the causality.
+
+  The artefact also travels further (14px against 10px) and settles slightly
+  slower, which is what makes it read as the heavier of the two objects -- the
+  same relationship the workflow rows use between a heading and its body.
+*/
+.k-stage-copy[data-stage-in='copy'] {
+  animation: k-stage-copy-in 420ms var(--k-ease) both;
+}
+
+.k-stage-art[data-stage-in='art'] {
+  animation: k-stage-art-in 520ms var(--k-ease) 90ms both;
+}
+
+@keyframes k-stage-copy-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes k-stage-art-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.k-stage-panel::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  /* The spine sits on the gap's centre line, in the gutter between the two
+     halves. `--k-spine-x` is derived from the grid, not guessed: the first
+     track is 0.85 of the free space and the gap is fixed, so the centre of the
+     gap is the first track plus half the gap. */
+  left: calc((100% - clamp(2rem, 5vw, 5rem)) * 0.425 + clamp(2rem, 5vw, 5rem) / 2);
+  width: 1px;
+  height: min(72%, 22rem);
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    var(--k-line-strong) 18%,
+    var(--k-line-strong) 82%,
+    transparent
+  );
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+/* In RTL the tracks mirror, so the spine mirrors with them. */
+[dir='rtl'] .k-stage-panel::before {
+  left: auto;
+  right: calc((100% - clamp(2rem, 5vw, 5rem)) * 0.425 + clamp(2rem, 5vw, 5rem) / 2);
+}
+
+/* Below the two-column breakpoint there is no spread, so there is no spine. */
+@media (max-width: 56rem) {
+  .k-stage-panel::before {
+    display: none;
+  }
 }
 
 .k-stage-panel:focus-visible {
@@ -1527,7 +1727,7 @@
   font-weight: 650;
   line-height: 1.5;
   letter-spacing: 0.1em;
-  text-transform: uppercase;
+  text-transform: none;
 }
 
 .k-stage-copy h3 {
@@ -1580,6 +1780,180 @@
   border-radius: 12px;
   background: linear-gradient(180deg, var(--k-surface-2), var(--k-surface));
   box-shadow: 0 24px 70px -40px rgba(0, 0, 0, 0.8);
+}
+
+/*
+  THE ARTEFACT'S OWN LIFE
+
+  Everything below is inside the artefact, not on it. The card deliberately has
+  no hover state: it is a figure, not a control, and a card that lifts under the
+  pointer promises a click it cannot honour. The motion goes where the meaning
+  is -- the drop zone that accepts a file, the progress that is filling, the
+  chunk that is currently running.
+
+  All of it is scoped to `no-preference`, so under reduce each element simply
+  sits in its finished state. Nothing here hides content that reduce then has to
+  reveal: the animations run from a visible start to a visible end.
+*/
+@media (prefers-reduced-motion: no-preference) {
+  /* The progress bar fills from zero on arrival. The value is unchanged and
+     still reads 72% -- it is the same figure, travelling to where it already
+     is, which is what makes a static number look reported rather than typed. */
+  .k-stage-art .k-progress-fill {
+    animation: k-fill-in 900ms var(--k-ease) 260ms both;
+    transform-origin: left center;
+  }
+
+  [dir='rtl'] .k-stage-art .k-progress-fill {
+    transform-origin: right center;
+  }
+
+  /* The chunk rows arrive in sequence, so the list reads as a queue being
+     worked through rather than a table that appeared. */
+  .k-stage-art .k-chunk-row {
+    animation: k-row-in 380ms var(--k-ease) both;
+  }
+
+  [dir='rtl'] .k-stage-art .k-chunk-row {
+    animation-name: k-row-in-rtl;
+  }
+
+  .k-stage-art .k-chunk-row:nth-child(1) {
+    animation-delay: 300ms;
+  }
+
+  .k-stage-art .k-chunk-row:nth-child(2) {
+    animation-delay: 360ms;
+  }
+
+  .k-stage-art .k-chunk-row:nth-child(3) {
+    animation-delay: 420ms;
+  }
+
+  .k-stage-art .k-chunk-row:nth-child(4) {
+    animation-delay: 480ms;
+  }
+
+  /* The workshop's step rail: the settled step and the active one arrive
+     first, the two ahead of them follow. It is the same left-to-right order the
+     rail is read in. */
+  .k-stage-art .k-wizard-step {
+    animation: k-stage-copy-in 340ms var(--k-ease) both;
+  }
+
+  .k-stage-art .k-wizard-step:nth-child(1) {
+    animation-delay: 320ms;
+  }
+
+  .k-stage-art .k-wizard-step:nth-child(2) {
+    animation-delay: 370ms;
+  }
+
+  .k-stage-art .k-wizard-step:nth-child(3) {
+    animation-delay: 420ms;
+  }
+
+  .k-stage-art .k-wizard-step:nth-child(4) {
+    animation-delay: 470ms;
+  }
+
+  /* The approved glossary terms land as a set of ticks being placed, which is
+     what the step actually is. */
+  .k-stage-art .k-chip {
+    animation: k-chip-in 320ms var(--k-ease) both;
+  }
+
+  .k-stage-art .k-chip:nth-child(1) {
+    animation-delay: 420ms;
+  }
+
+  .k-stage-art .k-chip:nth-child(2) {
+    animation-delay: 480ms;
+  }
+
+  .k-stage-art .k-chip:nth-child(3) {
+    animation-delay: 540ms;
+  }
+
+  .k-stage-art .k-seal-row {
+    animation: k-stage-copy-in 380ms var(--k-ease) 620ms both;
+  }
+}
+
+@keyframes k-fill-in {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes k-row-in {
+  from {
+    opacity: 0;
+    transform: translateX(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* In RTL the list is read from the right, so the rows must enter from the
+   inline start -- which is the physical right. `translateX` is physical, so the
+   direction has to be stated rather than inherited. */
+@keyframes k-row-in-rtl {
+  from {
+    opacity: 0;
+    transform: translateX(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes k-chip-in {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/*
+  THE DROP ZONE ANSWERS THE POINTER
+
+  This is the one genuinely interactive-looking element in the artefacts, so it
+  is the one that gets a hover state. The dashed border takes the brand line and
+  the icon lifts a hair -- the same "this is where the file goes" reading the
+  real `/workspace` drop zone gives, at demo scale. No lift on the card, no
+  scale on the text: the affordance is the border and the icon, nothing else.
+*/
+.k-drop {
+  transition:
+    border-color 200ms var(--k-ease),
+    background-color 200ms var(--k-ease);
+}
+
+.k-art-card:hover .k-drop {
+  border-color: var(--k-brand-line);
+  background: rgba(0, 0, 0, 0.2);
+}
+
+.k-drop-icon {
+  transition:
+    transform 260ms var(--k-ease),
+    box-shadow 260ms var(--k-ease);
+}
+
+.k-art-card:hover .k-drop-icon {
+  transform: translateY(-2px);
+  box-shadow: 0 0 0 4px var(--k-brand-soft);
 }
 
 .k-mini-top {
@@ -1709,7 +2083,7 @@
   font-size: 0.75rem;
   line-height: 1.4;
   letter-spacing: 0.06em;
-  text-transform: uppercase;
+  text-transform: none;
 }
 
 .k-field b {
@@ -1972,6 +2346,156 @@
   background: var(--k-ink);
 }
 
+/*
+  THE ARTEFACTS PLAY WHEN THE BENTO ARRIVES
+
+  The cards themselves fade up through the page's own reveal system. What that
+  cannot do is animate *inside* a card, because the card is one element and its
+  contents arrive with it. So each artefact's internal choreography is keyed off
+  the bento's own reveal state: `useReveal` puts `is-visible` on the group, and
+  these rules hang off it.
+
+  The consequence is that the motion runs once, when the section is first
+  reached, and never again -- which is right. These are demonstrations of a
+  process, not live data, and replaying them on every scroll would turn evidence
+  into a gimmick.
+
+  Everything is inside `no-preference`, so under reduce each element is simply
+  in its finished state. Nothing here starts hidden.
+*/
+@media (prefers-reduced-motion: no-preference) {
+  /* The workshop rail fills in reading order: the two settled steps, then the
+     active one, then the step still ahead. That is the order the rail is read
+     in, and it is the order the work actually happened in. */
+  .k-bento.is-visible .k-cal-step {
+    animation: k-stage-copy-in 380ms var(--k-ease) both;
+  }
+
+  .k-bento.is-visible .k-cal-step:nth-child(1) {
+    animation-delay: 260ms;
+  }
+
+  .k-bento.is-visible .k-cal-step:nth-child(2) {
+    animation-delay: 320ms;
+  }
+
+  .k-bento.is-visible .k-cal-step:nth-child(3) {
+    animation-delay: 380ms;
+  }
+
+  .k-bento.is-visible .k-cal-step:nth-child(4) {
+    animation-delay: 440ms;
+  }
+
+  /* The approved terms land as ticks being placed, then the seal closes over
+     them. The seal is the last thing in the card because it is the last thing
+     that happens in the workshop. */
+  .k-bento.is-visible .k-cal-terms .k-chip {
+    animation: k-chip-in 320ms var(--k-ease) both;
+  }
+
+  .k-bento.is-visible .k-cal-terms .k-chip:nth-child(1) {
+    animation-delay: 500ms;
+  }
+
+  .k-bento.is-visible .k-cal-terms .k-chip:nth-child(2) {
+    animation-delay: 560ms;
+  }
+
+  .k-bento.is-visible .k-cal-sealed {
+    animation: k-stage-copy-in 380ms var(--k-ease) 640ms both;
+  }
+
+  /* The monitor's bar fills to the figure it already reports. The number does
+     not change -- 72% is 72% -- it is the same figure travelling to where it
+     already is, which is what makes it read as reported rather than typed. */
+  .k-bento.is-visible .k-monitor-art .k-progress-fill {
+    animation: k-fill-in 900ms var(--k-ease) 300ms both;
+    transform-origin: left center;
+  }
+
+  [dir='rtl'] .k-bento.is-visible .k-monitor-art .k-progress-fill {
+    transform-origin: right center;
+  }
+
+  /* The three chunk pills arrive in sequence, so the row reads as a queue being
+     worked through rather than a set of labels that appeared. */
+  .k-bento.is-visible .k-monitor-tiny .k-status {
+    animation: k-chip-in 320ms var(--k-ease) both;
+  }
+
+  .k-bento.is-visible .k-monitor-tiny .k-status:nth-child(1) {
+    animation-delay: 420ms;
+  }
+
+  .k-bento.is-visible .k-monitor-tiny .k-status:nth-child(2) {
+    animation-delay: 480ms;
+  }
+
+  .k-bento.is-visible .k-monitor-tiny .k-status:nth-child(3) {
+    animation-delay: 540ms;
+  }
+
+  /* The shelf is stacked one book at a time. */
+  .k-bento.is-visible .k-shelf-row {
+    animation: k-row-in 380ms var(--k-ease) both;
+  }
+
+  [dir='rtl'] .k-bento.is-visible .k-shelf-row {
+    animation-name: k-row-in-rtl;
+  }
+
+  .k-bento.is-visible .k-shelf-row:nth-child(1) {
+    animation-delay: 280ms;
+  }
+
+  .k-bento.is-visible .k-shelf-row:nth-child(2) {
+    animation-delay: 350ms;
+  }
+
+  .k-bento.is-visible .k-shelf-row:nth-child(3) {
+    animation-delay: 420ms;
+  }
+
+  /* The export formats fan out from the lead file, because that is the
+     relationship: one finished book, seven ways to take it away. */
+  .k-bento.is-visible .k-export-lead {
+    animation: k-stage-copy-in 400ms var(--k-ease) 280ms both;
+  }
+
+  .k-bento.is-visible .k-format-chip {
+    animation: k-chip-in 300ms var(--k-ease) both;
+  }
+
+  .k-bento.is-visible .k-format-chip:nth-child(1) {
+    animation-delay: 400ms;
+  }
+
+  .k-bento.is-visible .k-format-chip:nth-child(2) {
+    animation-delay: 450ms;
+  }
+
+  .k-bento.is-visible .k-format-chip:nth-child(3) {
+    animation-delay: 500ms;
+  }
+
+  .k-bento.is-visible .k-format-chip:nth-child(4) {
+    animation-delay: 550ms;
+  }
+
+  .k-bento.is-visible .k-format-chip:nth-child(5) {
+    animation-delay: 600ms;
+  }
+
+  .k-bento.is-visible .k-format-chip:nth-child(6) {
+    animation-delay: 650ms;
+  }
+
+  .k-bento.is-visible .k-format-chip:nth-child(7) {
+    animation-delay: 700ms;
+  }
+}
+
 .k-bento {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
@@ -1986,6 +2510,29 @@
   border: 1px solid var(--k-line);
   border-radius: var(--k-radius);
   background: linear-gradient(180deg, var(--k-surface-2), var(--k-surface));
+  transition:
+    border-color 200ms var(--k-ease),
+    box-shadow 260ms var(--k-ease);
+}
+
+/*
+  THE CARD ANSWERS THE POINTER -- BUT DOES NOT LIFT
+
+  These cards are not links. A card that rises 4px under the cursor is promising
+  a destination, and a promise it cannot keep is worse than no motion at all.
+  What it does instead is acknowledge: the border takes the strong line and a
+  low shadow settles under it, so the card reads as the thing you are looking at
+  rather than as the thing you could click.
+
+  The shadow is the same one the reader frame uses, at a third of the spread. On
+  ink, a shadow is nearly invisible except at the edges, which is exactly the
+  amount of presence a hover needs here.
+*/
+@media (hover: hover) {
+  .k-card:hover {
+    border-color: var(--k-line-strong);
+    box-shadow: 0 18px 50px -34px rgba(0, 0, 0, 0.9);
+  }
 }
 
 .k-card-cal {
@@ -2019,6 +2566,21 @@
   border: 1px solid var(--k-line);
   border-radius: 7px;
   color: var(--k-brand);
+  transition:
+    border-color 200ms var(--k-ease),
+    background-color 200ms var(--k-ease),
+    transform 240ms var(--k-ease);
+}
+
+/* The icon is the card's mark, so it is the thing that moves when the card is
+   addressed. It takes the brand wash and rises 1px -- the smallest gesture that
+   still reads as a response. */
+@media (hover: hover) {
+  .k-card:hover .k-card-icon {
+    border-color: var(--k-brand-line);
+    background: var(--k-brand-soft);
+    transform: translateY(-1px);
+  }
 }
 
 .k-card-kicker {
@@ -2027,7 +2589,7 @@
   font-weight: 600;
   line-height: 1.4;
   letter-spacing: 0.1em;
-  text-transform: uppercase;
+  text-transform: none;
 }
 
 .k-card h3 {
@@ -2104,6 +2666,33 @@
 .k-cal-step.is-active {
   background: var(--k-surface-3);
   color: var(--k-text);
+}
+
+/*
+  THE ACTIVE STEP BREATHES
+
+  Step 3 is where the workshop currently is, and a static highlight says only
+  "this row is shaded". A slow wash that rises and falls says "this is the one
+  still moving" -- which is true, and is the one piece of live state in this
+  card. It is deliberately the slowest animation on the page (2.8s) and it
+  changes only `background-color`, so it reads as a pulse rather than a blink.
+
+  Nothing else in the rail moves: steps 1 and 2 are done and stay done.
+*/
+@media (prefers-reduced-motion: no-preference) {
+  .k-cal-step.is-active {
+    animation: k-step-live 2.8s var(--k-ease) infinite;
+  }
+}
+
+@keyframes k-step-live {
+  0%,
+  100% {
+    background-color: var(--k-surface-3);
+  }
+  50% {
+    background-color: var(--k-brand-soft);
+  }
 }
 
 .k-cal-slip {
@@ -2195,6 +2784,46 @@
   border-top: 1px solid var(--k-line);
 }
 
+/*
+  THE RUNNING PILL IS THE ONLY THING THAT IS LIVE
+
+  "Running 13" is the one status in this card that is true right now, so it is
+  the one that gets a pulse. It is a small ring expanding off the pill's own
+  edge, at the same 2.4s cadence the hero's live dot uses -- one cadence for
+  "something is happening" across the whole page, rather than a different one
+  per section.
+
+  The done pills stay completely still. A page where every status pulses is a
+  page where nothing is a status.
+*/
+.k-monitor-tiny .k-status.is-running {
+  position: relative;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .k-monitor-tiny .k-status.is-running::after {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    border: 1px solid var(--k-brand-line);
+    border-radius: inherit;
+    animation: k-pill-pulse 2.4s var(--k-ease) infinite;
+    pointer-events: none;
+  }
+}
+
+@keyframes k-pill-pulse {
+  0% {
+    transform: scale(1);
+    opacity: 0.7;
+  }
+  70%,
+  100% {
+    transform: scale(1.22);
+    opacity: 0;
+  }
+}
+
 /* Card art: library -------------------------------------------------------- */
 
 .k-library-art {
@@ -2208,6 +2837,18 @@
   align-items: center;
   padding: 0.6rem 0;
   border-bottom: 1px solid var(--k-line);
+  transition: border-color 200ms var(--k-ease);
+}
+
+/* The shelf is a list of books, and each row is a unit. The rule under it
+   darkens when the row is addressed -- the same acknowledgement the reading
+   band's feature list gives, so the two lists behave like the same kind of
+   thing. The spine does not move: a book on a shelf does not jump when you look
+   at it. */
+@media (hover: hover) {
+  .k-shelf-row:hover {
+    border-bottom-color: var(--k-line-strong);
+  }
 }
 
 .k-shelf-row:last-child {
@@ -2284,7 +2925,7 @@
   font-weight: 600;
   line-height: 1.5;
   letter-spacing: 0.04em;
-  text-transform: uppercase;
+  text-transform: none;
 }
 
 .k-reader-art-source {
@@ -2347,7 +2988,7 @@
   border: 1px solid var(--k-line);
   border-radius: var(--k-radius);
   background:
-    radial-gradient(ellipse 60% 100% at 100% 50%, rgba(255, 96, 40, 0.07), transparent 70%),
+    radial-gradient(ellipse 60% 100% at 100% 50%, rgba(168, 185, 245, 0.07), transparent 70%),
     linear-gradient(180deg, var(--k-surface-2), var(--k-surface));
 }
 
@@ -2375,11 +3016,75 @@
   margin-top: 1rem;
 }
 
+/*
+  THE EXPORT LIST
+
+  This strip used to be seven chips wrapped into a ragged block beside a
+  two-line paragraph, which left the right half of a 194px band empty and read
+  as a tag cloud rather than as an answer to "what do I actually get".
+
+  It is now a list with a lead item: one edition selected, the rest available.
+  That is the honest shape of the feature — the product exports *an* edition in
+  the format the reader needs — and it gives the band a reason to be as wide as
+  it is. The chips keep their look; only the grouping and the lead row change.
+*/
 .k-export-art {
+  display: grid;
+  gap: 0.55rem;
+  align-content: center;
+  min-width: 0;
+}
+
+.k-export-lead {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+  padding: 0.6rem 0.7rem;
+  border: 1px solid var(--k-brand-line);
+  border-radius: 7px;
+  background: var(--k-brand-soft);
+}
+
+.k-export-lead-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 1.6rem;
+  height: 1.6rem;
+  border-radius: 4px;
+  background: var(--k-brand);
+  color: var(--k-brand-ink);
+}
+
+.k-export-lead-copy {
+  display: grid;
+  min-width: 0;
+  line-height: 1.35;
+}
+
+.k-export-lead-copy strong {
+  color: var(--k-text);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.k-export-lead-copy span {
+  color: var(--k-muted);
+  font-size: 0.75rem;
+}
+
+.k-export-lead-check {
+  flex: none;
+  margin-inline-start: auto;
+  color: var(--k-brand);
+}
+
+.k-export-chips {
   display: flex;
   flex-wrap: wrap;
   gap: 0.4rem;
-  align-content: center;
 }
 
 .k-format-chip {
@@ -2391,6 +3096,20 @@
   font-size: 0.75rem;
   line-height: 1.4;
   white-space: nowrap;
+  transition:
+    border-color 180ms var(--k-ease),
+    color 180ms var(--k-ease);
+}
+
+/* The seven output formats are the card's evidence, and they are the one place
+   in the bento where a pointer can meaningfully land on a single item. Each chip
+   takes the brand line and brightens its label -- no fill, no lift, because the
+   chip is not a button and must not look like one. */
+@media (hover: hover) {
+  .k-format-chip:hover {
+    border-color: var(--k-brand-line);
+    color: var(--k-text);
+  }
 }
 
 /* --------------------------------------------------------------------------
@@ -2415,6 +3134,82 @@
   min-width: 0;
 }
 
+/*
+  BALANCING THE STICKY COLUMN
+
+  A sticky intro beside a long list leaves the column short and the band tall:
+  the heading pins, the list keeps going, and the reader spends the lower half
+  of the section looking at a heading that has nothing left to say.
+
+  The first attempt at this drew a rule down the column's inline-start edge to
+  the foot of the band. It read as a stray vertical line rather than as a
+  boundary: the edge it sat on is the *outer* edge of the page, not a boundary
+  between two things, so there was nothing for it to divide. It also sat in the
+  gutter where the reader's eye never goes.
+
+  The column is instead given a closing rule of its own width, under the copy,
+  which is the same device the principles list uses: the heading block ends
+  deliberately instead of trailing off. It is one line, it is where the eye
+  already is, and it needs no measurement, so it cannot drift when the copy
+  changes length between languages.
+*/
+@media (min-width: 56.0625rem) {
+  /*
+    The hold is paid for out of the band's own bottom gutter, not added on top
+    of it. `.k-flow` needs ~160px of scroll distance below the last row for the
+    four windows to play in sequence; taking most of the section's bottom
+    padding back at the same breakpoint keeps the band's foot within ~30px of
+    where it was, so the choreography costs no new empty space.
+  */
+  .k-workflow {
+    padding-bottom: clamp(1.5rem, 2.5vw, 2.5rem);
+  }
+
+  .k-workflow-intro {
+    display: flex;
+    flex-direction: column;
+    align-self: start;
+    /*
+      THE PIN NEEDS TRAVEL, AND THE RELEASE NEEDS TO BE THE SECTION'S FOOT
+
+      `align-self: stretch` (what this used to be) made the column exactly as
+      tall as the grid row. A sticky box with no room to travel never sticks:
+      its containing block ends where it ends, so it scrolled away with the
+      page and the heading left the screen while the right column was still
+      playing. Measured on the real page — intro height 1018px, grid height
+      1018px, zero pin travel.
+
+      `align-self: start` gives the column its own content height, so it can
+      travel. But that alone releases too early: a sticky box stops at its
+      containing block's bottom edge, which is `introHeight` above the grid's
+      foot. The heading would start moving up while the last row was still on
+      screen — the premature unpin this section was reported for.
+
+      A viewport-tall column moves that release point to the grid's own bottom
+      edge, which is the viewport's bottom edge at that moment. So the intro
+      holds still for the whole of the right column, and the two columns leave
+      together.
+
+      `min(…, 100%)` is what keeps it exact. The percentage resolves against
+      the grid area, which is sized by the flow column, so on a tall monitor —
+      where the right column already fits on screen and there is nothing to
+      hold for — the column stops at the flow's own height instead of growing
+      the section and leaving a gap under the copy. `min-height`, not `height`:
+      the copy is never clipped if a language runs long.
+    */
+    min-height: min(calc(100svh - 7rem), 100%);
+  }
+
+  .k-workflow-intro::after {
+    content: '';
+    flex: 0 0 auto;
+    width: 3.5rem;
+    height: 1px;
+    margin-top: 2.2rem;
+    background: var(--k-brand-line);
+  }
+}
+
 .k-workflow-intro h2 {
   max-width: 12ch;
 }
@@ -2428,30 +3223,320 @@
 }
 
 .k-flow {
+  position: relative;
   border-top: 1px solid var(--k-line);
+  /*
+    THE HOLD
+
+    The pin lasts as long as the grid is taller than the intro column, and on a
+    1280x800 window that was 330px — the grid at 1018px, the column at 688px.
+    Four steps in 330px of scroll is one flick of a wheel: the sequence plays
+    faster than it can be read, which is the same failure as not playing at all.
+
+    This padding is scroll distance, not spacing. It lengthens the column that
+    sets the grid's height, so the intro keeps holding after the last row has
+    been read and the four windows have room to be sequential. It sits *below*
+    the last row's border, in the band's own bottom margin, so it reads as the
+    section breathing rather than as a gap between two rows.
+
+    It is not extra space on top of the section's own gutter: `.k-workflow`
+    gives up its bottom padding at the same breakpoint (below), so the band's
+    foot stays within a few dozen pixels of where it was and the hold is paid
+    for out of air the section already had.
+
+    `svh` rather than `vh`: the mobile browser bar sliding must not change the
+    length of the hold mid-scroll.
+  */
+  padding-bottom: clamp(0px, 10svh, 5rem);
+}
+
+/*
+  THE LEDGER SPINE
+
+  The four steps are a sequence, so the page draws the sequence: a hairline
+  running down the number column, with each row's marker sitting on it. It is
+  the same idea as the spread's spine in the product section — a book is bound,
+  and a process is a line — and it is why this section does not need a stepper.
+
+  The line is drawn per row rather than as one absolute element, so it cannot
+  drift out of register with the markers when a row wraps at a narrow width.
+  Each row's segment fills from the top when that row arrives, which is the
+  only scroll-linked motion on the page and the only place it earns its keep:
+  the reader is being told how far through the process they are.
+
+  The continuous fill is `--k-flow-progress`, published by `useScrollProgress`
+  on `.k-flow` as a 0..1 number. It is deliberately a second layer under the
+  per-row segments: the segments say "this row has been reached", the fill says
+  "and this is how far down the process you are right now". Under reduced motion
+  the fill is not rendered at all and the segments arrive with their rows, so
+  the section still reads as a sequence without anything tracking the scroll.
+*/
+/*
+  THE SPINE RUNS MARKER CENTRE TO MARKER CENTRE
+
+  It used to be `top: 2.9rem; bottom: 2.9rem`, which was two separate guesses
+  and both were wrong:
+
+  - `top` was measured from `.k-flow`'s padding box, but the first marker does
+    not start there. A row's `padding-block` is `clamp(1.6rem, 3.5vw, 2.6rem)`
+    and the marker is 2rem tall, so the first marker's centre sits at
+    `padding + 1rem` — 57.6px at 1280, not 46.4px. The line therefore began
+    ~11px above the marker and poked out of the top of the square.
+  - `bottom` was measured from the same edge, so it ignored the
+    `padding-bottom: clamp(0px, 10svh, 5rem)` that `.k-flow` carries as scroll
+    distance for the pin. On a 1280x800 window the line ran 33.6px past the last
+    row's rule and hung in the section's empty foot; at 390px it was 80px.
+
+  The top now starts on the first marker's centre, derived from the same tokens
+  the rows use. The foot stops on the last row's rule: subtracting the flow's
+  own bottom padding is exactly that edge, because the padding is the travel
+  below the last row and nothing else. `--k-flow-row-pad` and
+  `--k-flow-marker` are declared once and read by the rows, the spine and the
+  per-row segments, so none of them can drift.
+*/
+.k-flow {
+  --k-flow-row-pad: clamp(1.6rem, 3.5vw, 2.6rem);
+  --k-flow-marker: 2rem;
+}
+
+.k-flow-spine {
+  position: absolute;
+  top: calc(var(--k-flow-row-pad) + var(--k-flow-marker) / 2);
+  bottom: clamp(0px, 10svh, 5rem);
+  /*
+    THE LINE SITS ON THE MARKER'S CENTRE, NOT ON A GUESS
+
+    This was `1rem`, which is the centre of a 2rem marker and nothing else. The
+    marker shrinks to 1.85rem below 56.0625rem, so on a phone the centre is
+    14.8px and the line was drawn 1.2px off it — visible as a hairline that
+    entered the square off-centre and left it through a corner. Derived from
+    the same token the marker's own width uses, so the two cannot drift at any
+    breakpoint.
+  */
+  inset-inline-start: calc(var(--k-flow-marker) / 2);
+  width: 1px;
+  background: var(--k-line);
+  pointer-events: none;
+  display: none;
+  /*
+    The fill has to sit above the per-row segments to be visible at all.
+
+    Each row paints its own `::before` segment in the same 1px column, and a
+    row is a positioned element, so it paints over this absolutely-positioned
+    spine no matter what order the two appear in the DOM. Without a stacking
+    level here the fill was drawn underneath four opaque segments and the
+    scroll-linked progress was invisible on screen — the hook ran, wrote
+    `--k-flow-progress`, and nothing consumed it visually.
+
+    `z-index: 1` puts the fill over the segments; the number markers already
+    carry `z-index: 1` and their own background, so the line still passes
+    behind them.
+  */
+  z-index: 1;
+}
+
+.k-flow-spine-fill {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to bottom, var(--k-brand), var(--k-brand-line));
+  transform: scaleY(var(--k-flow-progress, 0));
+  transform-origin: top;
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .k-flow-spine {
+    display: block;
+  }
 }
 
 .k-flow-row {
+  position: relative;
   display: grid;
   grid-template-columns: 3rem minmax(0, 1fr) 11.5rem;
   gap: clamp(1rem, 2.5vw, 2rem);
   align-items: start;
-  padding-block: clamp(1.6rem, 3.5vw, 2.6rem);
+  /* Read from the token the spine also reads, so the two cannot drift. */
+  padding-block: var(--k-flow-row-pad);
   border-bottom: 1px solid var(--k-line);
 }
 
+/*
+  The spine segment: from this row's marker centre down to the next row's.
+
+  `top` was `2.9rem`, a magic number that did not match the marker it was
+  supposed to start from — the marker's centre is `row padding + half its
+  height`, which is 57.6px here, not 46.4px. That 11px gap is why the line
+  appeared to cross the top edge of the square instead of meeting it. It is now
+  the same expression the spine uses.
+*/
+.k-flow-row::before {
+  content: '';
+  position: absolute;
+  top: calc(var(--k-flow-row-pad) + var(--k-flow-marker) / 2);
+  bottom: -1px;
+  /* Same expression as the spine: the marker's centre, not a 1rem guess. */
+  inset-inline-start: calc(var(--k-flow-marker) / 2);
+  width: 1px;
+  background: linear-gradient(to bottom, var(--k-line-strong), var(--k-line));
+  transform: scaleY(0);
+  transform-origin: top;
+  transition: transform 900ms var(--k-ease);
+  pointer-events: none;
+}
+
+/*
+  THE ROWS PLAY FROM THE PIN, NOT FROM THE VIEWPORT
+
+  These four rows used to be `[data-reveal]` children of a `[data-reveal-group]`,
+  which meant one IntersectionObserver callback marked all four visible at once
+  the moment the band crossed 10% of the viewport — before the intro column had
+  even settled into its pin. The stagger was 70ms of CSS delay, so the
+  "sequence" finished in a quarter of a second while the reader was still
+  scrolling through the section. That is the mismatch this section was reported
+  for: the left column was supposed to hold while the right column played, and
+  the right column had already finished.
+
+  They are now driven by `--k-flow-progress`, the pin playhead published on
+  `.k-workflow-grid` by `useScrollProgress`. Each row gets a start and a span as
+  inline custom properties (see `rowCue` in `WorkflowSection.tsx`), and
+  `--k-flow-t` is its own 0..1 position inside that window. Everything the row
+  does — fade, rise, its spine segment, its marker — reads that one number, so
+  the four rows are genuinely sequential and genuinely tied to the scroll.
+
+  WHY `clamp()` ON A UNITLESS RATIO
+  ---------------------------------
+  The alternative is a class per row toggled from JavaScript, which puts React
+  or a per-frame DOM write back in the loop for something CSS can interpolate.
+  `clamp(0, …, 1)` on plain numbers is CSS Values 4 and is what makes the
+  scrub continuous rather than stepped at thresholds.
+
+  GATED ON `[data-pinned]`
+  ------------------------
+  The attribute is set by the hook itself, so if the effect never runs — no
+  `requestAnimationFrame`, an exception, a test environment — nothing is
+  hidden and the section renders in its resting state. A scroll animation that
+  can leave content invisible is worse than no animation.
+
+  It is also gated on the breakpoint that actually pins. Below 56.0625rem the
+  columns stack, the intro is static, and there is no hold for the rows to play
+  against — so they must arrive the way every other stacked list on the page
+  does, by being there. Without this guard a phone would scroll past a column
+  of invisible rows, because the progress that reveals them never advances.
+*/
+.k-flow-row {
+  --k-flow-t: clamp(
+    0,
+    calc((var(--k-flow-progress, 1) - var(--k-flow-start, 0)) / var(--k-flow-span, 1)),
+    1
+  );
+}
+
+@media (min-width: 56.0625rem) and (prefers-reduced-motion: no-preference) {
+  /*
+    THE FADE MUST NOT TOUCH THE MARKER
+
+    This used to be `opacity: var(--k-flow-t)` on the whole row. A row is the
+    marker's parent, so fading the row faded the marker with it — and a
+    half-faded marker is translucent, which let the spine behind it show
+    straight through the square. That is the "line crossing the container"
+    defect: the line was never mispositioned, it was visible through a marker
+    that had been made see-through by the row's own entrance.
+
+    The fade is therefore scoped to the two children that are actually
+    arriving — the copy and the artefact. The marker is excluded and keeps its
+    own arrival, which it already states in colour (`color-mix` on
+    `--k-flow-t` below) rather than in alpha. The segment is excluded too: it
+    is the spine, and the spine is never translucent.
+  */
+  .k-workflow-grid[data-pinned] .k-flow-row > .k-flow-copy,
+  .k-workflow-grid[data-pinned] .k-flow-row > .k-flow-art {
+    opacity: var(--k-flow-t);
+    transform: translateY(calc((1 - var(--k-flow-t)) * 18px));
+  }
+
+  /* The segment fills as its own row arrives, so the spine is drawn by the
+     reader's progress rather than by a threshold. `transition: none` because
+     the value is already continuous — a 900ms ease on top of a scrubbed
+     number would lag the scroll and read as a sticky line. */
+  .k-workflow-grid[data-pinned] .k-flow-row::before {
+    transform: scaleY(var(--k-flow-t));
+    transition: none;
+  }
+
+  /*
+    The marker takes the brand line as its row arrives. `color-mix` against
+    the row's own progress keeps it continuous; the two tokens are the same
+    pair the old `.is-visible` rule swapped between, so the end state is
+    identical.
+
+    The numeral carries the arrival in colour rather than in alpha, because the
+    marker must stay fully opaque for the spine to pass behind it (see the fade
+    note above). `--k-flow-t` still drives it, so an unarrived marker reads as
+    dim rather than as absent.
+  */
+  .k-workflow-grid[data-pinned] .k-flow-number {
+    border-color: color-mix(
+      in oklab,
+      var(--k-line-strong),
+      var(--k-brand-line) calc(var(--k-flow-t) * 100%)
+    );
+    background: color-mix(in oklab, var(--k-ink-2), var(--k-surface-2) calc(var(--k-flow-t) * 100%));
+    color: color-mix(in oklab, var(--k-faint), var(--k-brand) calc(var(--k-flow-t) * 100%));
+    transition: none;
+  }
+}
+
+/* The last row has nothing below it to connect to. */
+.k-flow-row:last-child::before {
+  display: none;
+}
+
+/*
+  No RTL override is needed any more: `inset-inline-start` above already flips
+  to the right edge in a right-to-left document, and it carries the marker
+  token with it. The old `[dir='rtl'] { right: 1rem }` rule was a second,
+  hardcoded copy of the same offset and would have re-introduced the
+  off-centre line on a phone.
+*/
+
 .k-flow-number {
+  position: relative;
+  z-index: 2;
   display: grid;
   place-items: center;
   width: 2rem;
   height: 2rem;
   border: 1px solid var(--k-line-strong);
   border-radius: 6px;
+  /* The row's own surface, so the spine passes behind the marker instead of
+     through it. Without this the hairline shows through the numeral. */
+  background: var(--k-ink-2);
   color: var(--k-brand);
   font-size: 0.75rem;
   font-weight: 650;
   line-height: 1;
   font-variant-numeric: tabular-nums;
+  transition:
+    border-color 500ms var(--k-ease),
+    background-color 500ms var(--k-ease);
+}
+
+/* The marker settles onto the spine as its row arrives: the border takes the
+   brand line and the fill lifts one step. It is the same arrival the copy is
+   making, stated once more in the smallest possible way.
+
+   Below the pin breakpoint there is no scroll-driven arrival to ride, so the
+   marker simply sits in its settled state — the stacked layout has no hold to
+   play against, and a marker that only lights under a scrub would stay dim
+   forever on a phone. Above it, the same two tokens are reached continuously
+   from `--k-flow-t` (see the pin block below), so the end state is identical
+   either way. */
+@media (max-width: 56.0625rem) {
+  .k-flow-number {
+    border-color: var(--k-brand-line);
+    background: var(--k-surface-2);
+  }
 }
 
 .k-flow-copy {
@@ -2465,7 +3550,7 @@
   font-weight: 600;
   line-height: 1.5;
   letter-spacing: 0.1em;
-  text-transform: uppercase;
+  text-transform: none;
 }
 
 .k-flow-copy h3 {
@@ -2623,7 +3708,7 @@
   font-weight: 600;
   line-height: 1.45;
   letter-spacing: 0.05em;
-  text-transform: uppercase;
+  text-transform: none;
 }
 
 .k-flow-read p {
@@ -2662,6 +3747,24 @@
   padding-block: clamp(4.5rem, 8vw, 7.5rem);
 }
 
+/*
+  THE PAGE TURN
+
+  This is the only place the page leaves ink, and it used to begin with a 1px
+  hairline — the same separator as every other band. That is the wrong signal:
+  a hairline says "another section", and this is a change of surface. The
+  reader is moving from the workshop into the book.
+
+  The first attempt at this put a soft brand-tinted wash on the ink side, above
+  the edge. It read as haze rather than light: it blurred the one hard, crisp
+  transition on the page, which is the thing that makes the paper feel like
+  paper. So the edge stays hard and the light is in the seam itself — a 1px
+  line carrying a low periwinkle tint, brightest at the centre and falling off
+  toward both gutters. It is drawn with a gradient, not a shadow, so it costs
+  nothing to composite and cannot bleed over the content.
+
+  The band itself is unchanged — same ivory, same tokens. Only the seam is new.
+*/
 .k-reader-section::before {
   content: '';
   position: absolute;
@@ -2669,7 +3772,13 @@
   right: 0;
   left: 0;
   height: 1px;
-  background: var(--k-paper-line);
+  background: linear-gradient(
+    to right,
+    var(--k-paper-line),
+    rgba(168, 185, 245, 0.55) 22%,
+    rgba(168, 185, 245, 0.55) 78%,
+    var(--k-paper-line)
+  );
 }
 
 .k-reader-grid {
@@ -2706,6 +3815,18 @@
 .k-reader-features li {
   padding-block: 1rem;
   border-bottom: 1px solid var(--k-paper-line);
+  transition: border-color 200ms var(--k-ease);
+}
+
+/*
+  The three claims are a list of reasons, and each one answers the pointer by
+  darkening its own rule. It is the smallest possible acknowledgement -- no
+  lift, no background, no colour on the heading -- because these are not links
+  and must not pretend to be. What it does say is that the row is a unit you are
+  reading, not a line you happened to cross.
+*/
+.k-reader-features li:hover {
+  border-bottom-color: var(--k-paper-text);
 }
 
 .k-reader-features h3 {
@@ -2714,6 +3835,7 @@
   font-weight: 650;
   line-height: 1.45;
   letter-spacing: -0.01em;
+  transition: color 200ms var(--k-ease);
 }
 
 .k-reader-features p {
@@ -2752,7 +3874,7 @@
   font-weight: 600;
   line-height: 1.4;
   letter-spacing: 0.1em;
-  text-transform: uppercase;
+  text-transform: none;
 }
 
 .k-control-buttons {
@@ -2773,11 +3895,21 @@
   font-weight: 550;
   line-height: 1.4;
   cursor: pointer;
-  transition: background-color 150ms var(--k-ease), color 150ms var(--k-ease);
+  transition:
+    background-color 150ms var(--k-ease),
+    color 150ms var(--k-ease),
+    border-color 150ms var(--k-ease),
+    transform 120ms var(--k-ease);
 }
 
 .k-mode-btn:hover {
   background: rgba(11, 23, 17, 0.05);
+}
+
+/* Press feedback, not a hover lift. A control that grows under the pointer is
+   promising size; one that gives 1px on press is confirming the press. */
+.k-mode-btn:active {
+  transform: scale(0.98);
 }
 
 .k-mode-btn[aria-pressed='true'] {
@@ -2799,6 +3931,7 @@
   font-size: 0.75rem;
   line-height: 1.4;
   cursor: pointer;
+  transition: color 150ms var(--k-ease);
 }
 
 .k-swatch-btn:hover {
@@ -2809,16 +3942,52 @@
   color: var(--k-paper-text);
 }
 
+/*
+  The swatch is the control's whole point, so it answers the pointer. The ring
+  that marks the active surface is a `box-shadow`, which can be transitioned
+  smoothly; the swatch itself scales 1.06 on hover and not at all when it is
+  already selected -- a selected swatch is a statement, not a target.
+*/
+.k-swatch {
+  transition:
+    box-shadow 200ms var(--k-ease),
+    transform 200ms var(--k-ease);
+}
+
+.k-swatch-btn:hover .k-swatch {
+  transform: scale(1.06);
+}
+
 .k-swatch-btn[aria-pressed='true'] .k-swatch {
   box-shadow:
     0 0 0 2px var(--k-paper),
     0 0 0 3.5px var(--k-paper-brand);
 }
 
+.k-swatch-btn[aria-pressed='true']:hover .k-swatch {
+  transform: none;
+}
+
 .k-swatch-label {
   white-space: nowrap;
 }
 
+/*
+  THE SURFACE CROSSFADE
+
+  Switching theme swaps a whole token block (`reader-theme-*`), so every colour
+  in the frame changes at once. Without a transition that is a hard cut -- the
+  page looks like it reloaded. With one, the frame reads as a surface being
+  re-lit, which is what it is.
+
+  Only the properties that actually change are listed, and only on the elements
+  that own a surface or a text colour. Transitioning `*` inside the frame would
+  animate every border and every icon too, and a 200ms fade on a 1px rule reads
+  as a smear rather than a change.
+
+  The duration is 260ms: long enough that the eye follows the shift, short
+  enough that it never feels like waiting for the theme to load.
+*/
 .k-reader-frame {
   overflow: hidden;
   min-width: 0;
@@ -2827,6 +3996,69 @@
   background: var(--color-surface);
   color: var(--color-text-primary);
   box-shadow: 0 30px 80px -38px rgba(11, 23, 17, 0.5);
+  transition:
+    background-color 260ms var(--k-ease),
+    border-color 260ms var(--k-ease),
+    color 260ms var(--k-ease);
+}
+
+.k-reader-chrome,
+.k-reader-footer {
+  transition:
+    background-color 260ms var(--k-ease),
+    border-color 260ms var(--k-ease),
+    color 260ms var(--k-ease);
+}
+
+.k-reader-book,
+.k-reader-chapter,
+.k-reader-aa,
+.k-reader-source,
+.k-reader-target,
+.k-reader-gloss,
+.k-reader-gloss b,
+.k-reader-gloss-state,
+.k-reader-column-label {
+  transition:
+    color 260ms var(--k-ease),
+    border-color 260ms var(--k-ease);
+}
+
+/*
+  THE PAGE RE-SETS
+
+  The page is keyed on the layout mode, so switching between paired and columns
+  remounts it and this entrance re-runs. The pairs arrive in reading order with
+  a small stagger, which is the one place a stagger is literally correct: the
+  content is a sequence of paragraphs and it is being set down in that order.
+
+  The gloss row comes last because it is a footnote to the passage above it.
+*/
+.k-reader-page [data-reader-in] {
+  animation: k-reader-set 460ms var(--k-ease) both;
+}
+
+.k-reader-page [data-reader-in='1'] {
+  animation-delay: 40ms;
+}
+
+.k-reader-page [data-reader-in='2'] {
+  animation-delay: 120ms;
+}
+
+.k-reader-page [data-reader-in='3'] {
+  animation-delay: 200ms;
+}
+
+@keyframes k-reader-set {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 .k-reader-chrome {
@@ -2952,7 +4184,7 @@
   font-weight: 600;
   line-height: 1.4;
   letter-spacing: 0.08em;
-  text-transform: uppercase;
+  text-transform: none;
 }
 
 .k-reader-column .k-reader-source,
@@ -2989,81 +4221,814 @@
 }
 
 /* --------------------------------------------------------------------------
-   Why Kalima
+   The argument — a book is not a long string
    -------------------------------------------------------------------------- */
 
-.k-why {
+.k-arg {
   border-top: 1px solid var(--k-line);
   background: var(--k-ink);
 }
 
-.k-why-grid {
+/*
+  The section's own vertical rhythm is tighter than the default band. The
+  argument is a two-card comparison, not a full-bleed editorial spread: at the
+  standard `clamp(4.5rem, 8vw, 7.5rem)` the cards sat in a band with more empty
+  ink above and below them than the cards themselves occupied, which read as a
+  layout that had not been finished rather than as deliberate air.
+
+  The cards are the section, so the band is sized to them.
+*/
+.k-arg.k-section {
+  padding-block: clamp(3.25rem, 5.5vw, 5rem);
+}
+
+/*
+  Two answers to one question.
+
+  The question spans both columns so it is asked once, not twice, and the two
+  columns sit under it as the two possible replies. The snippet column is
+  quiet — a plain bordered surface, muted type — and the book column carries
+  the accent. That asymmetry is the argument: the section is not neutral
+  between them and pretending otherwise would be dishonest design.
+
+  `align-items: stretch` so the two columns share a baseline and the shorter
+  one does not float. Both are the same height because they answer the same
+  four questions in the same order.
+*/
+.k-arg-grid {
   display: grid;
-  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
-  gap: clamp(2rem, 6vw, 6rem);
-  align-items: start;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: clamp(1rem, 2.5vw, 1.75rem);
+  align-items: stretch;
 }
 
-.k-why-intro {
-  position: sticky;
-  top: 7rem;
+.k-arg-question {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding-bottom: 0.9rem;
+  border-bottom: 1px solid var(--k-line);
+  color: var(--k-muted);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+
+.k-arg-question svg {
+  flex: none;
+  color: var(--k-faint);
+}
+
+.k-arg-col {
   min-width: 0;
+  padding: clamp(1.25rem, 2.5vw, 1.9rem);
+  border: 1px solid var(--k-line);
+  border-radius: var(--k-radius);
+  background: var(--k-surface);
 }
 
-.k-why-intro h2 {
-  max-width: 11ch;
+.k-arg-col h3 {
+  font-size: clamp(1.0625rem, 1.5vw, 1.25rem);
+  line-height: 1.25;
+  letter-spacing: -0.02em;
 }
 
-.k-why-intro .k-lead {
-  margin-top: 1.2rem;
+.k-arg-col--snippet h3 {
+  color: var(--k-muted);
 }
 
-.k-why-statement {
-  max-width: 31ch;
-  margin-top: 1.8rem;
-  padding: 0.2rem 0 0.2rem 1.1rem;
-  border-inline-start: 2px solid var(--k-brand);
-  color: var(--k-text-soft);
-  font-size: 1.0625rem;
-  font-weight: 500;
-  line-height: 1.65;
+.k-arg-col-lead {
+  margin-top: 0.5rem;
+  color: var(--k-faint);
+  font-size: 0.84375rem;
+  line-height: 1.6;
 }
 
-.k-principles {
-  min-width: 0;
+.k-arg-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  margin-top: 1.35rem;
+  padding-top: 1.35rem;
   border-top: 1px solid var(--k-line);
 }
 
-.k-principle {
-  display: grid;
-  grid-template-columns: 2.5rem minmax(0, 1fr);
-  gap: clamp(1rem, 2vw, 1.5rem);
-  padding-block: clamp(1.5rem, 3vw, 2.1rem);
-  border-bottom: 1px solid var(--k-line);
-}
-
-.k-principle-number {
-  padding-top: 0.2rem;
-  color: var(--k-brand);
-  font-size: 0.75rem;
-  font-weight: 650;
-  line-height: 1.5;
-  letter-spacing: 0.06em;
-  font-variant-numeric: tabular-nums;
-}
-
-.k-principle h3 {
-  font-size: clamp(1.1rem, 1.5vw, 1.3rem);
-  line-height: 1.3;
-  letter-spacing: -0.022em;
-}
-
-.k-principle p {
-  max-width: 54ch;
-  margin-top: 0.55rem;
+.k-arg-list li {
   color: var(--k-muted);
-  font-size: 0.90625rem;
-  line-height: 1.7;
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+
+/*
+  THE LIST
+
+  This column used to carry a travelling "context window": a one-row band of
+  two hairlines that swept down the four rows as the reader scrolled, dimming
+  every line outside it. It was removed on request.
+
+  It had also stopped being true to its own geometry. The band was positioned
+  from `--k-arg-list-lead`, which was a hardcoded guess at the list's offset
+  (1.35rem margin + 1.35rem padding + 1px rule) — but the list's real offset
+  also depends on the heading and lead above it, so the band sat at a fixed
+  pixel offset while the rows moved with the copy. At some widths and in some
+  languages it drew straight through the middle of a line of text, which is
+  exactly what it looked like: two lines crossing the card.
+
+  The column is now the list and its closing line, nothing else. The argument
+  is carried by the words, which is where it belonged.
+*/
+.k-arg-col--snippet {
+  position: relative;
+}
+
+.k-arg-list-wrap {
+  position: relative;
+}
+
+/* The book column: the same four answers, marked as met rather than missed.
+   The tint is deliberately stronger than elsewhere on the page. At 8% the two
+   columns read as the same surface with different text, and the whole point of
+   the section is that they are not the same. 14% still sits inside the ink
+   palette — it is the brand colour at low opacity, not a new hue — and it is
+   what makes the right column read as the answer. */
+.k-arg-col--book {
+  border-color: var(--k-brand-line);
+  background:
+    radial-gradient(ellipse 90% 70% at 100% 0%, rgba(168, 185, 245, 0.14), transparent 72%),
+    var(--k-surface-2);
+}
+
+.k-arg-col--book h3 {
+  color: var(--k-text);
+}
+
+.k-arg-col--book .k-arg-col-lead {
+  color: var(--k-text-soft);
+}
+
+.k-arg-list--book li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+  color: var(--k-text-soft);
+}
+
+.k-arg-list--book svg {
+  flex: none;
+  margin-top: 0.24rem;
+  color: var(--k-brand);
+}
+
+/*
+  The column's closing line. It sits at the bottom of the card rather than
+  directly under the list, so both columns end on the same baseline and the
+  empty half of the shorter card is closed rather than left open. `margin-top:
+  auto` needs the card to be a flex column, which the two rules below set.
+*/
+.k-arg-col {
+  display: flex;
+  flex-direction: column;
+}
+
+.k-arg-foot {
+  margin-top: auto;
+  padding-top: 1.1rem;
+  border-top: 1px solid var(--k-line);
+  color: var(--k-faint);
+  font-size: 0.78125rem;
+  line-height: 1.55;
+}
+
+.k-arg-foot--book {
+  border-top-color: var(--k-brand-line);
+  color: var(--k-text-soft);
+}
+
+@media (max-width: 56rem) {
+  .k-arg-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   The statement — a book is not a long string
+   -------------------------------------------------------------------------- */
+
+/*
+  A PORT OF THEOREM'S PINNED STATEMENT BAND
+
+  Source: `theorem.fundaments.work`, `jc()` in `_astro/motion.1A_Dz6kt.js`.
+  The reference is a GSAP ScrollTrigger timeline:
+
+      scrollTrigger: { trigger, start: 'top top', end: '+=160%', pin: true, scrub: 0.6 }
+      fromTo(text, { scale: .86, autoAlpha: .25 }, { scale: 1, autoAlpha: 1, duration: .6 })
+      per line: to(line, { backgroundSize: '100% 0.42em', duration: 1 })
+                to(md[i], { autoAlpha: 1, x: 0, duration: .3, ease: 'power2.out' })
+      to({}, { duration: .4 })
+
+  Geometry, type scale, the 0.42em wash, the per-line sweep and the pin length
+  are carried over unchanged. The engine is not: Kalima has no animation
+  library, so the timeline is expressed as scroll progress in CSS.
+
+  THE PIN
+  -------
+  `pin: true, end: '+=160%'` holds the band for 160% of a viewport height of
+  scrolling. Natively that is a sticky child in a tall parent:
+
+      .k-stmt-track { height: calc(100svh + 160svh) }   the scroll distance
+      .k-stmt       { position: sticky; top: 0; height: 100svh }
+
+  `useScrollProgress` in `pin` mode measures `-top / (height - viewport)`,
+  which over this track runs 0 at the moment the band reaches the top of the
+  screen to 1 at the moment it releases. That number is the timeline's
+  playhead, published as `--k-stmt-p` once per frame with no React re-render.
+
+  `scrub: 0.6` is GSAP's catch-up smoothing; here it is a short transition on
+  the driven properties, which produces the same lag without a tween engine.
+
+  WHY `svh` AND NOT `dvh`
+  -----------------------
+  `dvh` re-resolves when a mobile browser bar slides, so a track sized in `dvh`
+  changes height mid-scroll and the playhead jumps. `svh` is the smallest
+  viewport and is stable for the whole gesture. The band is `100svh` so it
+  never overflows the visible area on a phone.
+*/
+.k-stmt-track {
+  /*
+    The track carries the pin distance. Under reduced motion this collapses to
+    `auto` (see the media query at the end) so the band is not held at all.
+  */
+  height: calc(100svh + 160svh);
+  position: relative;
+}
+
+/*
+  A phone gets a shorter pin.
+
+  160% of a phone viewport is a long time to hold a thumb still for three
+  lines, and the composition is smaller so it needs less travel to read. 110%
+  keeps the sequence legible without making the reader feel stuck.
+*/
+@media (max-width: 40rem) {
+  .k-stmt-track {
+    height: calc(100svh + 110svh);
+  }
+}
+
+.k-stmt {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  min-height: 560px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  /* The reference recesses this band below the page: `--color-recessed` is
+     darker than its `--color-bg`. Kalima's ink is already #000, so the recess
+     is expressed as a hairline above and the deepest surface behind. */
+  background: var(--k-ink-2);
+  border-top: 1px solid var(--k-line);
+}
+
+/*
+  The two-column composition: the statement at 8/12, the readout at 4/12,
+  vertically centred. That is the reference's `lg:grid-cols-12` split.
+*/
+.k-stmt-inner {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(1.5rem, 4vw, 3rem);
+  width: 100%;
+}
+
+@media (min-width: 64rem) {
+  .k-stmt-inner {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 3rem;
+  }
+
+  /*
+    The reference splits 8/4. That split is kept, but the readout gets one
+    track back between 64rem and 75rem: at 1024px an 8/4 split leaves the mono
+    column 261px, and `the-quiet-cities.epub · 18 chapters` needs 274px, so the
+    one line that identifies the book was the one line being ellipsised.
+
+    Truncating the filename is the worst possible truncation here — the tail is
+    what identifies the book, which is the exact failure this codebase has hit
+    before with long book names in the library. 7/5 costs the statement one
+    track of width, and the statement is sized by its container, so it simply
+    sets a little smaller and still fits on three lines.
+  */
+  .k-stmt-text-wrap {
+    grid-column: span 8;
+  }
+
+  .k-stmt-md {
+    grid-column: span 4;
+  }
+}
+
+@media (min-width: 64rem) and (max-width: 75rem) {
+  .k-stmt-text-wrap {
+    grid-column: span 7;
+  }
+
+  .k-stmt-md {
+    grid-column: span 5;
+  }
+}
+
+/*
+  THE TYPE
+
+  `clamp(64px, 17vw, 220px)` at `line-height: .9` and `letter-spacing: -.06em`
+  is the reference's `.statement-text`, unchanged. It is deliberately larger
+  than anything else on the page: this is the one band that is allowed to
+  shout, because it is the thesis.
+
+  Persian needs a different treatment. Vazirmatn at 17vw with -.06em tracking
+  and .9 leading collides its descenders and clips the joining strokes, so the
+  RTL face gets a smaller ceiling, looser leading and no negative tracking.
+  The composition is preserved; the type is corrected for the script, which is
+  what "adapt for RTL without compromising the composition" means in practice.
+*/
+/*
+  The type is sized against THIS box, not the viewport.
+
+  `cqi` needs a container, and the container has to be the column the type must
+  fit inside. On the grid itself it would measure all twelve tracks and the
+  type would overflow its eight; on the viewport it cannot know that the mobile
+  layout stacks the readout underneath and leaves a narrower measure. The
+  wrapper is exactly the available width, so one number works at every width.
+*/
+.k-stmt-text-wrap {
+  container-type: inline-size;
+  min-width: 0;
+}
+
+.k-landing .k-stmt-text {
+  margin: 0;
+  font-family: var(--k-font);
+  /*
+    The reference's `.statement-text` is `clamp(64px, 17vw, 220px)`, and its
+    copy is three two-word phrases ("Read it." / "Mark it." / "Keep it.") that
+    fit that size inside an 8/12 column.
+
+    Kalima's beats are longer, so the same clamp wrapped every line to two and
+    the block grew to 1175px inside an 800px band. The ceiling is therefore set
+    by the column rather than by the reference's number: the longest beat
+    measures ~615px per 100px of type, so 126px is the largest size that keeps
+    all three on one line inside 773px.
+
+    The composition — three enormous lines, tight leading, negative tracking,
+    one highlight sweeping each in turn — is preserved. Only the number that
+    makes it fit changed, which is the one thing that has to.
+  */
+  font-size: clamp(34px, 13.4cqi, 126px);
+  font-weight: 300;
+  line-height: 0.9;
+  letter-spacing: -0.06em;
+  text-align: start;
+  color: var(--k-text);
+  /*
+    The scale/opacity entrance from the reference. `transform-origin` is the
+    inline start so the growth reads as the statement arriving rather than
+    inflating from its middle, and it mirrors correctly in RTL.
+  */
+  transform-origin: 0% 50%;
+  will-change: transform, opacity;
+}
+
+.k-landing [dir='rtl'] .k-stmt-text {
+  font-family: var(--k-font-fa);
+  /*
+    Persian is sized to FIT, not to match the Latin ceiling.
+
+    The Latin statement is three short English phrases; the Persian is the same
+    three beats in a script whose words are longer and whose joining strokes
+    cannot be tracked tight. At the Latin 17vw the longest beat measured
+    1034px against a 773px column, so it wrapped to two lines, the block grew
+    to 708px, and the third beat collided with the caption.
+
+    The ceiling is therefore set by the column, not by the Latin number: the
+    longest beat at 96px measures ~752px inside 773px, so every beat is one
+    line and the three-line composition survives. Leading is opened to 1.3
+    because Vazirmatn's descenders clip at .9, and tracking goes to 0 because
+    negative tracking closes the joins that make the script legible.
+  */
+  font-size: clamp(32px, 13.2cqi, 124px);
+  line-height: 1.3;
+  letter-spacing: 0;
+  transform-origin: 100% 50%;
+}
+
+.k-stmt-line {
+  display: block;
+}
+
+/*
+  THE WASH
+
+  The reference's `.sw`: a linear-gradient used as a background image,
+  positioned at `0 88%` and sized `0% .42em`, grown to `100% .42em` per beat.
+  `box-decoration-break: clone` so a line that wraps paints each fragment
+  rather than one box across the gap.
+
+  The colour is Kalima's brand at the same alpha the reference uses for its
+  highlight wash (#fef08a4d is 30%). `--k-brand` at 30% is the equivalent
+  weight in this palette, so the mark reads as a highlighter rather than as a
+  filled block.
+*/
+.k-stmt-wash {
+  display: inline;
+  color: var(--k-text);
+  background-image: linear-gradient(var(--k-brand-wash), var(--k-brand-wash));
+  background-position: 0 88%;
+  background-repeat: no-repeat;
+  background-size: 0% 0.42em;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  /*
+    Per-beat cue, written inline by the component from the reference timeline.
+    Each line grows its wash over its own window, so the three sweep in
+    sequence rather than together.
+  */
+  background-size: calc(
+      clamp(0, (var(--k-stmt-p, 0) - var(--k-stmt-hl-a, 0)) / var(--k-stmt-hl-w, 1), 1) *
+        100%
+    )
+    0.42em;
+}
+
+[dir='rtl'] .k-stmt-wash {
+  background-position: 100% 88%;
+}
+
+/*
+  THE READOUT
+
+  `.statement-md` in the reference: mono, muted, a 1px rule on the inline
+  start, `line-height: 2`, `white-space: nowrap` per line. The file path is
+  the brand colour and the `---` is dimmer — the same three-role hierarchy.
+*/
+.k-stmt-md {
+  font-family: var(--k-font-mono, ui-monospace, 'SF Mono', Menlo, monospace);
+  font-size: 13px;
+  line-height: 2;
+  color: var(--k-muted);
+  border-inline-start: 1px solid var(--k-text);
+  padding-inline-start: 20px;
+  min-width: 0;
+}
+
+.k-stmt-md p {
+  white-space: nowrap;
+  /*
+    A long path must not widen the page. `min-w-0` on the container plus
+    `overflow: hidden` here keeps a real filename inside its column instead of
+    forcing the grid track open, which is the failure this codebase has hit
+    before with long book names.
+  */
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.k-stmt-md-file {
+  color: var(--k-brand);
+}
+
+.k-stmt-md-rule {
+  color: var(--k-faint);
+}
+
+.k-stmt-md-line {
+  /*
+    The reference sets `autoAlpha: 0, x: -8` and lands each line with
+    `power2.out`. `x` is inline-axis aware here so it slides in from the
+    reading edge in both directions.
+  */
+  opacity: clamp(
+    0,
+    (var(--k-stmt-p, 0) - var(--k-stmt-md-a, 0)) / var(--k-stmt-md-w, 1),
+    1
+  );
+  translate: calc(
+      (1 - clamp(0, (var(--k-stmt-p, 0) - var(--k-stmt-md-a, 0)) / var(--k-stmt-md-w, 1), 1)) *
+        -8px
+    )
+    0;
+  transition:
+    opacity 120ms linear,
+    translate 120ms linear;
+}
+
+[dir='rtl'] .k-stmt-md-line {
+  translate: calc(
+      (1 - clamp(0, (var(--k-stmt-p, 0) - var(--k-stmt-md-a, 0)) / var(--k-stmt-md-w, 1), 1)) *
+        8px
+    )
+    0;
+}
+
+.k-stmt-md-caret {
+  color: var(--k-faint);
+}
+
+.k-stmt-md-tag {
+  color: var(--k-faint);
+}
+
+/*
+  THE CAPTION
+
+  `position: absolute; bottom: 32px` in the reference, spanning the band with
+  the sentence on one side and the scroll hint on the other.
+*/
+.k-stmt-caption {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 32px;
+}
+
+.k-stmt-caption-inner {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1.5rem;
+}
+
+.k-stmt-caption-copy {
+  max-width: 28rem;
+  color: var(--k-muted);
+  font-size: 0.9375rem;
+  line-height: 1.55;
+}
+
+.k-stmt-caption-hint {
+  font-family: var(--k-font-mono, ui-monospace, 'SF Mono', Menlo, monospace);
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  color: var(--k-faint);
+}
+
+@media (max-width: 40rem) {
+  .k-stmt-caption-hint {
+    display: none;
+  }
+}
+
+/*
+  THE ENTRANCE
+
+  `fromTo(text, { scale: .86, autoAlpha: .25 }, { scale: 1, autoAlpha: 1,
+  duration: .6 })` — the first 0.6 of 4.9, so it completes at p ≈ 0.122.
+  Everything here sits inside `no-preference`: under reduce the statement is
+  simply at full size and full opacity, which is the reference's own
+  behaviour (it returns before building the timeline).
+*/
+@media (prefers-reduced-motion: no-preference) {
+  .k-landing .k-stmt-text {
+    scale: calc(0.86 + 0.14 * clamp(0, var(--k-stmt-p, 0) / 0.122, 1));
+    opacity: calc(0.25 + 0.75 * clamp(0, var(--k-stmt-p, 0) / 0.122, 1));
+  }
+}
+
+/*
+  REDUCED MOTION
+
+  The reference skips the whole timeline and its CSS paints every wash at
+  full width. Same end state here, reached structurally rather than by
+  overriding each property: the track stops reserving scroll distance, the
+  band stops being sticky, and the cues are ignored.
+
+  This is the important part — a reduced-motion reader is not walked through a
+  160vh pin. The section becomes a normal band that scrolls past like any
+  other, with all three lines highlighted and all three readout lines visible.
+*/
+@media (prefers-reduced-motion: reduce) {
+  .k-stmt-track {
+    height: auto;
+  }
+
+  .k-stmt {
+    position: relative;
+    height: auto;
+    min-height: 0;
+    padding-block: clamp(3.5rem, 9vw, 7rem);
+  }
+
+  .k-landing .k-stmt-text {
+    scale: none;
+    opacity: 1;
+  }
+
+  .k-stmt-wash {
+    background-size: 100% 0.42em;
+  }
+
+  /*
+    The cue is written inline by the component (`--k-stmt-md-a`), so a plain
+    `opacity: 1` here loses to it: the declaration in the rule is overridden by
+    the same property computed from the custom property. `!important` is the
+    correct tool for exactly this case -- a reduced-motion override that must
+    beat an inline-authored value -- and it is scoped to one property on one
+    class inside a media query.
+  */
+  .k-stmt-md-line {
+    opacity: 1 !important;
+    translate: none !important;
+  }
+
+  /* The caption is absolutely positioned against a fixed-height band; once
+     the band is `auto` it would overlap the type, so it returns to flow. */
+  .k-stmt-caption {
+    position: static;
+    margin-top: clamp(2rem, 5vw, 3rem);
+  }
+}
+
+/*
+  Visually hidden, still announced.
+
+  The formats band's visible content is a marquee of format names with no
+  sentence around it, so the section needs a real heading for the document
+  outline and for anyone navigating by headings. It is hidden with the standard
+  clip technique rather than `display: none`, which would remove it from the
+  accessibility tree entirely and defeat the purpose.
+*/
+.k-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* --------------------------------------------------------------------------
+   The formats strip — every format Kalima reads and writes
+   -------------------------------------------------------------------------- */
+
+/*
+  A PORT OF THEOREM'S FORMATS MARQUEE
+
+  Source: `theorem.fundaments.work`, `.formats` / `.formats-track` in the
+  page's inline CSS, driven by `Mc()` in `_astro/motion.1A_Dz6kt.js`:
+
+      .formats { border-block: 1px solid; overflow: hidden; white-space: nowrap }
+      .formats-track { display: inline-flex; gap: .35em;
+                       font-size: clamp(64px, 11vw, 176px);
+                       letter-spacing: -.05em; font-weight: 300 }
+      .formats-track span.dim { color: var(--color-line) }
+      .formats-track i { background: accent; width: .18em; height: .18em }
+
+      fromTo(track, { xPercent: 0 }, { xPercent: -50, ease: 'none',
+        scrollTrigger: { trigger, start: 'top bottom', end: 'bottom top', scrub: true } })
+
+  The band, the two hairlines, the type scale, the alternating dim words, the
+  accent squares and the scrubbed drift are carried over. The engine is not:
+  `useScrollProgress` publishes `--k-fmt-p` and CSS turns it into a translate.
+
+  THE BAND IS FULL-BLEED ON PURPOSE
+
+  Every other section on this page sits inside `.k-container`. This one breaks
+  the gutter because the reference does: the row is meant to read as wider than
+  the page, a continuous stream of formats rather than a list that happens to
+  be long. `overflow: hidden` on the strip is what crops it, and it is also why
+  the drift cannot widen the document.
+*/
+.k-formats {
+  /*
+    The reference draws these rules in `--color-text` — a bright hairline, not
+    a subtle one. It is what makes the band read as a distinct register rather
+    than as another section with a divider. `--k-line-strong` is the closest
+    role Kalima has: still a rule, but visible against ink at a glance.
+  */
+  border-block: 1px solid var(--k-line-strong);
+  background: var(--k-ink);
+  padding-block: clamp(1.5rem, 2.5vw, 2.25rem);
+  overflow: hidden;
+}
+
+.k-formats-strip {
+  overflow: hidden;
+  /*
+    A little vertical room so the descenders of the largest words are not
+    clipped by the strip's own overflow, which is what the reference's
+    `padding-block` on `.formats` is doing.
+  */
+  padding-block: 0.1em;
+}
+
+.k-formats-track {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  /*
+    The reference's exact scale. `11vw` at a 1440 viewport is 158px, and the
+    clamp tops out at 176px, so the words are enormous on a desktop and still
+    substantial on a phone — which is the point: this band is a statement of
+    breadth, not a spec table.
+  */
+  font-size: clamp(56px, 11vw, 176px);
+  font-weight: 300;
+  line-height: 1;
+  letter-spacing: -0.05em;
+  white-space: nowrap;
+  /*
+    The scrub. `xPercent: -50` in GSAP is a percentage of the track's own
+    width, and the track holds the list twice, so -50% lands the second copy
+    exactly where the first began. `translate: -50%` on a doubled track is the
+    same operation, and `--k-fmt-p` is the same 0..1 the ScrollTrigger scrub
+    would have produced.
+  */
+  translate: calc(var(--k-fmt-p, 0) * -50%) 0;
+  will-change: translate;
+}
+
+.k-formats-run {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+}
+
+.k-formats-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+}
+
+.k-formats-word {
+  color: var(--k-text);
+}
+
+/*
+  The alternating dim. The reference uses `--color-line` for these, which is
+  its border grey — dim enough to recede but still legible as a word. Kalima's
+  equivalent role is `--k-faint`, which measures well above 4.5:1 on ink, so
+  the dimmed words stay readable rather than becoming decoration.
+*/
+.k-formats-word.is-dim {
+  color: var(--k-faint);
+}
+
+/*
+  The separator. The reference's `i` is a square at `.18em` of the type size,
+  filled with the accent. Kalima's brand is the accent, and a square is the
+  right shape here: it matches the hard-edged, un-rounded language of the
+  reference band and does not read as a bullet.
+*/
+.k-formats-dot {
+  flex: none;
+  width: 0.18em;
+  height: 0.18em;
+  background: var(--k-brand);
+}
+
+.k-formats-note {
+  margin-top: clamp(1rem, 2vw, 1.5rem);
+  color: var(--k-faint);
+  font-size: 0.8125rem;
+  line-height: 1.6;
+}
+
+/*
+  RTL
+
+  The drift has to run the other way. In a right-to-left row the first word
+  sits at the right edge, so translating the track further left would drag the
+  content *away* from where the eye starts. `-50%` becomes `50%` and the row
+  reads as moving in the direction the text does.
+
+  The type also needs a lighter hand: Vazirmatn at `-.05em` closes the joins,
+  and the format names here are Latin (EPUB, PDF, DOCX) so they keep the Latin
+  face — only the note and the heading are Persian, and they are not in the
+  marquee.
+*/
+[dir='rtl'] .k-formats-track {
+  translate: calc(var(--k-fmt-p, 0) * 50%) 0;
+  letter-spacing: -0.03em;
+}
+
+/*
+  REDUCED MOTION
+
+  The reference's marquee is scrubbed, so under `prefers-reduced-motion` its
+  module never runs and the track simply sits at its start position. Same
+  contract here: the property is not read, the row is static, and every format
+  is still on screen and readable. The band does not become a carousel that
+  moves on its own — a drifting row of text is exactly the kind of motion the
+  preference is asking to be spared.
+*/
+@media (prefers-reduced-motion: reduce) {
+  .k-formats-track {
+    translate: none;
+  }
 }
 
 /* --------------------------------------------------------------------------
@@ -3099,8 +5064,58 @@
   width: 38rem;
   height: 32rem;
   border-radius: 999px;
-  background: radial-gradient(closest-side, rgba(255, 96, 40, 0.17), transparent 72%);
+  background: radial-gradient(closest-side, rgba(168, 185, 245, 0.17), transparent 72%);
   pointer-events: none;
+}
+
+/*
+  THE BEAM ON A WIDE PANEL
+
+  `BorderBeam` animates `rotate` on the whole element, which is correct for the
+  square-ish cards it was written for and wrong for this one. The panel is
+  1200x482; rotating that box by 90deg makes it 482x1200, and the masked ring —
+  which is the box's own edge — sweeps out to 361px above and below the panel.
+  `overflow: hidden` on `.k-cta-panel` clipped the parts that left, so what
+  survived was a stray diagonal hairline cutting across the copy and the note,
+  reading as a rendering fault rather than as light travelling round a border.
+
+  The fix is to rotate the *gradient* instead of the box. `@property` makes the
+  conic gradient's `from` angle animatable, so the ring stays exactly on the
+  panel's edge at every frame and the light still travels around it. The box
+  never moves, so it can never outgrow the panel.
+
+  `@property` is supported in every engine this app targets; where it is not,
+  the `from` angle simply stays at 0deg and the panel has a static accent on one
+  corner — a still border, not a broken one.
+*/
+@property --k-beam-angle {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
+
+.k-cta-panel .tilt-beam {
+  animation: none;
+  background: conic-gradient(
+    from var(--k-beam-angle),
+    transparent 0deg,
+    var(--tilt-beam) 40deg,
+    transparent 90deg,
+    transparent 360deg
+  );
+  animation: k-beam-travel 9s linear infinite;
+}
+
+@keyframes k-beam-travel {
+  to {
+    --k-beam-angle: 360deg;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .k-cta-panel .tilt-beam {
+    animation: none;
+  }
 }
 
 .k-cta-copy {
@@ -3156,7 +5171,7 @@
 
 .k-cta-sheet-back {
   border: 1px solid var(--k-brand-line);
-  background: #2a1408;
+  background: #1a2340;
   transform: translate(-58%, -52%) rotate(-8deg);
 }
 
@@ -3183,7 +5198,7 @@
   font-weight: 600;
   line-height: 1.5;
   letter-spacing: 0.06em;
-  text-transform: uppercase;
+  text-transform: none;
 }
 
 .k-cta-sheet-front p {
@@ -3257,7 +5272,7 @@
   font-weight: 600;
   line-height: 1.5;
   letter-spacing: 0.1em;
-  text-transform: uppercase;
+  text-transform: none;
 }
 
 .k-footer-col a {
@@ -3328,6 +5343,63 @@
   transition:
     opacity 700ms var(--k-ease),
     transform 700ms var(--k-ease);
+  /* Set per child by `useReveal` for members of a `[data-reveal-group]`.
+     Unset elsewhere, where the fallback of 0ms keeps a lone element immediate. */
+  transition-delay: var(--k-reveal-delay, 0ms);
+}
+
+/*
+  THE REVEAL MUST NOT OWN THE TRANSITION FOREVER
+
+  `.k-landing [data-reveal].is-armed.is-visible` sets the `transition` shorthand
+  to drive the entrance, and it outranks a single class like `.k-card:hover` --
+  so once a card had arrived, its own hover transition was silently replaced by
+  `opacity, transform` at 700ms. The hover still changed colour, but over the
+  reveal's duration instead of its own.
+
+  The fix restates both jobs in one rule rather than trying to hand control
+  back: the reveal's two properties at zero duration (the entrance has already
+  finished by the time this applies) and the card's own hover properties at
+  their own durations. `transition: none` cannot be used -- it would kill the
+  entrance mid-flight on a re-render.
+*/
+.k-landing .k-card[data-reveal].is-armed.is-visible {
+  transition:
+    opacity 0ms,
+    transform 0ms,
+    border-color 200ms var(--k-ease),
+    box-shadow 260ms var(--k-ease);
+}
+
+/* Content the reader scrolled past before the observer could see it arrives
+   already settled. It was skipped, not staged, and animating it in afterwards
+   would draw the eye to the one thing that should go unnoticed. */
+.k-landing [data-reveal].is-instant,
+.k-landing [data-reveal].is-instant.is-visible {
+  transition: none;
+  transition-delay: 0ms;
+}
+
+/*
+  Section headings arrive a beat before their body, and travel slightly less.
+  A heading that slides the same distance as a paragraph reads as another
+  paragraph; the shorter throw plus the earlier start is what makes it read as
+  the thing the section is about. The `:not()` guard keeps the hero's own
+  `k-rise` choreography in charge of its headline.
+*/
+.k-landing [data-reveal].is-armed .k-section-head-copy h2,
+.k-landing [data-reveal].is-armed .k-workflow-intro h2 {
+  opacity: 0;
+  transform: translateY(10px);
+}
+
+.k-landing [data-reveal].is-armed.is-visible .k-section-head-copy h2,
+.k-landing [data-reveal].is-armed.is-visible .k-workflow-intro h2 {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 620ms var(--k-ease) 60ms,
+    transform 620ms var(--k-ease) 60ms;
 }
 
 @keyframes k-rise {
@@ -3404,20 +5476,17 @@
   }
 
   .k-workflow-grid,
-  .k-why-grid,
   .k-reader-grid {
     grid-template-columns: 1fr;
   }
 
   .k-workflow-intro,
-  .k-why-intro,
   .k-reader-copy {
     position: static;
     max-width: 44rem;
   }
 
-  .k-reader-copy h2,
-  .k-why-intro h2 {
+  .k-reader-copy h2 {
     max-width: 16ch;
   }
 
@@ -3489,8 +5558,7 @@
     grid-template-columns: 1fr;
   }
 
-  .k-workflow-grid,
-  .k-why-grid {
+  .k-workflow-grid {
     gap: 2.5rem;
   }
 
@@ -3650,19 +5718,42 @@
     gap: 0.9rem;
   }
 
+  /*
+    THE RAIL HAS NO COLUMN TO LIVE IN HERE
+
+    Below 42rem the row collapses to a single column: the marker, the copy and
+    the artefact all stack. The spine is absolutely positioned at the marker's
+    centre, so with the marker no longer in its own column that x-coordinate
+    falls inside the full-width copy and artefact boxes — the line ran straight
+    through the sample list and the progress card. That is the "line crossing
+    the container" defect at phone widths, and it is not fixable by moving the
+    line: there is no gutter left for it to occupy.
+
+    The sequence is still legible without it, because each marker is numbered
+    and the rows are read top to bottom in one column. The per-row segments go
+    with it (they are the same 1px column), so the section is a plain numbered
+    list on a phone rather than a list with a line through it.
+  */
+  .k-flow-spine,
+  .k-flow-row::before {
+    display: none;
+  }
+
   .k-flow-number {
     width: 1.85rem;
     height: 1.85rem;
   }
 
+  /* The marker shrinks at this breakpoint, so the token the spine and the row
+     segments measure against has to shrink with it or the line would start
+     below the smaller square's centre. */
+  .k-flow {
+    --k-flow-marker: 1.85rem;
+  }
+
   .k-flow-row > .k-flow-art {
     grid-column: 1;
     max-width: none;
-  }
-
-  .k-principle {
-    grid-template-columns: 1.75rem minmax(0, 1fr);
-    gap: 0.8rem;
   }
 
   .k-reader-controls {
@@ -3737,13 +5828,18 @@
     display: none;
   }
 
-  .k-brand img {
+  /* The symbol only, for the same reason as the base rule: `.k-brand img` at
+     (0,1,1) outranks `.k-brand-word` at (0,1,0), so a bare selector here gave
+     the wordmark a 27 × 27 square and squashed the artwork's 7.1:1 ratio. */
+  .k-brand img:not(.k-brand-word) {
     width: 27px;
     height: 27px;
   }
 
-  .k-brand-word {
-    font-size: 0.875rem;
+  /* The wordmark steps down with the symbol on a phone (27px symbol, 78px
+     wordmark) so the lockup keeps the same proportion at every width. */
+  .k-brand img.k-brand-word {
+    width: 78px;
   }
 
   .k-hero-actions,
@@ -3805,6 +5901,71 @@
   .k-landing [data-reveal] {
     opacity: 1 !important;
     transform: none !important;
+    transition-delay: 0ms !important;
+  }
+
+  /*
+    The new landing motion, stated explicitly rather than leaning on the
+    blanket `animation-duration: 0.01ms` above.
+
+    That blanket is enough to stop the travel, but three of these rules are
+    `both`-filled animations and one of them (the tab indicator) is hidden until
+    a measurement arms it. Under reduce the honest resting state is the finished
+    one, present and in place, so each is pinned there directly. A reader who
+    asked for stillness gets the same page with the same information, just
+    already settled.
+  */
+  .k-tabs-indicator {
+    opacity: 1 !important;
+  }
+
+  .k-stage-copy[data-stage-in],
+  .k-stage-art[data-stage-in],
+  .k-reader-page [data-reader-in],
+  .k-stage-art .k-progress-fill,
+  .k-stage-art .k-chunk-row,
+  .k-stage-art .k-wizard-step,
+  .k-stage-art .k-chip,
+  .k-stage-art .k-seal-row,
+  .k-bento .k-cal-step,
+  .k-bento .k-cal-terms .k-chip,
+  .k-bento .k-cal-sealed,
+  .k-bento .k-monitor-art .k-progress-fill,
+  .k-bento .k-monitor-tiny .k-status,
+  .k-bento .k-shelf-row,
+  .k-bento .k-export-lead,
+  .k-bento .k-format-chip {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+
+  /* The two looping cues -- the live step wash and the running pill's ring --
+     stop outright. The wash falls back to the flat active surface it had
+     before, and the ring is removed rather than frozen mid-expansion, because
+     a static ring around a pill reads as a second border. */
+  .k-cal-step.is-active {
+    animation: none !important;
+    background-color: var(--k-surface-3) !important;
+  }
+
+  .k-monitor-tiny .k-status.is-running::after {
+    display: none !important;
+  }
+
+  .k-art-card:hover .k-drop,
+  .k-art-card:hover .k-drop-icon,
+  .k-swatch-btn:hover .k-swatch {
+    transform: none !important;
+  }
+
+  /* The heading reveal above is a second, nested transition. Under reduced
+     motion it must not leave a heading at opacity 0 waiting on a delay. */
+  .k-landing [data-reveal] .k-section-head-copy h2,
+  .k-landing [data-reveal] .k-workflow-intro h2 {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
   }
 
   /* The nav strikethrough keeps its meaning under reduced motion -- the other
@@ -3952,6 +6113,48 @@
   color: var(--k-brand);
 }
 
+/*
+  THE PERSIAN HEADLINE IS TALLER THAN THE ENGLISH ONE
+
+  The tagline is fixed copy in three parts, and the parts are not the same
+  length in both languages. English's longest line is "Every Language." at
+  531px inside a 536px column — it fits by five pixels. Persian's third line
+  is «هیچ چیز گم نمی‌شود.» at roughly 614px, so inside the same column it
+  wraps to two lines and the hero becomes four lines tall: 972px against a
+  900px viewport, which pushed the trust row off the first screen and left a
+  void above the product window.
+
+  Two changes, both scoped to RTL so the English hero is untouched:
+
+  1. The copy column takes the wider track. The Persian headline is the
+     longest single line on the page and it is the first thing read; giving
+     it 1.05fr instead of 0.95fr is the honest allocation.
+  2. The type steps down slightly. Persian at the same px size sets wider
+     than Latin, so the same clamp overruns the column it was measured for.
+
+  Together they put the third line back on one line: the hero measures 825px
+  at 1440 and the trust row returns above the fold.
+*/
+/*
+  The RTL grid override is scoped to the two-column layout on purpose.
+
+  `[dir='rtl'] .k-hero-inner` has a higher specificity than the plain
+  `.k-hero-inner` inside `@media (max-width: 68rem)`, so an unscoped RTL rule
+  silently beat the mobile breakpoint: the hero stayed two columns at 390px and
+  the product window was squeezed to 149px beside the copy. The media query
+  below restores the single column for RTL and is the only place that decides
+  the mobile layout.
+*/
+@media (min-width: 68.0625rem) {
+  [dir='rtl'] .k-hero-inner {
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  }
+}
+
+[dir='rtl'] .k-tagline {
+  font-size: clamp(2.4rem, 4.9vw, 4.3rem);
+}
+
 /* ==========================================================================
    LANGUAGE DEMO — the six-language rotation
 
@@ -3970,7 +6173,7 @@
   border: 1px solid var(--k-line-strong);
   border-radius: var(--k-radius);
   background:
-    radial-gradient(ellipse 70% 100% at 50% 0%, rgba(255, 96, 40, 0.06), transparent 70%),
+    radial-gradient(ellipse 70% 100% at 50% 0%, rgba(168, 185, 245, 0.06), transparent 70%),
     linear-gradient(180deg, #101613 0%, #0a0e0c 100%);
   box-shadow:
     0 40px 100px -50px rgba(0, 0, 0, 0.9),
@@ -3997,7 +6200,7 @@
   font-size: 0.75rem;
   line-height: 1.5;
   letter-spacing: 0.06em;
-  text-transform: uppercase;
+  text-transform: none;
 }
 
 .k-lang-demo-source b {
@@ -4386,6 +6589,17 @@
   .k-lang-timer {
     display: none;
   }
+
+  /* The ledger spine is drawn, not animated. It carries the sequence, so it
+     must be present; only the fill is motion, and that is what goes. */
+  .k-flow-row::before {
+    transform: scaleY(1);
+    transition: none;
+  }
+
+  .k-flow-number {
+    transition: none;
+  }
 }
 
 /* ==========================================================================
@@ -4433,7 +6647,7 @@
 .k-lang-btn:hover,
 .k-lang[data-open='true'] .k-lang-btn {
   border-color: var(--k-brand-line);
-  background: rgba(255, 96, 40, 0.06);
+  background: rgba(168, 185, 245, 0.06);
   color: var(--k-brand);
 }
 
@@ -4541,7 +6755,7 @@
 
 .k-lang-option[aria-selected='true']:hover,
 .k-lang-option[aria-selected='true']:focus-visible {
-  background: rgba(255, 96, 40, 0.18);
+  background: rgba(168, 185, 245, 0.18);
   color: var(--k-brand);
 }
 

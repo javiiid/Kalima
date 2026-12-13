@@ -22,7 +22,7 @@ import { Link } from 'react-router-dom'
 import { motion } from 'motion/react'
 import type { StringKey } from '@/i18n/fa.ts'
 import { scrollToSection } from '@/lib/landingScroll.ts'
-import { KalimaMark } from '../AppShell'
+import { KalimaMark, KalimaWordmark } from '../AppShell'
 import { ArrowRightIcon, CloseIcon, MenuIcon } from './LandingIcons'
 import { LandingLanguageSwitch } from './LandingLanguageSwitch'
 
@@ -117,9 +117,23 @@ export function LandingNav({ t, loggedIn, primaryHref, primaryLabel, sections }:
     <>
       <header className="k-nav" data-scrolled={scrolled ? 'true' : 'false'}>
         <div className="k-container k-nav-inner">
+          {/*
+            The official lockup: the supplied symbol and the supplied wordmark,
+            both from `KALIMA-Brand-Assets`, side by side. The wordmark used to
+            be the product name set in the UI font, which is a different piece
+            of artwork from the brand's lettering — the brief's "not two
+            unrelated elements" is exactly that mismatch.
+
+            The wordmark is the Latin artwork, so it is shown as-is rather than
+            swapped for a Persian string: it is a logo, not a label, and the
+            accessible name on the link still carries the localized product
+            name for a screen reader. `variant="dark"` pins both to the white
+            artwork because the landing header is a fixed ink surface in both
+            app themes.
+          */}
           <Link to="/landing" className="k-brand" aria-label={t('landing.nav.brand')}>
             <KalimaMark size={30} variant="dark" />
-            <span className="k-brand-word">{t('landing.nav.brand')}</span>
+            <KalimaWordmark width={92} variant="dark" className="k-brand-word" />
             <span className="k-brand-dot" aria-hidden="true" />
           </Link>
 

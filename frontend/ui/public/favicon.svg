@@ -1,53 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!--
-  KALIMA favicon.
-
-  Replaces the Vite starter bolt, which was purple and had nothing to do with
-  the product.
-
-  A favicon cannot respond to a theme, so this uses the LIGHT variant. That is
-  the right trade: browsers render the tab strip on light chrome far more often,
-  and the light mark still reads on a dark tab bar because the page rectangle is
-  cream and the panel is mid blue, both of which hold up against #1a1a1a.
-
-  Simplified from brand/kalima-mark-light.svg: the nine glyph rows collapse to
-  five bars and the outline thickens, because at 16px the original detail turns
-  to mush. The proportions are unchanged.
--->
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
-  <g transform="rotate(-7 256 256)">
-    <rect x="88" y="104" width="216" height="300" rx="24"
-          fill="#F1E6B6" stroke="#4C7C92" stroke-width="12"/>
-    <g fill="#4C7C92" opacity="0.85">
-      <rect x="114" y="146" width="164" height="20" rx="10"/>
-      <rect x="114" y="186" width="140" height="20" rx="10"/>
-      <rect x="114" y="226" width="168" height="20" rx="10"/>
-      <rect x="114" y="266" width="126" height="20" rx="10"/>
-      <rect x="114" y="306" width="158" height="20" rx="10"/>
-    </g>
-  </g>
-
-  <path fill="#B3A054" d="
-    M 214 316 C 246 292, 268 268, 286 244
-    L 300 258 L 356 246 L 330 200 L 316 214 L 330 228
-    C 302 258, 272 292, 236 332 Z"/>
-
-  <rect x="318" y="126" width="150" height="272" rx="26"
-        fill="#4C7C92" stroke="#F1E6B6" stroke-width="12"/>
-  <g fill="#F1E6B6">
-    <rect x="342" y="162" width="102" height="20" rx="10"/>
-    <rect x="342" y="200" width="86" height="20" rx="10"/>
-    <rect x="342" y="238" width="102" height="20" rx="10"/>
-  </g>
-  <g fill="#4C7C92" stroke="#F1E6B6" stroke-width="7">
-    <rect x="342" y="292" width="30" height="26" rx="6"/>
-    <rect x="380" y="292" width="30" height="26" rx="6"/>
-    <rect x="418" y="292" width="30" height="26" rx="6"/>
-    <rect x="342" y="326" width="30" height="26" rx="6"/>
-    <rect x="380" y="326" width="30" height="26" rx="6"/>
-    <rect x="418" y="326" width="30" height="26" rx="6"/>
-    <rect x="342" y="360" width="30" height="26" rx="6"/>
-    <rect x="380" y="360" width="30" height="26" rx="6"/>
-    <rect x="418" y="360" width="30" height="26" rx="6"/>
-  </g>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="342.8139534883721 256.3139534883721 338.37209302325584 338.37209302325584"><style>@media (prefers-color-scheme: dark) { path { fill: #FFFFFF; } }</style><path fill="#000000" fill-rule="evenodd" d="M409.5 281.6 L617.5 281.6 L617.5 292.6 L410 292.6 C397.5 292.6 390 298 390 305 C390 313 398 319 409 319 L473 319 L473 407 C473 430 461 436 432 453 C405 469 387 496 378.4 535 L378.4 304 C378.4 289.5 391.5 281.6 409.5 281.6 Z
+M489 297.5 L617 296.2 L617 303 L479 301.5 Z
+M514.5 308.5 L617 306.5 L617 313 L521.5 312.4 Z
+M555.5 319 L646.6 319 C629 351 614 389 589 410 C570 427 546 439 520 439 L475.5 439 L525.8 339.5 C533 326 543 320 555.5 319 Z
+M378.4 569 C383 521 414 478 450.5 460 C470 450 490 445 510 445 C557 445 590 468 613 505 C626 524 637 551 646.6 569 L558 569 C540 569 530 557 522 542 L482.5 465.4 C476 475 473 484 473 498 L473 569 Z"/></svg>

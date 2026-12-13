@@ -29,9 +29,9 @@ export function LanguageSection({ t }: Props) {
               <span className="k-eyebrow-dot" aria-hidden="true" />
               {t('landing.demo.label')}
             </p>
-            <h2>{t('landing.capabilities.title')}</h2>
+            <h2>{t('landing.languages.title')}</h2>
           </div>
-          <p className="k-section-lead">{t('landing.capabilities.sub')}</p>
+          <p className="k-section-lead">{t('landing.languages.sub')}</p>
         </div>
 
         <div data-reveal>

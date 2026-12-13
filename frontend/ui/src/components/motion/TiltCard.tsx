@@ -32,7 +32,7 @@
  *    exactly that. The card is still alive on hover, which is when it matters.
  *
  * 4. **The glow is `--color-primary`, not violet.** Craft's `rgba(139,92,246)`
- *    is its brand; Kalima's is orange. The colour comes from the token, so it
+ *    is its brand; Kalima's is periwinkle. The colour comes from the token, so it
  *    follows the theme and the contrast audit can see it.
  *
  * WHEN IT DOES NOTHING

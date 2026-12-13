@@ -28,10 +28,10 @@
  *    `slower` for the places that genuinely want weight.
  *
  * 3. **`hoverGlow` is brand-mapped.** The reference hardcodes
- *    `rgba(139, 92, 246, 0.3)` — Craft's violet. Kalima's primary is orange
- *    (`#e8501a`), so the glow is built from `--color-primary` at runtime in
- *    `motion.css` instead. A violet glow on an orange product is the exact
- *    failure mode §7 of the brief names.
+ *    `rgba(139, 92, 246, 0.3)` — Craft's violet. Kalima's primary is periwinkle
+ *    (`#a8b9f5`), so the glow is built from `--color-primary` at runtime in
+ *    `motion.css` instead. A borrowed glow on a product with its own accent is
+ *    the exact failure mode §7 of the brief names.
  *
  * 4. **Reduced motion is honoured in one place.** `useReducedMotion` from
  *    `motion/react` is the source of truth, and `MotionConfig` at the app root

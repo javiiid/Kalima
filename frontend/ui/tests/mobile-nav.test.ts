@@ -163,7 +163,7 @@ describe('the theme switch is in the bar, and is not a destination', () => {
   it('the rail keeps its own copy, so a desktop does not need the bar', () => {
     const shell = readFileSync(new URL('../src/components/AppShell.tsx', import.meta.url), 'utf8')
     assert.ok(
-      /<Sidebar \/>\s*<MobileNav \/>/.test(shell),
+      /<Sidebar rail=\{rail\} \/>\s*<MobileNav \/>/.test(shell),
       'AppShell no longer renders exactly one Sidebar and one MobileNav',
     )
     /* The thing this assertion exists to protect is that the *rail* has a
@@ -172,11 +172,14 @@ describe('the theme switch is in the bar, and is not a destination', () => {
      * carries all three as rows.
      *
      * It is deliberately matched inside `Sidebar()` and not across the whole
-     * file: matching `/<AccountControl \/>/` anywhere would be satisfied by
-     * the import even after the footer stopped rendering it.
-     */
-    const rail = shell.slice(shell.indexOf('export function Sidebar()'))
-    assert.ok(/<AccountControl \/>/.test(rail), 'the rail footer has no account control')
+     * file: the previous version matched `/<ThemeToggle \/>/` anywhere, which
+     * the component's own definition satisfied even after the footer stopped
+     * rendering it — a test that passed while the thing it named was gone. */
+    const rail = shell.slice(shell.indexOf('export function Sidebar({ rail }'))
+    assert.ok(
+      /<AccountControl\s+visuallyCollapsed=\{rail\.visuallyCollapsed\}\s*\/>/.test(rail),
+      'the rail footer has no account control',
+    )
     assert.ok(
       /from '\.\/sidebar\/AccountMenu'/.test(shell),
       'AppShell does not import the account control',
@@ -219,7 +222,15 @@ describe('the bar and the rail are declared together', () => {
   it('the rail reads the same list', () => {
     const shell = readFileSync(new URL('../src/components/AppShell.tsx', import.meta.url), 'utf8')
     assert.ok(/from '\.\/nav'/.test(shell), 'AppShell does not import the shared model')
-    assert.ok(/\bNAV\.map\(/.test(shell), 'the rail does not map over NAV')
+    // The rail renders `NAV_GROUPS`, derived from `NAV` in `nav.ts`. The
+    // invariant is unchanged — the rail cannot offer a destination the model
+    // does not declare — so the assertion follows the data one hop.
+    assert.ok(/\bNAV_GROUPS\b/.test(shell), 'the rail does not read NAV_GROUPS')
+    const nav = readFileSync(new URL('../src/components/nav.ts', import.meta.url), 'utf8')
+    assert.ok(
+      /export const NAV_GROUPS[\s\S]*?pick\(WORK_ROUTES\)/.test(nav),
+      'NAV_GROUPS is not derived from NAV by route',
+    )
   })
 })
 
@@ -231,7 +242,10 @@ describe('both navigations are in the tree, one of them hidden', () => {
     // see. `hidden` takes it out of the accessibility tree.
     const shell = readFileSync(new URL('../src/components/AppShell.tsx', import.meta.url), 'utf8')
     const bar = readFileSync(new URL('../src/components/MobileNav.tsx', import.meta.url), 'utf8')
-    assert.ok(/hidden[^\n]*lg:flex/.test(shell), 'the rail is not hidden below lg')
+    // The glass panel is a block-level `<motion.nav>` with its own internal
+    // flex, so the aside is `lg:block`. What matters is the same: `hidden`
+    // (not `visibility`) below lg, so the landmark leaves the a11y tree.
+    assert.ok(/hidden[^\n]*lg:block/.test(shell), 'the rail is not hidden below lg')
     assert.ok(/lg:hidden/.test(bar), 'the bar is not hidden above lg')
   })
 

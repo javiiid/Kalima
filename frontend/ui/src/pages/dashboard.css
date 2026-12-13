@@ -45,7 +45,7 @@
 .dash-hero-title {
   margin-top: var(--spacing-1);
   font-size: var(--text-h1);
-  font-weight: 800;
+  font-weight: 600;
   line-height: var(--text-h1--line-height);
   color: var(--color-hero-ink);
 }
@@ -200,7 +200,7 @@ a.dash-tile:hover {
   margin-top: var(--spacing-1);
   padding-inline-start: var(--spacing-2);
   font-size: var(--text-h2);
-  font-weight: 800;
+  font-weight: 600;
   line-height: var(--text-h2--line-height);
   font-variant-numeric: tabular-nums;
   color: var(--color-text-primary);
@@ -248,7 +248,7 @@ a.dash-tile:hover {
 
 .dash-section-title {
   font-size: var(--text-h3);
-  font-weight: 800;
+  font-weight: 600;
   line-height: var(--text-h3--line-height);
   color: var(--color-text-primary);
 }
@@ -326,7 +326,7 @@ a.dash-tile:hover {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: var(--text-body);
-  font-weight: 700;
+  font-weight: 600;
   line-height: var(--text-body--line-height);
   color: var(--color-text-primary);
   text-decoration: none;
@@ -464,14 +464,18 @@ a.dash-tile:hover {
   width: 2.5rem;
   height: 2.5rem;
   border-radius: 50%;
-  background: var(--color-primary-subtle);
-  color: var(--color-text-brand);
+  /* Was an orange wash behind an orange glyph, four times down the rail. On a
+     page whose only real accent is the primary action, four coloured circles
+     in a secondary list out-shout it. Neutral raised surface, icon in the
+     secondary text role -- which is what the icon rule asks for anyway. */
+  background: var(--color-surface-elevated);
+  color: var(--color-text-secondary);
 }
 
 .dash-quick-title {
   display: block;
   font-size: var(--text-body);
-  font-weight: 700;
+  font-weight: 600;
   line-height: var(--text-body--line-height);
   color: var(--color-text-primary);
 }
@@ -517,7 +521,7 @@ a.dash-tile:hover {
 .dash-sys-value {
   flex: none;
   font-size: var(--text-small);
-  font-weight: 700;
+  font-weight: 600;
   line-height: var(--text-small--line-height);
   font-variant-numeric: tabular-nums;
   color: var(--color-text-primary);
@@ -564,7 +568,7 @@ a.dash-tile:hover {
 .dash-pulse-value {
   display: block;
   font-size: var(--text-h1);
-  font-weight: 800;
+  font-weight: 600;
   line-height: var(--text-h1--line-height);
   font-variant-numeric: tabular-nums;
   color: var(--color-text-primary);
@@ -725,7 +729,7 @@ a.dash-tile:hover {
   display: block;
   margin-top: var(--spacing-1);
   font-size: var(--text-h3);
-  font-weight: 800;
+  font-weight: 600;
   line-height: var(--text-h3--line-height);
   font-variant-numeric: tabular-nums;
   color: var(--color-text-primary);
@@ -747,7 +751,7 @@ a.dash-tile:hover {
 
 .analytics-delta {
   font-size: var(--text-caption);
-  font-weight: 700;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
@@ -788,7 +792,7 @@ a.dash-tile:hover {
 .analytics-chart-title {
   margin-bottom: var(--spacing-2);
   font-size: var(--text-caption);
-  font-weight: 700;
+  font-weight: 600;
   color: var(--color-text-secondary);
 }
 
@@ -811,7 +815,7 @@ a.dash-tile:hover {
 }
 
 .analytics-table th {
-  font-weight: 700;
+  font-weight: 600;
   color: var(--color-text-muted);
 }
 
@@ -877,8 +881,14 @@ a.dash-tile:hover {
   width: 34rem;
   height: 34rem;
   border-radius: 50%;
-  background: radial-gradient(circle, color-mix(in oklab, var(--color-primary) 42%, transparent) 0%, transparent 64%);
-  filter: blur(6px);
+  /* Was a 42% orange radial blob with a 6px blur. At that strength it stopped
+     being a tint and became a coloured light source behind the headline: the
+     whole band read orange, the accent no longer marked anything, and the
+     first thing on the page was decoration rather than the product. The
+     accent is allowed to appear once per screen; this was spending it on a
+     background. A 6% wash of the same hue keeps the warmth the ivory palette
+     wants without turning the surface into a colour. */
+  background: radial-gradient(circle, color-mix(in oklab, var(--color-primary) 6%, transparent) 0%, transparent 68%);
   pointer-events: none;
 }
 
@@ -928,7 +938,10 @@ a.dash-tile:hover {
   border-color: var(--color-primary);
   background: var(--color-primary);
   color: var(--color-primary-ink);
-  box-shadow: 0 6px 22px color-mix(in oklab, var(--color-primary) 38%, transparent);
+  /* Was a 38% orange drop shadow -- a coloured glow under a button, which is
+     the exact tell the skill names. Depth on a dark surface comes from the
+     surface step and a hairline, not from light the button emits. */
+  box-shadow: none;
 }
 
 .dash-hero-primary:hover:not(:disabled) {
@@ -949,8 +962,12 @@ a.dash-tile:hover {
 .dash-tile {
   padding: var(--spacing-4) var(--spacing-4) calc(var(--spacing-4) + 3px);
   border-radius: var(--radius-card);
-  background:
-    linear-gradient(160deg, color-mix(in oklab, var(--color-primary) 4%, var(--color-surface)) 0%, var(--color-surface) 55%);
+  /* Was a 160deg orange-to-surface gradient on every tile. Four tiles each
+     carrying a warm cast, plus a coloured edge, plus an orange underline, is
+     how a neutral surface ends up reading brown: the warmth was applied to
+     the chrome instead of to the one figure that matters. The tile is a
+     surface now, and the accent is spent on the figure that needs attention. */
+  background: var(--color-surface);
   box-shadow: var(--shadow-card);
   transition:
     border-color var(--duration-fast) var(--ease-out),
@@ -965,8 +982,11 @@ a.dash-tile:hover {
   inset-block-end: 0;
   height: 2px;
   border-radius: 2px 2px 0 0;
-  background: linear-gradient(to right, var(--color-primary), transparent 72%);
-  opacity: 0.5;
+  /* Was an orange gradient strip under every tile. Four of them at once is
+     four highlights, which is the same as none. The strip is now the tile's
+     own hairline colour and only the tile that is asking for attention
+     overrides it. */
+  background: color-mix(in oklab, var(--color-text-primary) 10%, transparent);
 }
 
 a.dash-tile:hover {
@@ -1006,9 +1026,11 @@ a.dash-tile:hover {
   padding: clamp(1.1rem, 2.4vw, 1.75rem);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-panel);
-  background:
-    radial-gradient(ellipse 70% 100% at 100% 0%, var(--color-primary-subtle) 0%, transparent 58%),
-    var(--color-surface);
+  /* Was a 70%-wide orange wash across the whole panel, which is what turned
+     the first-run block brown and made the surface read as a colour rather
+     than as paper. The panel is a surface; the accent belongs to the step
+     numbers and the one action inside it. */
+  background: var(--color-surface);
   box-shadow: var(--shadow-card);
 }
 
@@ -1027,7 +1049,10 @@ a.dash-tile:hover {
 .firstrun-title {
   margin: var(--spacing-1) 0 0;
   font-size: var(--text-h2);
-  font-weight: 800;
+  /* 800 is the weight a template reaches for when it has no size hierarchy.
+     The scale already separates this from body text; 600 is the ceiling the
+     rest of the product uses for emphasis. */
+  font-weight: 600;
   line-height: var(--text-h2--line-height);
   letter-spacing: -0.02em;
   color: var(--color-text-primary);
@@ -1079,7 +1104,10 @@ a.dash-tile:hover {
   inset-block-start: 0;
   inset-inline: 0;
   height: 1px;
-  background: linear-gradient(to right, transparent, color-mix(in oklab, var(--color-primary) 55%, transparent), transparent);
+  /* A 55% orange gradient hairline that faded in on hover. The card already
+     lifts and takes a stronger border on hover; a third simultaneous signal
+     in the accent colour is decoration, not feedback. */
+  background: color-mix(in oklab, var(--color-text-primary) 10%, transparent);
   opacity: 0;
   transition: opacity var(--duration-fast) var(--ease-out);
 }
@@ -1102,10 +1130,13 @@ a.dash-tile:hover {
   width: 2.25rem;
   height: 2.25rem;
   border-radius: var(--radius-control);
-  background: var(--color-primary-subtle);
-  color: var(--color-text-brand);
+  /* Three orange chips in a row, for steps that are not a sequence of
+     priorities -- they are just numbered. The number carries the order; the
+     colour was only making the page warm. */
+  background: var(--color-surface-elevated);
+  color: var(--color-text-secondary);
   font-size: var(--text-small);
-  font-weight: 800;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   line-height: 1;
 }
@@ -1118,7 +1149,7 @@ a.dash-tile:hover {
 
 .firstrun-step-title {
   font-size: var(--text-body);
-  font-weight: 800;
+  font-weight: 600;
   color: var(--color-text-primary);
 }
 

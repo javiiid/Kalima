@@ -6,7 +6,7 @@
 .conversion-switch button[aria-pressed='true'] { border-bottom-color: var(--color-primary); color: var(--color-text-brand); }
 .conversion-count { margin-inline-start: var(--spacing-2); }
 .conversion-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 320px); gap: var(--spacing-5); align-items: start; }
-.conversion-section-title { display: flex; align-items: center; gap: var(--spacing-3); font-size: var(--text-body); font-weight: 700; }
+.conversion-section-title { display: flex; align-items: center; gap: var(--spacing-3); font-size: var(--text-body); font-weight: 600; }
 .conversion-step { display: inline-grid; place-items: center; width: 30px; height: 30px; flex: none; border-radius: var(--radius-control); color: var(--color-text-brand); background: var(--color-primary-subtle); }
 .conversion-drop { padding: var(--spacing-8) var(--spacing-4); text-align: center; border: 1px dashed var(--color-border-strong); border-radius: var(--radius-control); background: var(--color-background); }
 .conversion-drop[data-dragging='true'] { border-color: var(--color-primary); background: var(--color-primary-subtle); }
@@ -18,7 +18,7 @@
 .conversion-format:focus-within { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .conversion-format input { width: 18px; height: 18px; accent-color: var(--color-primary); }
 .conversion-formats:disabled { opacity: 0.65; }
-.conversion-extension { font-weight: 700; font-size: var(--text-label); color: var(--color-text-brand); }
+.conversion-extension { font-weight: 600; font-size: var(--text-label); color: var(--color-text-brand); }
 .conversion-summary { position: sticky; top: var(--spacing-5); }
 .conversion-details { display: grid; gap: var(--spacing-3); }
 .conversion-details > div { display: flex; justify-content: space-between; gap: var(--spacing-4); }
@@ -45,7 +45,7 @@
   border: 1px dashed var(--color-border-strong);
   border-radius: var(--radius-panel);
   background:
-    radial-gradient(ellipse 60% 90% at 50% 0%, var(--color-primary-subtle) 0%, transparent 62%),
+    radial-gradient(ellipse 60% 90% at 50% 0%, color-mix(in oklab, var(--color-primary) 4%, transparent) 0%, transparent 62%),
     var(--color-surface);
   transition: border-color var(--duration-fast) var(--ease-out), background var(--duration-fast) var(--ease-out);
 }
@@ -69,7 +69,7 @@
 .conversion-drop-title {
   display: block;
   font-size: var(--text-h3);
-  font-weight: 800;
+  font-weight: 600;
   line-height: var(--text-h3--line-height);
   color: var(--color-text-primary);
 }

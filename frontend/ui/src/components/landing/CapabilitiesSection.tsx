@@ -38,8 +38,8 @@ export function CapabilitiesSection({ t }: Props) {
           <p className="k-section-lead">{t('landing.capabilities.sub')}</p>
         </div>
 
-        <div className="k-bento">
-          <article className="k-card k-card-cal">
+        <div className="k-bento" data-reveal-group>
+          <article className="k-card k-card-cal" data-reveal>
             <div className="k-card-head">
               <span className="k-card-icon">
                 <LayersIcon size={16} />
@@ -95,7 +95,7 @@ export function CapabilitiesSection({ t }: Props) {
             </div>
           </article>
 
-          <article className="k-card k-card-monitor">
+          <article className="k-card k-card-monitor" data-reveal>
             <div className="k-card-head">
               <span className="k-card-icon">
                 <PulseIcon size={16} />
@@ -131,7 +131,7 @@ export function CapabilitiesSection({ t }: Props) {
             </div>
           </article>
 
-          <article className="k-card k-card-library">
+          <article className="k-card k-card-library" data-reveal>
             <div className="k-card-head">
               <span className="k-card-icon">
                 <LibraryIcon size={16} />
@@ -170,7 +170,7 @@ export function CapabilitiesSection({ t }: Props) {
             </div>
           </article>
 
-          <article className="k-card k-card-reader">
+          <article className="k-card k-card-reader" data-reveal>
             <div className="k-card-head">
               <span className="k-card-icon">
                 <ExportIcon size={16} />
@@ -207,7 +207,7 @@ export function CapabilitiesSection({ t }: Props) {
             </div>
           </article>
 
-          <article className="k-card k-card-outputs">
+          <article className="k-card k-card-outputs" data-reveal>
             <div>
               <div className="k-card-head">
                 <span className="k-card-icon">
@@ -219,13 +219,27 @@ export function CapabilitiesSection({ t }: Props) {
               <p>{t('landing.cap.outputs.body')}</p>
             </div>
             <div className="k-export-art">
-              <span className="k-format-chip">DOCX</span>
-              <span className="k-format-chip">PDF · A4</span>
-              <span className="k-format-chip">PDF · mobile</span>
-              <span className="k-format-chip">PDF · bilingual</span>
-              <span className="k-format-chip">EPUB</span>
-              <span className="k-format-chip">Markdown</span>
-              <span className="k-format-chip">TXT</span>
+              <div className="k-export-lead">
+                <span className="k-export-lead-icon" aria-hidden="true">
+                  <ExportIcon size={13} />
+                </span>
+                <span className="k-export-lead-copy">
+                  <strong dir="ltr">{t('landing.cap.outputs.leadName')}</strong>
+                  <span>{t('landing.cap.outputs.leadMeta')}</span>
+                </span>
+                <span className="k-export-lead-check" aria-hidden="true">
+                  <CheckCircleIcon size={14} />
+                </span>
+              </div>
+              <div className="k-export-chips">
+                <span className="k-format-chip">DOCX</span>
+                <span className="k-format-chip">PDF · A4</span>
+                <span className="k-format-chip">PDF · mobile</span>
+                <span className="k-format-chip">PDF · bilingual</span>
+                <span className="k-format-chip">EPUB</span>
+                <span className="k-format-chip">Markdown</span>
+                <span className="k-format-chip">TXT</span>
+              </div>
             </div>
           </article>
         </div>

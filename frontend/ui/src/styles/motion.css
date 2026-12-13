@@ -321,7 +321,9 @@
    hover. It is a tinted glow rather than a grey drop shadow, so it reads as
    the brand colour warming up rather than as elevation. */
 .btn-primary:hover:not(:disabled) {
-  box-shadow: 0 4px 14px -6px color-mix(in srgb, var(--color-primary) 55%, transparent);
+  /* Was a 55% orange drop shadow. Same reason as every other one: a coloured
+     shadow is a glow, and a glow is not depth. */
+  box-shadow: none;
 }
 
 /* Keyboard focus must never be animated. `:focus-visible` keeps its instant
@@ -763,8 +765,9 @@ a.dash-tile:focus-visible::after {
 
    Every colour here is derived from a semantic token with `color-mix`, never a
    literal. Craft's own versions hardcode violet (`rgba(139,92,246,…)`); this
-   product's primary is orange, and a violet glow on an orange product is the
-   exact "unrelated clone" failure the brief's §7 names. Mixing off
+   product's primary is periwinkle, and a borrowed violet glow on a product
+   with its own accent is the exact "unrelated clone" failure the brief's §7
+   names. Mixing off
    `--color-primary` means the glow follows the theme and the reader's own
    accent, and the contrast audit can still see what it is made of.
    ========================================================================== */
@@ -930,7 +933,7 @@ a.dash-tile:focus-visible::after {
 }
 
 .toast-message {
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1.5;
 }
 
@@ -1010,11 +1013,11 @@ a.dash-tile:focus-visible::after {
    WHY NOT VIOLET
    --------------
    Craft's menu is violet-tinted because Craft's primary is violet. This
-   product's primary is orange, and `DESIGN_SYSTEM.md` §3 puts the brand
+   product's primary is periwinkle, and `DESIGN_SYSTEM.md` §3 puts the brand
    colour on the active item only. So the surface is the elevated neutral, the
    hover wash is the neutral hover, and the one tinted thing is the
-   destructive row. A violet menu on an orange product is the "unrelated clone"
-   failure the brief names.
+   destructive row. A violet menu on a product with its own accent is the
+   "unrelated clone" failure the brief names.
    ========================================================================== */
 
 .menu-surface {
@@ -1035,7 +1038,7 @@ a.dash-tile:focus-visible::after {
 .menu-label {
   padding: var(--spacing-1) var(--spacing-2);
   font-size: var(--text-caption);
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: 0.02em;
   color: var(--color-text-muted);
 }
@@ -1138,7 +1141,7 @@ a.dash-tile:focus-visible::after {
    THE COLOUR
    ----------
    Craft hardcodes `rgba(139,92,246,0.10)` → `rgba(109,40,217,0.05)`. That is
-   its violet. This product's primary is orange, and §12 above already set the
+   its violet. This product's primary is periwinkle, and §12 above already set the
    rule for the ported Craft surfaces: derive from `--color-primary` with
    `color-mix`, never a literal. The alphas are the reference's (10% at the
    core, 5% at 40%, gone by 70%) because that falloff is what makes it read as
@@ -1244,6 +1247,21 @@ a.dash-tile:focus-visible::after {
   outline-offset: 2px;
 }
 
+/* Collapsed rail: only the avatar fits in 76px. The text block and the
+   chevron are removed from the flow rather than faded, because a 76px box
+   cannot hold them and `overflow: hidden` on the rail would clip them
+   mid-row. The trigger keeps its accessible name from `aria-label`, so the
+   control is still announced as "Account". */
+.rail-account-trigger--collapsed {
+  justify-content: center;
+  padding-inline: 0;
+}
+
+.rail-account-trigger--collapsed .rail-account-text,
+.rail-account-trigger--collapsed .rail-account-chevron {
+  display: none;
+}
+
 /* The avatar is a disc with the initials, which is the one thing in the rail
    that is not a stroke icon -- and it is the thing that identifies the person
    at a glance. */
@@ -1257,7 +1275,7 @@ a.dash-tile:focus-visible::after {
   background: var(--color-primary-subtle);
   color: var(--color-text-brand);
   font-size: var(--text-caption);
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: 0.02em;
 }
 
@@ -1270,7 +1288,7 @@ a.dash-tile:focus-visible::after {
 
 .rail-account-name {
   font-size: var(--text-label);
-  font-weight: 700;
+  font-weight: 600;
   color: var(--color-text-primary);
 }
 
@@ -1330,16 +1348,26 @@ a.dash-tile:focus-visible::after {
 }
 
 /* The menu is wider than the rail: the rail is 15rem and the identity block
-   needs room for an address. `min-width` overrides the primitive's 12rem. */
+   needs room for an address. `min-width` overrides the primitive's 12rem.
+
+   The surface is rendered INSIDE the rail (it is anchored to the footer
+   trigger), so it inherits the rail's control rules. `sidebar.css` excludes
+   `.menu-item` from the rail's 44px square-button rule; this block owns the
+   rest of the composition — one row per item, the icon in a fixed column, the
+   label on one line, and the identity block aligned to the same grid. */
 .rail-account-menu {
   min-width: 16rem;
 }
 
+/* The identity block. The avatar and the text share one baseline grid with the
+   menu rows below, so the name, the address and every row label start at the
+   same inline offset. */
 .rail-account-head {
   display: flex;
   align-items: center;
   gap: var(--spacing-2);
   padding: var(--spacing-2);
+  min-inline-size: 0;
 }
 
 .rail-account-head-avatar {
@@ -1352,14 +1380,24 @@ a.dash-tile:focus-visible::after {
   background: var(--color-primary-subtle);
   color: var(--color-text-brand);
   font-size: var(--text-caption);
-  font-weight: 700;
+  font-weight: 600;
+}
+
+/* The identity text column. `min-inline-size: 0` is what lets the name and the
+   address ellipsise instead of widening the menu — the same `min-w-0` rule the
+   rest of the product follows. */
+.rail-account-head-text {
+  display: grid;
+  min-inline-size: 0;
+  gap: 2px;
+  line-height: 1.35;
 }
 
 .rail-account-head-name {
   display: block;
   overflow: hidden;
   font-size: var(--text-label);
-  font-weight: 700;
+  font-weight: 600;
   color: var(--color-text-primary);
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1372,6 +1410,9 @@ a.dash-tile:focus-visible::after {
   color: var(--color-text-muted);
   text-overflow: ellipsis;
   white-space: nowrap;
+  /* An address is Latin text in a possibly-RTL menu: `dir` on the element keeps
+     the ellipsis at the address's own end rather than the menu's. */
+  unicode-bidi: plaintext;
 }
 
 /* The rail's destinations.

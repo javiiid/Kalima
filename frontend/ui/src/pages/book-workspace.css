@@ -34,7 +34,7 @@
   background: var(--color-surface-elevated);
   display: grid;
   place-items: center;
-  font-weight: 800;
+  font-weight: 600;
   font-size: var(--text-h3);
   color: var(--color-text-muted);
 }
@@ -54,7 +54,7 @@
 .book-header-title {
   margin: 0;
   font-size: var(--text-h2);
-  font-weight: 800;
+  font-weight: 600;
   letter-spacing: -0.01em;
   /* A 150-character title must wrap, not widen the page. */
   overflow-wrap: anywhere;
@@ -156,7 +156,7 @@
 }
 
 .book-run-name {
-  font-weight: 700;
+  font-weight: 600;
   font-size: var(--text-label);
   min-width: 0;
   overflow: hidden;
@@ -217,7 +217,7 @@
 .book-section-title {
   margin: 0;
   font-size: var(--text-h3);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .book-section-note {
@@ -294,7 +294,7 @@
 }
 
 .book-output-name {
-  font-weight: 700;
+  font-weight: 600;
   font-size: var(--text-label);
   overflow-wrap: anywhere;
 }
@@ -472,6 +472,6 @@
   margin: 0;
   font-size: var(--text-caption);
   letter-spacing: 0.08em;
-  text-transform: uppercase;
+  text-transform: none;
   color: var(--color-text-muted);
 }

@@ -46,14 +46,14 @@
   font-size: var(--text-caption);
   font-weight: 600;
   letter-spacing: 0.08em;
-  text-transform: uppercase;
+  text-transform: none;
 }
 
 .notfound-title {
   margin: var(--spacing-2) 0 0;
   color: var(--color-hero-ink);
   font-size: clamp(2rem, 1.4rem + 2.4vw, 3.25rem);
-  font-weight: 800;
+  font-weight: 600;
   line-height: 1.15;
   letter-spacing: -0.02em;
   text-wrap: balance;
@@ -138,7 +138,7 @@
 
 .notfound-card-title {
   font-size: var(--text-body);
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1.5;
 }
 

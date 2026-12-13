@@ -25,16 +25,26 @@ const shell = read('components/AppShell.tsx')
 const account = read('components/sidebar/AccountMenu.tsx')
 const menu = read('components/ui/Menu.tsx')
 const glow = read('components/motion/CursorGlow.tsx')
-const motionCss = read('styles/motion.css')
 const settingsTabs = read('components/settings/tabs.ts')
 
 describe('the rail footer is the Account menu', () => {
   it('renders the account control, and no longer the view-controls pill', () => {
-    // The shell keeps the collapsible icon rail, but its footer is now one
-    // control: the account menu, which carries theme, language and settings as
-    // rows. Collapsed, only the avatar is painted (see tokens.css).
-    const rail = shell.slice(shell.indexOf('export function Sidebar()'))
-    assert.ok(/<AccountControl \/>/.test(rail), 'the rail footer has no account control')
+    /* The control takes the rail's visual state, so the footer's account row
+     * can drop its text block at 76px instead of being clipped mid-row.
+     *
+     * The `Sidebar` function no longer renders it inline: it passes it to
+     * `LiquidGlassSidebar` as the `footer` slot, which pins it below the
+     * scrolling list. The wiring is checked across both files. */
+    const rail = shell.slice(shell.indexOf('export function Sidebar({ rail }'))
+    assert.ok(
+      /<AccountControl\s+visuallyCollapsed=\{rail\.visuallyCollapsed\}\s*\/>/.test(rail),
+      'the rail footer has no account control',
+    )
+    const glass = read('components/sidebar/LiquidGlassSidebar.tsx')
+    assert.ok(
+      /\{footer && <div className="gn-sidebar-footer">\{footer\}<\/div>\}/.test(glass),
+      'the sidebar component does not mount its footer slot',
+    )
     assert.ok(
       !/<ViewControls compact \/>/.test(rail),
       'the rail footer still renders the old view-controls pill',
@@ -169,77 +179,82 @@ describe('the menu primitive keeps the keyboard contract', () => {
   })
 })
 
-describe('the stagger stays off the shell chrome', () => {
-  it('uses the CSS stagger, so it does not replay on a re-render', () => {
-    // A JS variant keyed on mount would re-run whenever React remounted the
-    // list. A CSS animation on the element runs once per mount of *that*
-    // element, and the `key` is the route, so a route change re-orders nothing.
-    assert.ok(/\.motion-stagger > \*/.test(motionCss), 'the stagger rule is missing')
-    assert.ok(/animation: m-rise/.test(motionCss), 'the stagger does not use the shared rise')
-  })
-
-  it('is not applied to the shell chrome', () => {
-    // The rail and the mobile bar are persistent chrome: staggering them would
-    // replay the entrance on every route change. Counted as a class usage, not
-    // as the word, so an explanatory comment cannot satisfy the assertion.
+describe('the rail entrance is a stagger on the list only', () => {
+  /* The rail is now the supplied Liquid Glass reference, reproduced faithfully
+   * (`components/sidebar/LiquidGlassSidebar.tsx`). The reference does not ship a
+   * stagger — it animates the panel's width with GSAP `Flip` and the selection
+   * marker with a `gsap.to` tween — so the previous port's `motion-stagger`
+   * container is gone with it. The invariant these tests existed to protect is
+   * unchanged and still worth pinning: the rail must not animate page content,
+   * and whatever entrance it does have must honour the motion switch. */
+  it('does not apply a stagger to page content', () => {
     const usages = (source: string): number =>
       (source.match(/className="[^"]*\bmotion-stagger\b/g) ?? []).length
 
-    assert.equal(usages(shell), 0, 'AppShell applies the stagger')
-    assert.equal(usages(read('components/MobileNav.tsx')), 0, 'MobileNav applies the stagger')
+    assert.equal(usages(shell), 0, 'AppShell applies the stagger to page content')
+    assert.equal(
+      usages(read('components/MobileNav.tsx')),
+      0,
+      'MobileNav applies the rail stagger',
+    )
   })
 
-  it('is disabled by the in-app motion switch', () => {
+  it('animates the rail with the reference motion, not a CSS stagger', () => {
+    /* The reference's two animations, both kept: `Flip.from` for the panel's
+     * width and a `gsap.to` for the selection marker. Asserted on source
+     * because there is no DOM here. */
+    const glass = read('components/sidebar/LiquidGlassSidebar.tsx')
+    assert.ok(/Flip\.from\(snapshot/.test(glass), 'the panel width is not animated with Flip')
+    assert.ok(/gsap\.to\(light/.test(glass), 'the selection marker is not tweened')
     assert.ok(
-      /\[data-motion='off'\] \.motion-stagger > \*/.test(motionCss),
-      'the stagger ignores the "animations off" preference',
+      /prefers-reduced-motion: reduce/.test(glass),
+      'the rail ignores the reduced-motion preference',
+    )
+  })
+
+  it('honours the in-app motion switch', () => {
+    // `useNavigationReducedMotion` reads the OS preference; the product's own
+    // toggle writes `data-motion='off'` on `<html>`, so the CSS has to cover it.
+    const css = read('styles/sidebar.css')
+    assert.ok(
+      /\[data-motion='off'\] \.gn-kalima/.test(css),
+      'the rail ignores the "animations off" preference',
     )
   })
 })
 
 describe('the cursor glow', () => {
-  it('is off for touch and for reduced motion', () => {
-    assert.ok(/\(pointer: coarse\)/.test(glow), 'the glow runs on touch devices')
-    assert.ok(/prefers-reduced-motion: reduce/.test(glow), 'the glow ignores reduced motion')
-    assert.ok(/data-motion/.test(glow), 'the glow ignores the in-app motion switch')
-    assert.ok(/prefers-reduced-motion: reduce/.test(motionCss), 'the CSS does not disable the glow')
+  /*
+    The glow is RETIRED, and this block now asserts the retirement rather than
+    the old behaviour.
+
+    It was a 700px orange radial disc, fixed, spring-following the pointer
+    across every surface inside `AppShell`. Four tests here used to pin its
+    safety properties -- pointer-events, no scroll extent, springs not state --
+    and all of them were correct about it. The problem was not how it was
+    built, it was that it existed: a 10% orange disc at 700px over a black
+    surface is a visible warm cloud behind the content column, and on the
+    library page it stacked with the hero and empty-panel washes until the
+    whole content area read brown. It also communicated no state, which is the
+    one thing the motion rules require.
+
+    So the component still exists (nothing that imports it breaks) and renders
+    nothing. These tests keep that honest: if someone re-mounts it, this fails
+    and they have to read why it was removed first.
+  */
+  it('renders nothing', () => {
+    assert.ok(
+      /export function CursorGlow\(\) \{\s*return null\s*\}/.test(glow),
+      'the retired glow renders something again',
+    )
   })
 
-  it('cannot intercept a pointer event', () => {
-    // The layer and the disc are both `pointer-events: none`; without it a
-    // 700px fixed disc eats every click on the page.
-    const layer = motionCss.slice(motionCss.indexOf('.cursor-glow-layer {'))
-    assert.ok(/pointer-events: none/.test(layer), 'the glow layer intercepts pointer events')
-    assert.ok(/aria-hidden="true"/.test(glow), 'the glow is announced to a screen reader')
+  it('is not mounted by the shell', () => {
+    assert.ok(!/<CursorGlow \/>/.test(shell), 'the shell mounts the retired glow again')
   })
 
-  it('cannot add scroll extent', () => {
-    // `position: fixed` is out of flow and contributes nothing to the document
-    // size; `overflow: hidden` clips the disc to the viewport. Together they are
-    // why a 700px disc near a 390px edge produces no horizontal scrollbar.
-    const layer = motionCss.slice(motionCss.indexOf('.cursor-glow-layer {'))
-    assert.ok(/position: fixed/.test(layer), 'the glow layer is in flow, so it can overflow')
-    assert.ok(/overflow: hidden/.test(layer), 'the glow disc is not clipped to the viewport')
-    assert.ok(/inset: 0/.test(layer), 'the glow layer is not pinned to the viewport')
-  })
-
-  it('follows the pointer through springs, not React state', () => {
-    // The reference's technique: two motion values written by one passive
-    // listener, each springed. A `useState` here would re-render the shell on
-    // every pointer move.
-    assert.ok(/useMotionValue/.test(glow), 'the glow does not use motion values')
-    assert.ok(/useSpring/.test(glow), 'the glow jumps instead of easing')
-    assert.ok(/damping: 25, stiffness: 80/.test(glow), 'the glow no longer matches the reference spring')
-    assert.ok(/passive: true/.test(glow), 'the pointer listener is not passive')
-    assert.ok(!/useState<number>/.test(glow), 'the glow stores its position in React state')
-  })
-
-  it('is mounted on the product surfaces, not the standalone pages', () => {
-    // Inside `AppShell`, which the landing and auth routes deliberately do not
-    // use — they are a fixed ink world with their own treatment.
-    assert.ok(/<CursorGlow \/>/.test(shell), 'the shell does not mount the glow')
-    const app = read('App.tsx')
-    const standalone = app.slice(app.indexOf("bare === '/landing'"), app.indexOf('return (\n    <ConversionProvider>\n    <AppShell>'))
-    assert.ok(!/CursorGlow/.test(standalone), 'the glow leaks onto the standalone pages')
+  it('records why it was removed', () => {
+    assert.ok(/RETIRED/.test(glow), 'the retirement rationale is gone')
+    assert.ok(/haze/.test(glow), 'the reason it was removed is no longer documented')
   })
 })

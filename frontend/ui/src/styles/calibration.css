@@ -1,18 +1,18 @@
 .calibration-page { max-width: 1500px; margin-inline: auto; }
 .calibration-header, .calibration-section-title, .calibration-actions, .calibration-progress { display:flex; align-items:center; justify-content:space-between; gap:var(--spacing-3); flex-wrap:wrap; }
-.calibration-header h1 { font-size:var(--text-h1); font-weight:800; margin-block:var(--spacing-2); }
+.calibration-header h1 { font-size:var(--text-h1); font-weight: 600; margin-block:var(--spacing-2); }
 .calibration-back { color:var(--color-text-brand); font-size:var(--text-small); }
 .calibration-muted { color:var(--color-text-muted); font-size:var(--text-small); line-height:1.8; }
 .calibration-pill { border:1px solid var(--color-border-strong); border-radius:var(--radius-control); padding:var(--spacing-2) var(--spacing-3); font-size:var(--text-label); }
 .calibration-steps { display:flex; list-style:none; gap:var(--spacing-3); padding:var(--spacing-4) 0; margin-block:var(--spacing-3); overflow:auto; }
 .calibration-steps li { display:flex; align-items:center; gap:var(--spacing-2); white-space:nowrap; font-size:var(--text-small); color:var(--color-text-muted); }
 .calibration-steps li span { display:grid; place-items:center; width:28px; height:28px; border:1px solid var(--color-border-strong); border-radius:50%; }
-.calibration-steps [aria-current] { color:var(--color-text-brand); font-weight:700; }
+.calibration-steps [aria-current] { color:var(--color-text-brand); font-weight: 600; }
 .calibration-layout { display:grid; grid-template-columns:minmax(0,1fr) 300px; gap:var(--spacing-5); margin-top:var(--spacing-4); }
 .calibration-main, .calibration-sidebar { display:flex; flex-direction:column; gap:var(--spacing-4); min-width:0; }
 .calibration-sidebar { align-self:start; position:sticky; top:var(--spacing-4); }
 .calibration-section { padding:var(--spacing-5); min-width:0; }
-.calibration-section h2 { font-size:var(--text-h3); font-weight:800; margin-bottom:var(--spacing-2); }
+.calibration-section h2 { font-size:var(--text-h3); font-weight: 600; margin-bottom:var(--spacing-2); }
 .tone-matrix { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--spacing-2); margin-block:var(--spacing-4); }
 .tone-choice { text-align:start; padding:var(--spacing-3); border:1px solid var(--color-border-strong); border-radius:var(--radius-control); background:var(--color-surface); cursor:pointer; }
 .tone-choice strong { display:block; font-size:var(--text-label); }
@@ -23,7 +23,7 @@
 .calibration-models label, .budget-fields label, .calibration-instructions label, .calibration-term label { display:grid; gap:var(--spacing-2); font-size:var(--text-label); }
 .calibration-models select { direction:ltr; }
 .calibration-instructions { margin-top:var(--spacing-4); }
-.calibration-instructions summary, .calibration-section>summary { cursor:pointer; font-weight:700; font-size:var(--text-label); }
+.calibration-instructions summary, .calibration-section>summary { cursor:pointer; font-weight: 600; font-size:var(--text-label); }
 .calibration-instructions textarea { margin-block:var(--spacing-2); }
 .sample-tabs { display:flex; gap:var(--spacing-2); margin-block:var(--spacing-4); overflow:auto; }
 .sample-tabs button { display:flex; align-items:center; gap:var(--spacing-2); padding:var(--spacing-2) var(--spacing-3); border:1px solid var(--color-border-strong); border-radius:var(--radius-control); white-space:nowrap; font-size:var(--text-label); }
@@ -47,7 +47,7 @@
 .term-controls label { display:flex; }
 .term-notes { grid-column:1/-1; }
 .cost-panel dl>div { display:flex; justify-content:space-between; gap:var(--spacing-3); padding-block:var(--spacing-3); border-bottom:1px solid var(--color-border); font-size:var(--text-small); }
-.cost-panel dd { text-align:end; font-weight:700; }
+.cost-panel dd { text-align:end; font-weight: 600; }
 .cost-total { background:var(--color-primary-subtle); padding-inline:var(--spacing-2); border-radius:var(--radius-control); }
 .cost-panel .calibration-muted { margin-top:var(--spacing-3); }
 .budget-fields { display:grid; gap:var(--spacing-3); margin-top:var(--spacing-3); }

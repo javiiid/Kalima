@@ -121,23 +121,33 @@ describe('the gutter has one owner', () => {
   it('the shell no longer sets a horizontal gutter', () => {
     // It owns the rail offset and the bar's height. The gutter belongs to the
     // page, and `pe-6` here is what made it asymmetric.
-    const content = /<div\s+className="([^"]*app-content[^"]*)"/.exec(shell)?.[1] ?? ''
+    const content = /<div\s+className="([^"]*)"\s+id="content"/.exec(shell)?.[1] ?? ''
     assert.ok(content, 'could not find the content wrapper in AppShell')
     assert.ok(
       !/\b(?:p|px|ps|pe)-/.test(content),
       `AppShell still sets a horizontal gutter -- "${content}"`,
     )
-    // The rail offset is no longer a Tailwind constant. The rail is 72px at
-    // rest and 240px while it is hovered or focused, so the content column has
-    // to move with it -- one number in two places would drift apart on the
-    // first change. Both live in tokens.css, next to the widths themselves.
+    /* The offset is no longer a fixed `lg:ms-60`. The rail expands on hover, so
+     * the content has to clear its *live* width; `AppShell` publishes
+     * `--rail-width` from the rail's own spring and `sidebar.css` consumes it
+     * as `margin-inline-start` above `lg`. The logical-axis contract this test
+     * exists to protect is unchanged — it is now enforced in the CSS rule
+     * instead of a Tailwind class, so it is asserted there. */
     assert.ok(
-      /\.app-content\s*\{[^}]*margin-inline-end:\s*var\(--rail-collapsed\)/.test(css),
-      'the content column no longer clears the collapsed rail',
+      !/lg:ms-60/.test(content) && !/lg:me-60/.test(content),
+      'AppShell still carries a fixed rail offset, which cannot follow the rail animation',
+    )
+    const sidebarCss = readFileSync(
+      new URL('../src/styles/sidebar.css', import.meta.url),
+      'utf8',
     )
     assert.ok(
-      /\.app-rail:hover ~ \.app-content,[^}]*margin-inline-end:\s*var\(--rail-expanded\)/.test(css),
-      'the content column does not follow the rail when it opens',
+      /#content\s*\{[^}]*margin-inline-start:\s*var\(--rail-width/.test(sidebarCss),
+      'the content offset no longer follows --rail-width',
+    )
+    assert.ok(
+      !/#content\s*\{[^}]*margin-inline-end/.test(sidebarCss),
+      'the content is offset on the opposite edge to the rail',
     )
   })
 })

@@ -195,7 +195,13 @@ data/
 # Working docs (roadmaps, generated reports). Personal planning artifacts,
 # not product documentation — same reason as data/ and /output/ below.
 # Anchored like /output/: frontend/docs/ stays tracked.
-/docs/
+#
+# Two subtrees are product documentation and stay tracked: the README
+# screenshots (docs/images/) and the byte-for-byte archive of the original
+# READMEs (docs/archive/). Everything else under /docs/ is still ignored.
+/docs/*
+!/docs/images/
+!/docs/archive/
 
 # The execution roadmap is a personal planning artifact like docs/: kept on
 # disk, but not product documentation. Anchored so it stays at the repo root.

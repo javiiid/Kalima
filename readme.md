@@ -5,24 +5,22 @@
 
 <div align="center">
 
-# 📖 KALIMA
+# Every Book. Every Language. Nothing Lost.
 
 **Translate EPUB and PDF books with any OpenAI-compatible API — chunked, resumable, with a human-approved glossary.**
 
 Translation is split into small chunks, progress persists on disk, and work
 resumes exactly where it stopped — even after a reboot.
 
-> 🚀 **Product direction: hosted launch.** The current build still runs locally
-> (see Quick start); the launch plan — multi-user accounts, server-side billing,
-> production deployment — lives in [`LAUNCH.md`](LAUNCH.md).
-
-**[فارسی](README_FA.md)** · Persian readers: the full original documentation lives in `README_FA.md`.
+**11× faster** · **12 concurrent chunks** · **pre-translation glossary** · **calibration workshop** · **~17K lines of Python**
 
 <p>
-  <img src="app/brand/kalima-mark-light.svg" width="88" alt="KALIMA mark">
+  <a href="README_FA.md"><b>فارسی</b></a> ·
+  <a href="#-product-showcase"><b>Product showcase</b></a> ·
+  <a href="#-getting-started"><b>Quick start</b></a> ·
+  <a href="#-architecture"><b>Architecture</b></a> ·
+  <a href="#-frontend--design-system"><b>Frontend</b></a>
 </p>
-
-<br>
 
 [![Python](https://img.shields.io/badge/python-3.11%2B-blue.svg)](https://www.python.org/downloads/)
 [![Tests](https://img.shields.io/badge/tests-635%20passing-brightgreen.svg)]()
@@ -30,26 +28,24 @@ resumes exactly where it stopped — even after a reboot.
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Launch](https://img.shields.io/badge/launch-in_progress-yellow.svg)](LAUNCH.md)
 
-<br>
-
-**11× faster** · **12 concurrent chunks** · **pre-translation glossary** · **calibration workshop** · **~17K lines of Python**
-
 </div>
 
 ---
 
 ## 📑 Contents
 
+- [Product showcase](#-product-showcase)
+- [What KALIMA is](#-what-kalima-is)
 - [Why this project is different](#-why-this-project-is-different)
-- [Features](#-features)
-- [Quick start](#-quick-start)
+- [Capabilities](#-capabilities)
+- [Supported formats](#-supported-formats)
+- [Technology stack](#-technology-stack)
+- [Architecture](#-architecture)
+- [Getting started](#-getting-started)
 - [Glossary flow](#-glossary-flow)
 - [Calibration workshop](#-calibration-workshop)
 - [Estimate & rescue](#-estimate--rescue)
 - [Performance & concurrency](#-performance--concurrency)
-- [Project architecture](#-project-architecture)
-- [Technology stack](#-technology-stack)
-- [React frontend](#-react-frontend)
 - [Configuration](#-configuration)
 - [Web interface](#-web-interface)
 - [Command line](#-command-line)
@@ -58,10 +54,74 @@ resumes exactly where it stopped — even after a reboot.
 - [Security](#-security)
 - [Testing](#-testing)
 - [Development](#-development)
-- [Contributing](#-contributing)
+- [Frontend & design system](#-frontend--design-system)
 - [Project status](#-project-status)
+- [Contributing](#-contributing)
 - [Open issues](#-open-issues)
-- [Launch plan (hosted)](LAUNCH.md)
+- [License](#-license)
+
+---
+
+## 🖼 Product showcase
+
+The redesigned interface: pure black and warm ivory surfaces, a signature
+periwinkle accent, Geist typography, and a collapsible icon rail.
+
+<p align="center">
+  <img src="docs/images/landing-hero.png" alt="KALIMA landing page: the hero with the tagline and a chapter preview" width="820">
+</p>
+
+<p align="center"><sub><b>Landing page.</b> The public face of the product — the tagline, the reading edition preview, and the entry points.</sub></p>
+
+<p align="center">
+  <img src="docs/images/landing-capabilities.png" alt="KALIMA landing page: the same passage carried across six languages" width="820">
+</p>
+
+<p align="center"><sub><b>Capabilities.</b> One passage, six scripts — the same meaning and rhythm, not literal substitution.</sub></p>
+
+<p align="center">
+  <img src="docs/images/landing-reading.png" alt="KALIMA landing page: the reading surface with themes and columns" width="820">
+</p>
+
+<p align="center"><sub><b>Reading surface.</b> Typography, spacing and directionality treated as part of the translation.</sub></p>
+
+<p align="center">
+  <img src="docs/images/landing-workflow.png" alt="KALIMA landing page: the four-step workflow" width="820">
+</p>
+
+<p align="center"><sub><b>Workflow.</b> From file to finished edition in four deliberate steps.</sub></p>
+
+| | |
+| --- | --- |
+| <img src="docs/images/app-dashboard.png" alt="KALIMA dashboard" width="100%"><br><sub><b>Dashboard.</b> Every book and job at a glance.</sub> | <img src="docs/images/app-workspace.png" alt="KALIMA workspace" width="100%"><br><sub><b>Workspace.</b> Intake — upload costs nothing; the workshop owns the rest.</sub> |
+| <img src="docs/images/app-library.png" alt="KALIMA library" width="100%"><br><sub><b>Library.</b> A book translated as many times as needed, side by side.</sub> | <img src="docs/images/app-jobs.png" alt="KALIMA translation jobs" width="100%"><br><sub><b>Translation jobs.</b> Every run, its status and its duration.</sub> |
+| <img src="docs/images/app-settings.png" alt="KALIMA settings" width="100%"><br><sub><b>Settings.</b> Providers, translation defaults and appearance.</sub> | <img src="docs/images/app-convert.png" alt="KALIMA conversion" width="100%"><br><sub><b>Conversion.</b> Word and PDF conversion without translation.</sub> |
+
+> The interface screenshots above are captured from the redesigned frontend
+> (`rollback/kalima-checkpoint`). The default branch still carries the previous
+> UI — see [Project status](#-project-status).
+
+---
+
+## 🎯 What KALIMA is
+
+KALIMA is a **professional book translation platform**. A user uploads a book,
+chooses a target language, and KALIMA translates the whole book with
+context-awareness, resumability, and a human-approved glossary.
+
+The unit of work is a **book**, not a paragraph, a page, or a chat message.
+Everything in the product exists to get a complete book from one language into
+another without losing structure, meaning, or the author's voice.
+
+**Two audiences, one product.** An everyday reader gets three decisions: file,
+target language, start. A professional translator gets voice, glossary, model
+choice, budget, review and versions — without the simple path ever requiring
+the professional one.
+
+> 🚀 **Product direction: hosted launch.** The current build still runs locally
+> (see [Getting started](#-getting-started)); the launch plan — multi-user
+> accounts, server-side billing, production deployment — lives in
+> [`LAUNCH.md`](LAUNCH.md).
 
 ---
 
@@ -103,7 +163,7 @@ with the exact remaining chunk count, and Resume continues after a top-up.
 
 ---
 
-## ✨ Features
+## ✨ Capabilities
 
 | | Feature | Notes |
 | --- | --- | --- |
@@ -131,7 +191,119 @@ with the exact remaining chunk count, and Resume continues after a top-up.
 
 ---
 
-## 🚀 Quick start
+## 📥 Supported formats
+
+**Input** — what the backend accepts for translation:
+
+| Input | Notes |
+| --- | --- |
+| `EPUB` | Spine, chapters, headings, images and formatting survive the round trip |
+| `PDF` | Text pages read locally; scans OCR'd locally; figure pages sent to vision |
+| `TXT` | Plain text, chunked by the semantic chunker |
+| `SRT` | Original timecodes preserved |
+| `ZIP` | A rescue archive, re-imported to resume a translation |
+
+**Output** — 10 formats; see [Output formats](#-output-formats).
+
+---
+
+## 🧱 Technology stack
+
+| Layer | What it uses |
+| --- | --- |
+| Backend | Python 3.11+ (tested on 3.14), stdlib HTTP server, SQLite (`data/kalima.db`) |
+| Translation | Any OpenAI-compatible API; thread-based concurrency (12 workers), adaptive rate limiting |
+| Documents | PyMuPDF, pypandoc, fonttools, Playwright (Chromium PDF engine), OCRmyPDF |
+| Auth | Stdlib PBKDF2-HMAC-SHA256 sessions, OTP email, Google/Apple OAuth (`cryptography`) |
+| Frontend | React 19, TypeScript 6 (strict), Vite 8, Tailwind CSS v4 (CSS-first tokens), React Router 7, TanStack Query 5, react-hook-form + zod |
+| Motion | CSS transitions and keyframes; `motion` and GSAP on the redesigned surfaces |
+| Frontend checks | `tsc -b --force`, `oxlint`, `node --test` (no Jest/Vitest) |
+| CI | GitHub Actions — backend tests, frontend `npm run verify`, secret scan, wheel build |
+
+Dependencies are pinned in [`requirements.txt`](requirements.txt) (Python) and
+[`frontend/ui/package.json`](frontend/ui/package.json) (UI).
+
+---
+
+## 🏗 Architecture
+
+Each package is independent with one responsibility.
+
+```text
+app/
+├── main.py          CLI entry point
+├── web.py           HTTP server + guards (60+ /api/* routes)
+│
+├── calibration/     sample workshop (service, engine, store, routes)
+│   ├── service.py       sessions, approvals, budget, guarded execution
+│   ├── engine.py        tone presets, token/cost math
+│   └── store.py         persistent session/operation state
+│
+├── pipeline/        EPUB & PDF processing
+│   ├── pipeline.py      main coordinator
+│   ├── semantic_chunker.py  lossless, token-budgeted chunking
+│   ├── pdf_handler.py   PDF rendering & extraction
+│   ├── pdf_text.py      phase 1: local text extraction (no API cost)
+│   ├── pdf_ocr.py       phase 2: local OCR of scans via OCRmyPDF
+│   └── quality_scorer.py    6-dimension chunk QA
+│
+├── output/          output formats (EPUB/DOCX/PDF/Markdown/SRT/…)
+│   ├── formats.py       list & registry
+│   ├── epub_convert.py  EPUB conversion pipeline
+│   ├── rtl_docx.py rtl_pdf.py  RTL output + embedded Vazirmatn
+│   └── docx.py  pdf.py  markdown.py  srt.py  …
+│
+├── translation/     translation engine
+│   ├── translator.py    translation loop & concurrency
+│   └── prompts.py       prompts
+│
+├── jobs/            jobs & state
+│   ├── state.py         progress persisted on disk
+│   ├── estimate.py      honest cost/time estimation
+│   ├── rescue.py        rescue export & re-import
+│   ├── detail_page.py   translation monitor
+│   └── dashboard.py     dashboard
+│
+├── core/            shared infrastructure
+│   ├── config.py        config.yaml reading/writing
+│   ├── models.py        supported models
+│   ├── rate_limit.py    adaptive limiter
+│   └── web_i18n.py      multilingual layer
+│
+├── reader/          bilingual reader
+├── glossary/        glossary (service, proposal, review panel)
+├── presets/         translation styles
+├── auth/            local password auth & sessions
+├── account/         account portal (keys, orders, marketplace)
+├── storage/         SQLite database
+├── library/         library (search, covers, archive)
+├── cli/             command-line parsing
+└── welcome/         landing page
+
+frontend/ui/         React port (Vite + strict TS, optional)
+tests/               51 files, 635 tests
+```
+
+Main code: **~17K lines** of Python.
+
+### Where data goes
+
+```text
+data/kalima.db   database (auto-adopted by copy from legacy jbooktranslate.db)
+data/backups/    timestamped backups (before every migration, daily, keep 5)
+temp/            resumable job state
+output/          translated books
+```
+
+None of them are in Git. One PDF export alone reached 99 MB, and Git keeps
+every blob forever. Download the newest backup any time from `/account`.
+
+> 🚀 At launch these become per-user storage (volumes first, object storage
+> later) — see `LAUNCH.md`. New paths go through `app/core/paths.py` only.
+
+---
+
+## 🚀 Getting started
 
 The project runs as **two processes**: the Python backend first, then the
 React frontend. Keep both running and use the app locally in your browser.
@@ -436,123 +608,6 @@ At concurrency 12, pressing `Ctrl+C` can waste up to **12 paid requests**
 
 **Nothing is ever wrongly marked "complete"**, and resuming always works
 correctly. This is a deliberate tradeoff, not a hidden bug.
-
----
-
-## 🏗 Project architecture
-
-Each package is independent with one responsibility.
-
-```text
-app/
-├── main.py          CLI entry point
-├── web.py           HTTP server + guards (60+ /api/* routes)
-│
-├── calibration/     sample workshop (service, engine, store, routes)
-│   ├── service.py       sessions, approvals, budget, guarded execution
-│   ├── engine.py        tone presets, token/cost math
-│   └── store.py         persistent session/operation state
-│
-├── pipeline/        EPUB & PDF processing
-│   ├── pipeline.py      main coordinator
-│   ├── semantic_chunker.py  lossless, token-budgeted chunking
-│   ├── pdf_handler.py   PDF rendering & extraction
-│   ├── pdf_text.py      phase 1: local text extraction (no API cost)
-│   ├── pdf_ocr.py       phase 2: local OCR of scans via OCRmyPDF
-│   └── quality_scorer.py    6-dimension chunk QA
-│
-├── output/          output formats (EPUB/DOCX/PDF/Markdown/SRT/…)
-│   ├── formats.py       list & registry
-│   ├── epub_convert.py  EPUB conversion pipeline
-│   ├── rtl_docx.py rtl_pdf.py  RTL output + embedded Vazirmatn
-│   └── docx.py  pdf.py  markdown.py  srt.py  …
-│
-├── translation/     translation engine
-│   ├── translator.py    translation loop & concurrency
-│   └── prompts.py       prompts
-│
-├── jobs/            jobs & state
-│   ├── state.py         progress persisted on disk
-│   ├── estimate.py      honest cost/time estimation
-│   ├── rescue.py        rescue export & re-import
-│   ├── detail_page.py   translation monitor
-│   └── dashboard.py     dashboard
-│
-├── core/            shared infrastructure
-│   ├── config.py        config.yaml reading/writing
-│   ├── models.py        supported models
-│   ├── rate_limit.py    adaptive limiter
-│   └── web_i18n.py      multilingual layer
-│
-├── reader/          bilingual reader
-├── glossary/        glossary (service, proposal, review panel)
-├── presets/         translation styles
-├── auth/            local password auth & sessions
-├── account/         account portal (keys, orders, marketplace)
-├── storage/         SQLite database
-├── library/         library (search, covers, archive)
-├── cli/             command-line parsing
-└── welcome/         landing page
-
-frontend/ui/         React port (Vite + strict TS, optional)
-tests/               51 files, 635 tests
-```
-
-Main code: **~17K lines** of Python.
-
-### Where data goes
-
-```text
-data/kalima.db   database (auto-adopted by copy from legacy jbooktranslate.db)
-data/backups/    timestamped backups (before every migration, daily, keep 5)
-temp/            resumable job state
-output/          translated books
-```
-
-None of them are in Git. One PDF export alone reached 99 MB, and Git keeps
-every blob forever. Download the newest backup any time from `/account`.
-
-> 🚀 At launch these become per-user storage (volumes first, object storage
-> later) — see `LAUNCH.md`. New paths go through `app/core/paths.py` only.
-
----
-
-## 🧱 Technology stack
-
-| Layer | What it uses |
-| --- | --- |
-| Backend | Python 3.11+ (tested on 3.14), stdlib HTTP server, SQLite (`data/kalima.db`) |
-| Translation | Any OpenAI-compatible API; thread-based concurrency (12 workers), adaptive rate limiting |
-| Documents | PyMuPDF, pypandoc, fonttools, Playwright (Chromium PDF engine), OCRmyPDF |
-| Auth | Stdlib PBKDF2-HMAC-SHA256 sessions, OTP email, Google/Apple OAuth (`cryptography`) |
-| Frontend | React 19, TypeScript 6 (strict), Vite 8, Tailwind CSS v4 (CSS-first tokens), React Router 7, TanStack Query 5, react-hook-form + zod |
-| Frontend checks | `tsc -b --force`, `oxlint`, `node --test` (no Jest/Vitest) |
-| CI | GitHub Actions — backend tests, frontend `npm run verify`, secret scan, wheel build |
-
-Dependencies are pinned in [`requirements.txt`](requirements.txt) (Python) and
-[`frontend/ui/package.json`](frontend/ui/package.json) (UI).
-
----
-
-## 🖥 React frontend
-
-`frontend/ui/` is the React app — the product face for the hosted launch. It is
-a port of the Python pages, not a second implementation: when the two disagree,
-the Python page is the source of truth.
-
-- **Entry:** `frontend/ui/src/App.tsx` (declarative `<Routes>`), pages under
-  `src/pages/`, feature components under `src/components/<domain>/`, pure logic
-  under `src/lib/`.
-- **Design tokens:** `src/styles/tokens.css` is the only colour and type source
-  for the internal app; `src/styles/ink.css` owns the public landing/auth
-  palette. No hex or Tailwind colour classes in components.
-- **Commands:** `npm run dev` (:5173, proxies `/api`, `/downloads`, `/covers`,
-  `/reader` to the backend), `npm run build`, `npm run verify`
-  (typecheck → lint → tests), `npm run audit:contrast`, `npm run check:api`.
-- **Rules:** [`frontend/AGENTS.md`](frontend/AGENTS.md) is authoritative for
-  anything under `frontend/`. The visual and motion specification is
-  [`DESIGN_SYSTEM.md`](DESIGN_SYSTEM.md); the React-side overview is
-  [`frontend/README.md`](frontend/README.md).
 
 ---
 
@@ -995,6 +1050,80 @@ Summary:
 
 ---
 
+## 🖥 Frontend & design system
+
+`frontend/ui/` is the React app — the product face for the hosted launch. It is
+a port of the Python pages, not a second implementation: when the two disagree,
+the Python page is the source of truth.
+
+### Architecture
+
+- **Entry:** `frontend/ui/src/App.tsx` — declarative `<Routes>`. `/landing`,
+  `/login` and `/signup` render standalone (no rail, no bottom bar); every
+  other route sits inside `AppShell`.
+- **Pages:** 16 route components under `src/pages/` — Dashboard, Workspace,
+  Calibration, Library, Book workspace, Reader, Jobs, Account, Settings,
+  Conversion, Help, Landing, Auth, Not-found.
+- **Components:** 75 `.tsx` components under `src/components/<domain>/` —
+  `landing/`, `sidebar/`, `monitor/`, `calibration/`, `glossary/`, `book/`,
+  `settings/`, `help/`, `ui/`, `motion/`.
+- **Pure logic:** 27 modules under `src/lib/` — API client, formatting,
+  reading, chunks, terms, virtualisation, preferences.
+- **State:** React Query for server state; `src/lib/auth.ts` + `AuthEvent` for
+  session; `useTheme` follows the OS until the user presses the toggle.
+
+### Design system
+
+- **Tokens:** `src/styles/tokens.css` is the only colour and type source for the
+  internal app; `src/styles/ink.css` owns the public landing/auth palette. No
+  hex or Tailwind colour classes in components.
+- **Palette:** pure black `#000000` and warm ivory `#F2EFE8` surfaces with a
+  signature periwinkle `#A8B9F5` accent — the redesigned identity.
+- **Type:** Geist for Latin, Vazirmatn for Persian, both self-hosted (no CDN).
+- **Motion:** CSS transitions and keyframes, with `motion` and GSAP on the
+  redesigned surfaces; every animation has a `prefers-reduced-motion` branch.
+- **Accessibility:** 144 WCAG 2.2 AA contrast pairs asserted by
+  `tests/tokens.contrast.test.ts` in both themes.
+
+### Commands
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Vite on :5173, proxies `/api`, `/downloads`, `/covers`, `/reader` |
+| `npm run build` | Typecheck then production build |
+| `npm run verify` | typecheck → lint (oxlint) → tests |
+| `npm run audit:contrast` | Builds real components and checks contrast in both themes |
+| `npm run check:api` | Asserts live backend vs TS types |
+
+### Rules
+
+[`frontend/AGENTS.md`](frontend/AGENTS.md) is authoritative for anything under
+`frontend/`. The visual and motion specification is
+[`DESIGN_SYSTEM.md`](DESIGN_SYSTEM.md); the React-side overview is
+[`frontend/README.md`](frontend/README.md).
+
+> ⚠️ `DESIGN_SYSTEM.md` still describes the previous palette (emerald / cream /
+> aqua) and has not been updated for the periwinkle redesign. The executable
+> truth is `tokens.css` and `ink.css`.
+
+---
+
+## 📌 Project status
+
+- **Current build:** runs locally on loopback `127.0.0.1:8765` (see
+  [Getting started](#-getting-started)).
+- **Direction:** hosted launch — multi-user accounts, server-side billing,
+  production deployment. The plan and its phases live in [`LAUNCH.md`](LAUNCH.md).
+- **Frontend redesign:** the redesigned UI (periwinkle palette, new landing
+  page, collapsible rail, GSAP/motion) lives on
+  `rollback/kalima-checkpoint`. The default branch `main` still carries the
+  previous orange-accent UI; the redesign is not yet merged into `main`.
+- **Known gaps:** the honest list is under [Open issues](#-open-issues).
+- **Tests:** Python suite (`python -m pytest -q`) and frontend
+  `npm run verify`; both run in CI on every push and pull request.
+
+---
+
 ## 🤝 Contributing
 
 - Read [`AGENTS.md`](AGENTS.md) (repo-wide) and
@@ -1007,18 +1136,6 @@ Summary:
   or `output/`.
 - Report security issues privately rather than in a public issue — see
   [`SECURITY.md`](SECURITY.md).
-
----
-
-## 📌 Project status
-
-- **Current build:** runs locally on loopback `127.0.0.1:8765` (see
-  [Quick start](#-quick-start)).
-- **Direction:** hosted launch — multi-user accounts, server-side billing,
-  production deployment. The plan and its phases live in [`LAUNCH.md`](LAUNCH.md).
-- **Known gaps:** the honest list is under [Open issues](#-open-issues).
-- **Tests:** Python suite (`python -m pytest -q`) and frontend
-  `npm run verify`; both run in CI on every push and pull request.
 
 ---
 
@@ -1051,6 +1168,10 @@ Full details in [`LICENSE`](LICENSE).
 ---
 
 <div align="center">
+
+**Every Book. Every Language. Nothing Lost.**
+
+<br>
 
 **Made with ❤️ for people who want translated books without uploading them to a stranger's server**
 

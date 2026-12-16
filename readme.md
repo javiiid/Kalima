@@ -21,6 +21,7 @@ resumes exactly where it stopped — even after a reboot.
 
 [![Python](https://img.shields.io/badge/python-3.11%2B-blue.svg)](https://www.python.org/downloads/)
 [![Tests](https://img.shields.io/badge/tests-635%20passing-brightgreen.svg)]()
+[![CI](https://github.com/imahankarimi/Kalima/actions/workflows/ci.yml/badge.svg)](https://github.com/imahankarimi/Kalima/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Launch](https://img.shields.io/badge/launch-in_progress-yellow.svg)](LAUNCH.md)
 
@@ -42,6 +43,8 @@ resumes exactly where it stopped — even after a reboot.
 - [Estimate & rescue](#-estimate--rescue)
 - [Performance & concurrency](#-performance--concurrency)
 - [Project architecture](#-project-architecture)
+- [Technology stack](#-technology-stack)
+- [React frontend](#-react-frontend)
 - [Configuration](#-configuration)
 - [Web interface](#-web-interface)
 - [Command line](#-command-line)
@@ -50,6 +53,8 @@ resumes exactly where it stopped — even after a reboot.
 - [Security](#-security)
 - [Testing](#-testing)
 - [Development](#-development)
+- [Contributing](#-contributing)
+- [Project status](#-project-status)
 - [Open issues](#-open-issues)
 - [Launch plan (hosted)](LAUNCH.md)
 
@@ -507,6 +512,45 @@ every blob forever. Download the newest backup any time from `/account`.
 
 ---
 
+## 🧱 Technology stack
+
+| Layer | What it uses |
+| --- | --- |
+| Backend | Python 3.11+ (tested on 3.14), stdlib HTTP server, SQLite (`data/kalima.db`) |
+| Translation | Any OpenAI-compatible API; thread-based concurrency (12 workers), adaptive rate limiting |
+| Documents | PyMuPDF, pypandoc, fonttools, Playwright (Chromium PDF engine), OCRmyPDF |
+| Auth | Stdlib PBKDF2-HMAC-SHA256 sessions, OTP email, Google/Apple OAuth (`cryptography`) |
+| Frontend | React 19, TypeScript 6 (strict), Vite 8, Tailwind CSS v4 (CSS-first tokens), React Router 7, TanStack Query 5, react-hook-form + zod |
+| Frontend checks | `tsc -b --force`, `oxlint`, `node --test` (no Jest/Vitest) |
+| CI | GitHub Actions — backend tests, frontend `npm run verify`, secret scan, wheel build |
+
+Dependencies are pinned in [`requirements.txt`](requirements.txt) (Python) and
+[`frontend/ui/package.json`](frontend/ui/package.json) (UI).
+
+---
+
+## 🖥 React frontend
+
+`frontend/ui/` is the React app — the product face for the hosted launch. It is
+a port of the Python pages, not a second implementation: when the two disagree,
+the Python page is the source of truth.
+
+- **Entry:** `frontend/ui/src/App.tsx` (declarative `<Routes>`), pages under
+  `src/pages/`, feature components under `src/components/<domain>/`, pure logic
+  under `src/lib/`.
+- **Design tokens:** `src/styles/tokens.css` is the only colour and type source
+  for the internal app; `src/styles/ink.css` owns the public landing/auth
+  palette. No hex or Tailwind colour classes in components.
+- **Commands:** `npm run dev` (:5173, proxies `/api`, `/downloads`, `/covers`,
+  `/reader` to the backend), `npm run build`, `npm run verify`
+  (typecheck → lint → tests), `npm run audit:contrast`, `npm run check:api`.
+- **Rules:** [`frontend/AGENTS.md`](frontend/AGENTS.md) is authoritative for
+  anything under `frontend/`. The visual and motion specification is
+  [`DESIGN_SYSTEM.md`](DESIGN_SYSTEM.md); the React-side overview is
+  [`frontend/README.md`](frontend/README.md).
+
+---
+
 ## ⚙ Configuration
 
 `config/config.yaml` is the only configuration source.
@@ -554,7 +598,7 @@ after a restart.
 | `PUT /api/settings` | Admin-only flat `{dotted.key: value}` patch; validates type and range, returns `400` with `field` |
 | `GET /api/logs` | Newest-first job events; filters `level`, `category`, `job_id`, `since`, `until`, `q`, `limit`, `before_id`; admins may add `scope=all` |
 | `GET /api/logs/summary` | Counts by level and category for the summary cards |
-| `GET /api/jobs/{id}/events` | One job's events (`order=asc|desc`); `404` when the job is not the caller's |
+| `GET /api/jobs/{id}/events` | One job's events (`order=asc\|desc`); `404` when the job is not the caller's |
 
 Log messages and structured data are redacted before they leave the server, and
 every query is scoped to the caller's jobs unless an admin explicitly asks for
@@ -570,8 +614,8 @@ startup. All three routes are scoped to the caller; admins may add `scope=all`.
 | Route | Purpose |
 | --- | --- |
 | `GET /api/analytics/overview` | Nine headline metrics for a window (`since` = `24h`/`7d`/`30d`/`90d`/`all`/ISO, optional `until`, `job_id`, `model`, `stage`), plus the same numbers for the preceding window |
-| `GET /api/analytics/jobs` | One row per job (cost, tokens, retries, errors, avg chunk time); `sort=cost|tokens|duration|recent`, `limit`, `offset` |
-| `GET /api/analytics/cost` | Cost/token series plus breakdowns by model and stage; `bucket=day|week` |
+| `GET /api/analytics/jobs` | One row per job (cost, tokens, retries, errors, avg chunk time); `sort=cost\|tokens\|duration\|recent`, `limit`, `offset` |
+| `GET /api/analytics/cost` | Cost/token series plus breakdowns by model and stage; `bucket=day\|week` |
 
 Calls made against a model with no entry in `app/core/pricing.py` are counted
 in `unknown_price_calls` and never folded into the total cost.
@@ -943,6 +987,33 @@ Summary:
 2. Apply the change
 3. Run the narrowest related test
 4. Then run the full suite
+
+---
+
+## 🤝 Contributing
+
+- Read [`AGENTS.md`](AGENTS.md) (repo-wide) and
+  [`frontend/AGENTS.md`](frontend/AGENTS.md) (UI) before changing anything.
+- Run the narrowest related test first, then the full suite:
+  `python -m pytest -q` and, from `frontend/ui/`, `npm run verify`.
+- Keep commits Conventional-Commits style (`feat:`, `fix:`, `chore:`), one
+  logical change each.
+- Never commit keys, books, job state, `config/config.yaml`, `data/`, `temp/`
+  or `output/`.
+- Report security issues privately rather than in a public issue — see
+  [`SECURITY.md`](SECURITY.md).
+
+---
+
+## 📌 Project status
+
+- **Current build:** runs locally on loopback `127.0.0.1:8765` (see
+  [Quick start](#-quick-start)).
+- **Direction:** hosted launch — multi-user accounts, server-side billing,
+  production deployment. The plan and its phases live in [`LAUNCH.md`](LAUNCH.md).
+- **Known gaps:** the honest list is under [Open issues](#-open-issues).
+- **Tests:** Python suite (`python -m pytest -q`) and frontend
+  `npm run verify`; both run in CI on every push and pull request.
 
 ---
 

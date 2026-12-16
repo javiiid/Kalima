@@ -11,6 +11,8 @@
 > سریع)؛ برنامهٔ لانچ — حساب چندکاربره، پرداخت سمت سرور، استقرار production —
 > در [`LAUNCH.md`](LAUNCH.md) است.
 
+**[English](readme.md)** · نسخهٔ کامل انگلیسی مستندات در `readme.md` است.
+
 <p>
   <img src="app/brand/kalima-mark-light.svg" width="88" alt="نشان KALIMA">
 </p>

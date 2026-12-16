@@ -51,6 +51,7 @@ dependencies = [
     "openai",
     "PyYAML",
     "PyMuPDF",
+    "requests",
     "pypandoc_binary==1.17",
     "fonttools[woff]==4.66.0",
     "playwright==1.62.0",

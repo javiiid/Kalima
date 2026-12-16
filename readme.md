@@ -1,3 +1,8 @@
+<p align="center">
+  <img src=".github/brand/kalima-lockup-light.svg#gh-light-mode-only" alt="KALIMA" width="280">
+  <img src=".github/brand/kalima-lockup-dark.svg#gh-dark-mode-only" alt="KALIMA" width="280">
+</p>
+
 <div align="center">
 
 # 📖 KALIMA

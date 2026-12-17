@@ -12,7 +12,7 @@ from pathlib import Path
 
 sys.stdout.reconfigure(encoding="utf-8")
 
-README = Path(r"D:\J_BookTranslate_V\readme.md").read_text(encoding="utf-8")
+README = (Path(__file__).resolve().parents[2] / "readme.md").read_text(encoding="utf-8")
 failures = []
 
 
@@ -132,14 +132,14 @@ empty = re.findall(r"\[([^\]]+)\]\(\s*\)", README)
 check("no empty link targets", not empty, str(empty))
 relative = [t for t in re.findall(r"\[([^\]]+)\]\((?!https?://|#)([^)]+)\)", README)]
 for label, target in relative:
-    exists = (Path(r"D:\J_BookTranslate_V") / target.strip()).exists()
+    exists = (Path(__file__).resolve().parents[2] / target.strip()).exists()
     check(f"relative link '{label}' -> {target} exists", exists)
 
 print()
 print("=== badges ===")
 print("-" * 72)
 badges = re.findall(r"\[!\[([^\]]*)\]\(([^)]+)\)\]", README)
-check("badges use shields.io", all("shields.io" in url for _, url in badges),
+check("badges use shields.io or GitHub Actions", all(("shields.io" in url or "github.com" in url) for _, url in badges),
       f"{len(badges)} badges")
 for name, url in badges:
     check(f"badge '{name}' has an https url", url.startswith("https://"))
